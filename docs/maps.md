@@ -305,14 +305,26 @@ Built on 2026-11-28 at the owner's word, with placeholder districts while the ow
 
 Limits of borrowing, as read (unverified): a main district has no parent in TweakDB, and Night City has about eight of those, so a map gets about eight top-level districts this way; subdistricts (districts with a parent) are many more and would give a second level. Outline colours come from the borrowed district's `UiState`. The outlines show at the game's two far zoom levels, where a 6 km city is small: a settings record of its own would fix that.
 
-Unverified until the run: whether the engine accepts a district list with only six entries; whether an area with no parent transform and four points works as Night City's do; whether the outline is drawn from the new area; whether the name can be set after the game's own localized text.
+**The owner's five districts replaced the placeholders the same day**, before any run. The scene states its projection (UTM zone 50N, with an origin), so a real place's latitude and longitude give its map coordinates: the scene's International Commerce Centre lands 3 m from its real place. `tools/mkdistricts.mjs` in the project writes `tools/districts.json` (name, borrowed district, outline), which `tools/makeent.mjs` reads.
+
+| District | Borrows | Where on the map | Placed |
+|---|---|---|---|
+| Central | `CityCenter` | South-west of centre, x -861 to 501, y -1948 to -760 | Real |
+| Tsim Sha Tsui | `Westbrook` | Centre-east, x 613 to 2132, y -317 to 985 | Real |
+| Mong Kok | `Watson` | North, x 296 to 1705, y 2019 to 2900 | Real, its north end cut at the model's edge |
+| Sham Shui Po | `SantoDomingo` | North edge, x -545 to 1104, y 2950 to 3355 | Moved about 700 m south: the real district is north of the modelled area |
+| Kowloon Walled City | `Pacifica` | North-east corner, x 2350 to 3125, y 2700 to 3355 | Moved about 800 m south-west and made larger: the real site is north-east of the modelled area and only about 200 m across |
+
+The modelled area ends about 600 m short of the real Sham Shui Po and Walled City. A scene that reaches 1 km further north (and 200 m further east) would hold both at their real places.
+
+Unverified until the run: whether the engine accepts a district list with only five entries; whether an area with no parent transform and four points works as Night City's do; whether the outline is drawn from the new area; whether the name can be set after the game's own localized text.
 
 ### MD1 test
 
 1. Open the hub, MAPS, **HONG KONG**. Does the map open as before, with no crash?
-2. Move the cursor over the city. Expected: the location bar (bottom right, over the clock) names the sector under the cursor: Sector North-West, North-East, West, East, South-West, South-East. No Night City district name, no district icon, no gang list.
-3. Move the cursor off the city, onto the dark surround. Expected: the name goes, or reads as the game's "no district" text. Say which.
-4. Zoom all the way out. Expected: six rectangular outlines over the city, with no Night City icons on them. What colours are they? Does the hovered one light up?
+2. Move the cursor over each district. Expected: the location bar (bottom right, over the clock) names it: Central (the island's north shore, south-west of the middle), Tsim Sha Tsui (the tip of the peninsula, middle right), Mong Kok (north), Sham Shui Po (the north edge) and Kowloon Walled City (the north-east corner). No Night City district name, no district icon, no gang list.
+3. Move the cursor between districts, and onto the harbour. Expected: the name goes, or reads as the game's "no district" text. Say which.
+4. Zoom all the way out. Expected: five four-sided outlines, with no Night City icons on them. What colours are they? Does the hovered one light up?
 5. Zoom back in: do the outlines fade as Night City's do?
 6. Esc, then open **NIGHT CITY**. Expected: its districts, names, icons and gangs all as they always were.
 
