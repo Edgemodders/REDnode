@@ -1651,4 +1651,4 @@ Hong Kong opens from the hub's MAPS panel on a copy of the game's map screen, an
 
 | Run | Result |
 |---|---|
-| Not run | |
+| 2026-11-28, by the owner, dev PC, game 2.5 | **Pass**, all 8 steps: the HONG KONG button opens the map on Hong Kong with Night City's pins, outlines and district name gone, and Night City's own map is unchanged. Results: [maps.md](maps.md), "MP5 test: results" |

@@ -1,6 +1,6 @@
 # Maps: new 3D city maps
 
-Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; it passed in game the same day (Hong Kong's meshes show on the game's map). MP5 (Hong Kong on a screen of its own, opened from the hub's HONG KONG button) is built and awaits its test.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
+Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; it passed in game the same day (Hong Kong's meshes show on the game's map). MP5 (Hong Kong on a screen of its own, opened from the hub's HONG KONG button) passed in game the same day, all 8 steps. Next: Hong Kong's districts and pins, then the `maps` API.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
 
 Sources: the game's files read through REDbridge (game 2.5), the 2.5 game API dump (`gameapi/2.5/rtti.json`), TweakDB as the game ships it, and a decompile of the game's scripts from an earlier version (2.5 may differ). Nothing here has been tried in the game: everything is unverified unless it says otherwise.
 
@@ -276,6 +276,19 @@ Unverified until the run: whether a menu entry added to the list opens from the 
 8. Press **M** in the world. Expected: Night City's map, unchanged.
 
 If the HONG KONG click does nothing or the screen is black, say which; `r6\logs\redscript_rCURRENT.log` and the game's own log are the first places to look.
+
+### MP5 test: results
+
+2026-11-28, by the owner, dev PC, game 2.5: **passed, all 8 steps.** "The HONG KONG button opens the map."
+
+| Question | Answer |
+|---|---|
+| Does a menu entry added to `menu.inkmenu` open from the hub? | **Yes**, through the hub's own click handler, with the menu's name in the button's `fullscreenName` |
+| Does a copy of `world_map.inkwidget` with another `viewTemplate` work? | **Yes.** The native controller runs the copy as it runs the game's: camera, cursor, Esc and the hub's keys |
+| Can Night City's parts be hidden in the widget file alone? | **Yes**: pins, V's marker, GPS lines, district outlines and the district name, with no script. The native controller does not mind its pin container being hidden |
+| Is Night City's map untouched? | **Yes**, from the hub and from M, before and after Hong Kong |
+
+So route B works end to end with files alone, plus one line of script for the button. What is left for a real second map: its own pins (the hidden container hides every pin, so they need a container of their own or a filter by script), its own districts (hover, outlines, names), camera limits from a settings record of its own, and the `maps` API that makes these files from meshes and a description. The replaced `menu.inkmenu` stays the weak point: one generic entry shipped by REDnode would keep it to one mod.
 
 ## Open questions
 
