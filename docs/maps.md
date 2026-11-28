@@ -1,6 +1,6 @@
 # Maps: new 3D city maps
 
-Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28, its in-game test not run.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
+Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; its first run the same day showed Hong Kong's meshes on the game's map (partly run).** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
 
 Sources: the game's files read through REDbridge (game 2.5), the 2.5 game API dump (`gameapi/2.5/rtti.json`), TweakDB as the game ships it, and a decompile of the game's scripts from an earlier version (2.5 may differ). Nothing here has been tried in the game: everything is unverified unless it says otherwise.
 
@@ -224,6 +224,29 @@ Needs nothing from REDnode. The archive goes into the game's `archive\pc\mod` be
 6. Compare the building quarters: south-west and north-east (the landmark material), south-east (the district shader on a plain mesh), north-west (flat pink). Which is closest to Night City's look? A screenshot of each helps.
 7. Move the cursor over the city: does it sit on the ground, or float?
 8. Close the map and open it again; then quit. Any hitch on opening, compared with before?
+
+### MP1 test: first run
+
+2026-11-28, by the owner, dev PC, game 2.5, from one screenshot of the map at the top-down zoom. Steps 1, 2, 5 and 6 are answered; the camera's feel (3), flicker, the cursor's height (7) and the hitch on opening (8) were not reported.
+
+| Step | Result |
+|---|---|
+| 1 Opens | **Pass.** The map opened with the archive installed, no crash |
+| 2 Hong Kong | **Pass.** Hong Kong's terrain, shore, roads and buildings are drawn where the meshes put them; nothing of Night City's model shows. The owner: "Overall it looks pretty good" |
+| 5 Roads | Cyan road lines read well over the dark ground at this zoom |
+| 6 Materials | One quarter is clearly brighter pink than the rest and looks wrong beside them: taken to be the flat `3d_map_solid.mt` one, from its place and its flat look (not confirmed by switching it). The landmark material and the district shader on a plain mesh were not told apart, so the district shader works on a plain mesh without breaking it |
+| As expected | Night City's district outlines, pins, GPS line, V's marker and the district bar ("Pacifica, Coastview") all still show over Hong Kong |
+
+What it decides:
+
+| Question | Answer |
+|---|---|
+| Do ordinary meshes draw on the game's map? | **Yes.** About 934,000 triangles in eight meshes, with the game's own map materials |
+| Which material for buildings? | The landmark material (`3dmap_mesh_static.mi`). Not the flat one |
+| Is the baked district format needed? | No |
+| Does the game's camera fit another city as it is? | Yes for a city this size, centred on the origin |
+
+After the run the archive was built again with the landmark material on every quarter (`HK_LOOK=cubes` or `solid` for `tools/makeent.mjs` picks another for all four). Next: the link to the hub's HONG KONG button (MP5's second screen, or MP2's swap), and hiding Night City's pins, outlines and district bar while another map shows.
 
 ## Open questions
 

@@ -1642,4 +1642,4 @@ A spike for the maps research, with no part of REDnode in it: a test archive tha
 
 | Run | Result |
 |---|---|
-| Not run | |
+| 2026-11-28, by the owner, dev PC, game 2.5 | **Partly run** (steps 1, 2, 5 and 6, from a screenshot). The map opens and shows Hong Kong's terrain, roads and buildings, with nothing of Night City's model. The quarter on the flat pink material is too bright; the other two materials look alike. Night City's pins, outlines and district bar still show, as expected. Camera feel, flicker, the cursor's height and the hitch on opening not reported. Results: [maps.md](maps.md), "MP1 test: first run" |
