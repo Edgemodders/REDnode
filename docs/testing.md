@@ -1667,4 +1667,4 @@ Three pins of Hong Kong's own (a fast travel point, a vendor, a quest marker), r
 
 | Run | Result |
 |---|---|
-| Not run | |
+| 2026-11-28, by the owner, dev PC, first build | **Failed** at step 1: the game crashed as the Hong Kong screen opened. The dump points at `GetScriptData()` called on the game's own pins (likely, not proven). A second build that tells pins apart by id is deployed. Details: [maps.md](maps.md), "MN1 test: first run, a crash" |

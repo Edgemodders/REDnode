@@ -392,6 +392,17 @@ Built on 2026-11-28 as a script-only spike, on the owner's choice of three kinds
 
 Unverified until the run: whether a pin registered as the screen opens is picked up by it; which icon each kind gets; whether each shows at every zoom (the game filters kinds by zoom level and by the filter bar); whether a quest-type pin made this way behaves as the game's quest pins do; the tooltip; tracking; and the path.
 
+### MN1 test: first run, a crash
+
+2026-11-28, by the owner: the game crashed at step 1, as the Hong Kong screen opened (an access violation reading address 0x38).
+
+| Found in the dump | What |
+|---|---|
+| Where | The game's code at `+0x7ae209`, in a script-native thunk that calls a virtual of its object (`vtable + 0x180`) and reads a handle from the pointer it answers. The answer was 0x38: a member's address inside an object that was not there |
+| Reading | That shape fits `IMappin.GetScriptData()` on a pin with no data object behind it. The first build called it on every pin of the map, to tell Hong Kong's from the game's. The call stack itself could not be read, so this is the likely cause, not a proven one |
+
+**Never call `GetScriptData()` on the game's own pins.** The second build (`hong-kong-map-7`) does not call it at all: a small `ScriptableSystem`, `HongKongPins`, keeps the ids, titles and texts of Hong Kong's pins, and a pin is Hong Kong's when its `GetNewMappinID()` is in that list. To change one thing less, all three pins are now made with `Mappins.DefaultStaticMappin` and differ only by variant; the fast travel and quest definitions can be tried one at a time once this runs.
+
 ### MN1 test
 
 1. Open the hub, MAPS, **HONG KONG**. Does it open with no crash? Are Night City's pins and V's marker gone?
