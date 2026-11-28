@@ -1,6 +1,6 @@
 # Maps: new 3D city maps
 
-Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; it passed in game the same day (Hong Kong's meshes show on the game's map). MP5 (Hong Kong on a screen of its own, opened from the hub's HONG KONG button) passed in game the same day, all 8 steps. MD1 (five districts, borrowed from Night City's for the engine's hover and outline) passed in game the same day. MD2 (irregular district shapes, editable in the Blender scene) is built and awaits a look. Then pins, then the `maps` API.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
+Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; it passed in game the same day (Hong Kong's meshes show on the game's map). MP5 (Hong Kong on a screen of its own, opened from the hub's HONG KONG button) passed in game the same day, all 8 steps. MD1 (five districts, borrowed from Night City's for the engine's hover and outline) passed in game the same day. MD2 (irregular district shapes, editable in the Blender scene) looked good in game. MD3 (district icons) is built and awaits a look; gangs per district wait for the owner's names. Then pins, then the `maps` API.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
 
 Sources: the game's files read through REDbridge (game 2.5), the 2.5 game API dump (`gameapi/2.5/rtti.json`), TweakDB as the game ships it, and a decompile of the game's scripts from an earlier version (2.5 may differ). Nothing here has been tried in the game: everything is unverified unless it says otherwise.
 
@@ -354,6 +354,39 @@ Built on 2026-11-28 after MD1's pass. The owner: the districts should be irregul
 To change a district: move its points in Blender (or add points along its edge), save, and run the two steps again. To add one: a new single-face object in the collection, named `District | <name>`; it takes the next free borrowed district.
 
 Expected in the game: the same five names, with outlines that follow each district's shape.
+
+Looked at in game on 2026-11-28 by the owner: "The outlines look good." **MD2 is done.**
+
+## MD3: district icons, built
+
+Built on 2026-11-28, asked for by the owner: a glyph per district, at the centre of its outline and beside its name in the location bar. Awaiting its in-game look.
+
+| Part | How |
+|---|---|
+| Glyphs | `tools/icons.py`, run by Blender's Python with numpy alone: five 256 px glyphs, white on clear, drawn from rectangles, circles and polygons at four times the size and averaged down. Central: three towers. Tsim Sha Tsui: the clock tower. Mong Kok: signboards on a pole. Sham Shui Po: a chip. Kowloon Walled City: one dense wall of blocks. A first set, to be replaced by drawn art if wanted. Preview: the project's `docs\district_icons_preview.png` |
+| Texture | `hk_district_icons.png` (1024 x 512) imported as `mod\hongkong\map\hk_district_icons.xbm`, group `TEXG_Generic_UI` |
+| Atlas | `mod\hongkong\map\hk_district_icons.inkatlas`: the game's `district_icons.inkatlas` with its slots pointed at that texture and five parts by UV (`tools/makeatlas.mjs`) |
+| Script | `HongKongMap.reds` sets the atlas and the part on the outline's icon (`OnInitDistrict`) and on the location bar's icon (`OnUpdateHoveredDistricts`), with `inkImageRef.SetAtlasResource` and `SetTexturePart` |
+
+Unverified until the look: the icons' size and tint in both places (the widgets were sized for Night City's logos), and whether the part names resolve from an atlas with the same texture in every slot.
+
+## Gangs: what the lore gives
+
+Asked by the owner on 2026-11-28: one to three gangs per district, from the tabletop lore where it has them. A web search by a research agent the same day; the Cyberpunk wiki refused direct reads, so these are from search summaries of its pages and need checking before they are quoted.
+
+| Found | What |
+|---|---|
+| Who runs Hong Kong | The Triads, as a bloc: allied with the corporations against the Maoist Loyalist Cabal, then holding the west side of the peninsula from 2013. Each triad has its own dragonhead, with no ruling council |
+| Triads placed in Hong Kong | Sun Yee On, 14K, and the Golden Lotus Triad (whose Golden Lotus Tong is its branch in Night City's Little China) |
+| Others in the city | The Neo-HK Merc Force (the privatised Gurkha garrison), the corporations WNS, Arasaka, EBM and WorldSat, and the defeated Maoist Loyalist Cabal |
+| Not Hong Kong | The Eastern Tigers Triad and the Weng Fang Tong (the owner's own search found these names) are Night City groups by this reading |
+| Roles | The Pacific Rim Sourcebook adds Pirate, Private Investigator, Spy and Runners, and its cover speaks of "commerce, smuggling, piracy, and revolutions"; none is tied to Hong Kong alone |
+| Districts | Nothing on Central, Tsim Sha Tsui, Mong Kok or Sham Shui Po. The Walled City appears only as the likely model for a Night City location |
+| Later eras | From 2025 the lore makes Hong Kong a walled plague ruin: no street gangs at all in the RED and 2077 years |
+
+So the canon is thin: three triad names for the whole city and none per district. One to three per district means inventing most of them, with the canon triads as city-wide umbrellas if wanted. The owner decides the names and lore.
+
+On the screen, a gang row is the game's `GangListItem` (a name and an icon, set from an affiliation record by `WorldMapGangItemController.SetData`); Hong Kong's rows can be spawned the same way and filled by the script, with an icon atlas like the districts'.
 
 ## Open questions
 
