@@ -1,6 +1,6 @@
 # Maps: new 3D city maps
 
-Status: **research, 2026-11-27; nothing built in REDnode.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
+Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28, its in-game test not run.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
 
 Sources: the game's files read through REDbridge (game 2.5), the 2.5 game API dump (`gameapi/2.5/rtti.json`), TweakDB as the game ships it, and a decompile of the game's scripts from an earlier version (2.5 may differ). Nothing here has been tried in the game: everything is unverified unless it says otherwise.
 
@@ -196,6 +196,34 @@ Each is a small test with one question. MP1 needs no code at all.
 | MP3 Stage | With Night City's parts off and a test city's meshes on: do pan, zoom and the cursor behave, with new bounds from a cloned settings record? Is everything back at the next open? | The Maps test's data turned into three meshes; a cloned `WorldMap.DefaultSettings` |
 | MP4 Pins and districts | Can the game's pins be hidden and the map's own shown through the mappin system at map coordinates? Does a hover test from the cursor's place give districts, and can the district label take the name? | Script wraps of `UpdateVisibility` and `OnUpdateHoveredDistricts`; one registered mappin |
 | MP5 Second screen (only if MP2 or MP3 fails) | Does a copy of the widget file with another `viewTemplate` open from a new menu entry? | Route B's files, made with REDbridge |
+
+## MP1: built
+
+Built on 2026-11-28 from the owner's Hong Kong scene (`HONG_KONG_Blender.zip`: a Blender file of real map data, 6.3 km by 6.8 km, 386 mesh objects, 767,283 vertices). The project is `E:\Modding\Cyberpunk 2077\Projects\HongKongMap`, outside this repo; its README lists the files and how to build them again. Awaiting its in-game test.
+
+| Part | How |
+|---|---|
+| Geometry | Blender 5.3 run headless (`tools/export.py`): the scene's layers joined, cut into submeshes of at most 20,000 triangles, written as GLB. 9 files' worth: terrain, water, roads, paths and four building quarters; 934,000 triangles in all |
+| Game meshes | REDbridge's `project.import` over the game's obelisk map mesh as the template. WolvenKit's importer refuses a GLB without tangents and a vertex colour (it answers not ok and writes nothing), so the export adds both and two UV sets |
+| Materials | Written into each mesh as local instances of the game's map materials: `3dmap_terrain.mi`, `3dmap_water.mi`, `3d_map_solid.mt` for roads (with the game's see-through twin) and paths. The template's collision body is removed |
+| Buildings | Three appearances in each quarter's mesh: `default` (`3dmap_mesh_static.mi`), `solid` (`3d_map_solid.mt`, pink), `cubes` (`3d_map_cubes.mt` with `Is3DMap`). The entity shows `default` on two quarters, `cubes` on the south-east and `solid` on the north-west, to compare them |
+| Entity | The game's `3dmap_view.ent` with its 25 visible Night City mesh components hidden by `chunkMask` 0 and nine Hong Kong mesh components added (layer `WorldMap`, no shadows; water lifted 1 m, paths 1.5 m, roads 2 m over the terrain against depth fighting). The camera, the target point, the cursor's collision meshes, the 38 district areas and the 26 district pairs are unchanged, on purpose: the first run changes as little as it can |
+| Archive | `HongKongMap.archive`, 9 files, 13.6 MB. It replaces the game's map entity while installed |
+
+Expected and not faults: Night City's pins and V's marker still show, at their Night City places; the district bar names Night City districts as the cursor crosses their unseen areas; the cursor may ride at the height of Night City's unseen buildings.
+
+### MP1 test
+
+Needs nothing from REDnode. The archive goes into the game's `archive\pc\mod` before the game starts, and comes out after.
+
+1. Load any save and open the map (M). Does it open without a crash, and is there a city?
+2. Is it Hong Kong: harbour across the middle, hills, towers on both shores? Is anything of Night City's model still drawn?
+3. Zoom from far to near with the wheel, pan and rotate. Does the camera behave as on Night City's map? Does anything flicker (roads or water against the ground)?
+4. Look at the terrain: contour lines, colour, the dark edge. Look at the water.
+5. Roads: cyan, and faintly visible through buildings? Are the footpaths too much?
+6. Compare the building quarters: south-west and north-east (the landmark material), south-east (the district shader on a plain mesh), north-west (flat pink). Which is closest to Night City's look? A screenshot of each helps.
+7. Move the cursor over the city: does it sit on the ground, or float?
+8. Close the map and open it again; then quit. Any hitch on opening, compared with before?
 
 ## Open questions
 

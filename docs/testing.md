@@ -1635,3 +1635,11 @@ Steps (game closed; only REDnode enabled in Vortex, so nothing is deployed over 
 | Run | Result |
 |---|---|
 | 2026-11-11, by the owner, dev PC, REDnode 0.62.4 + REDswap 1.0.3, Vortex | **Pass**, every step. RED4ext's log at 16:11 loaded REDnode 0.62.4 and REDswap 1.0.3, and at 16:12, after the purge, three plugins without them. The purge also took REDnode's own log files from `red4ext\logs` |
+
+## Maps: Hong Kong on the game's map (MP1)
+
+A spike for the maps research, with no part of REDnode in it: a test archive that puts Hong Kong's meshes on the game's own map entity, to see whether ordinary meshes draw there and which material suits buildings. What it holds and its eight steps: [maps.md](maps.md), "MP1: built" and "MP1 test". The archive (`HongKongMap.archive`, from the project `Projects\HongKongMap`) replaces Night City's map while it is installed: remove it after the run.
+
+| Run | Result |
+|---|---|
+| Not run | |
