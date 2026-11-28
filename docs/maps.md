@@ -390,6 +390,38 @@ So the canon is thin: three triad names for the whole city and none per district
 
 On the screen, a gang row is the game's `GangListItem` (a name and an icon, set from an affiliation record by `WorldMapGangItemController.SetData`); Hong Kong's rows can be spawned the same way and filled by the script, with an icon atlas like the districts'.
 
+## The bigger picture: the owner's goals
+
+From the owner on 2026-11-28, written down while fresh. **Goals, not a design:** the design work comes later, and none of this is agreed in detail or scheduled.
+
+**The near path.** Keep going as now: understand the map system and test Hong Kong's separate parts fully, including every kind of map pin, and perhaps road pathing. The owner's observation to check: a path drawn from V's place to a marker seems to follow Night City's roads (V's place lands in the sea on Hong Kong).
+
+**Map tools: an app pack for REDnode**, following the conventions of the other tool packs (Sound Tools, Admin Tools, UI Tools).
+
+| Idea | What |
+|---|---|
+| A Map tool | Perhaps one app with a tab per map feature, to create and manage each: one of the designs to weigh |
+| Map markers | Placing markers on the map and choosing their kind. Perhaps a Map Markers tool of its own |
+| Selecting buildings | Select a building on the map: it highlights, and a preview or details drawer shows, much as EDGEbuilder does. Or an **Edit** button and mode for the map while Map Tools is loaded, where things can be highlighted and selected. Likely tied to REDcode's sector editor |
+| A spike | Add new models from EDGEbuilder's library onto the map, place them, then bake the map into a project |
+
+**From the city map down to the playable sectors.** All of it leads to changing and building the city from its map down into the sectors that draw the game for V.
+
+- The map's buildings are stylized and low-poly, which makes them easy to select and view. That is fine for the map.
+- The city map and the playable map should correspond to one another (the same map underneath?).
+- A modder would select a building on the city map, jump to that building in the playable view, highlighted in EDGEbuilder, and either replace it whole or work on its parts one at a time, such as giving its features materials.
+
+**Built by many people.**
+
+- A central repository collects the edits of every author. Some are chosen, by the owner, to be merged into the mod that provides the full experience.
+- The remote API is run by the EDGEmods server (its session is local on the dev PC). Contributors are logged in to the website while they work on the city map in REDnode and EDGEbuilder.
+- It is a way of crowd-sourcing the build-out of the city and the conversion of its textures to game materials for all its parts, with EDGEbuilder and EDGEmap.
+- How contributions are selected and merged into the single modpack is mostly for later; some tool will be involved.
+
+The owner: there are many pernicious details, but the principle looks doable.
+
+What this asks of the present work, as Claude reads it (to settle in the design): a building on the map needs an identity that survives from the scene to the game mesh (today the export merges buildings into chunks and drops the scene's per-building source references, which the scene does carry); the map's coordinates need a stated tie to the playable world's; and a map should be data a tool can edit and bake, which is the map package the `maps` API and EDGEmap are heading for.
+
 ## Open questions
 
 1. **Which route**, once MP1 to MP3 have run. Recommended: A.
