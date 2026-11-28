@@ -1,6 +1,6 @@
 # Maps: new 3D city maps
 
-Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; its first run the same day showed Hong Kong's meshes on the game's map (partly run).** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
+Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; it passed in game the same day (Hong Kong's meshes show on the game's map). MP5 (Hong Kong on a screen of its own, opened from the hub's HONG KONG button) is built and awaits its test.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
 
 Sources: the game's files read through REDbridge (game 2.5), the 2.5 game API dump (`gameapi/2.5/rtti.json`), TweakDB as the game ships it, and a decompile of the game's scripts from an earlier version (2.5 may differ). Nothing here has been tried in the game: everything is unverified unless it says otherwise.
 
@@ -246,7 +246,36 @@ What it decides:
 | Is the baked district format needed? | No |
 | Does the game's camera fit another city as it is? | Yes for a city this size, centred on the origin |
 
+The owner's answers to the rest, the same day: the camera feels like Night City's map and nothing flickers (3); the cursor floats while panning, "totally fine" (7); no noticeable hitch on opening (8). **MP1 is done.**
+
 After the run the archive was built again with the landmark material on every quarter (`HK_LOOK=cubes` or `solid` for `tools/makeent.mjs` picks another for all four). Next: the link to the hub's HONG KONG button (MP5's second screen, or MP2's swap), and hiding Night City's pins, outlines and district bar while another map shows.
+
+## MP5: a second screen, built
+
+Built on 2026-11-28, straight after MP1, at the owner's word to continue: route B, since it needs no way to reach the spawned entity. Night City's own map is no longer replaced. Awaiting its in-game test.
+
+| Part | How |
+|---|---|
+| Entity | `mod\hongkong\map\hk_3dmap_view.ent`: MP1's entity under its own path, the landmark material on every building quarter, and `Transform5641` (the parent of Night City's district areas) lowered 15 km, so the cursor enters none of them |
+| Screen | `mod\hongkong\map\hk_world_map.inkwidget`: the game's `world_map.inkwidget` with `viewTemplate` naming that entity, and four parts hidden in the file (`visible` 0): `SpawnContainer` (every pin and V's marker), `GPSPathContainer`, `DistrictsRoot`, and the district name's `hPanel` in the location bar. Each library item is stored twice in the file (`package` and `packageData`); both are changed alike. The clock, the quest tracker, the filter bar and the button hints stay |
+| Menu entry | `base\gameplay\gui\fullscreen\menu.inkmenu` with a 61st entry, `hongkong_map`, a copy of `world_map`'s with the new widget. **This replaces a game file**: another mod that replaces the menu list would conflict |
+| Hub button | The Maps test's HONG KONG button now carries `fullscreenName = n"hongkong_map"` and goes through the hub's own click handler, as BACKPACK does; its ink-shapes popup is no longer opened. Checked with redscript-cli beside Codeware and REDnode, and the game's `scc.exe` |
+| Install | Both through EDGEdeck: `hong-kong-map` (the archive, 11 files) and `maps-test-2` (the script) |
+
+Unverified until the run: whether a menu entry added to the list opens from the hub; how the hub's tab bar shows a button with an id it does not know; whether the native controller minds its pin container being hidden; the cursor and Esc on the new screen.
+
+### MP5 test
+
+1. Load a save, open the hub (Tab), hover **MAPS** and click **NIGHT CITY**. Expected: Night City's own map, as before the tests, with its pins. Esc back to the hub.
+2. Click **HONG KONG**. Expected: the map screen opens on Hong Kong, every building quarter the same pink.
+3. Look for what should be gone: no pins, no V marker, no GPS line, no district outlines, no district name or gang list. Still there: the clock, the tracked quest at the top right, the button hints.
+4. Zoom, pan and rotate. Move the cursor about: does the game's map cursor show and move as on Night City's map?
+5. Look at the top tab bar and the filter bar on the left: anything odd (wrong tab lit, an empty list)?
+6. Press **Esc**. Expected: back to the hub. Open HONG KONG again, then press **Tab** or **M**: the hub closes.
+7. Open **NIGHT CITY** once more after Hong Kong: its pins and districts are all back.
+8. Press **M** in the world. Expected: Night City's map, unchanged.
+
+If the HONG KONG click does nothing or the screen is black, say which; `r6\logs\redscript_rCURRENT.log` and the game's own log are the first places to look.
 
 ## Open questions
 

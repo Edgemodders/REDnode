@@ -1642,4 +1642,13 @@ A spike for the maps research, with no part of REDnode in it: a test archive tha
 
 | Run | Result |
 |---|---|
-| 2026-11-28, by the owner, dev PC, game 2.5 | **Partly run** (steps 1, 2, 5 and 6, from a screenshot). The map opens and shows Hong Kong's terrain, roads and buildings, with nothing of Night City's model. The quarter on the flat pink material is too bright; the other two materials look alike. Night City's pins, outlines and district bar still show, as expected. Camera feel, flicker, the cursor's height and the hitch on opening not reported. Results: [maps.md](maps.md), "MP1 test: first run" |
+| 2026-11-28, by the owner, dev PC, game 2.5 | **Partly run** (steps 1, 2, 5 and 6, from a screenshot). The map opens and shows Hong Kong's terrain, roads and buildings, with nothing of Night City's model. The quarter on the flat pink material is too bright; the other two materials look alike. Night City's pins, outlines and district bar still show, as expected. Results: [maps.md](maps.md), "MP1 test: first run" |
+| 2026-11-28, the owner's answers to the rest | **Pass.** The camera feels like Night City's map, nothing flickers, the cursor floats while panning (fine), no noticeable hitch on opening. MP1 is done |
+
+## Maps: Hong Kong on a screen of its own (MP5)
+
+Hong Kong opens from the hub's MAPS panel on a copy of the game's map screen, and Night City's map is its own again. It needs the **Hong Kong map** archive and the **Maps test** script, both installed through EDGEdeck. What it holds and its eight steps: [maps.md](maps.md), "MP5: a second screen, built" and "MP5 test".
+
+| Run | Result |
+|---|---|
+| Not run | |
