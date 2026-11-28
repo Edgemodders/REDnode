@@ -1,6 +1,6 @@
 # Maps: new 3D city maps
 
-Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; it passed in game the same day (Hong Kong's meshes show on the game's map). MP5 (Hong Kong on a screen of its own, opened from the hub's HONG KONG button) passed in game the same day, all 8 steps. MD1 (five districts, borrowed from Night City's for the engine's hover and outline) passed in game the same day. MD2 (irregular district shapes, editable in the Blender scene) looked good in game. MD3 (district icons) is built and awaits a look; gangs per district wait for the owner's names. Then pins, then the `maps` API.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
+Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; it passed in game the same day (Hong Kong's meshes show on the game's map). MP5 (Hong Kong on a screen of its own, opened from the hub's HONG KONG button) passed in game the same day, all 8 steps. MD1 (five districts, borrowed from Night City's for the engine's hover and outline) passed in game the same day. MD2 (irregular district shapes, editable in the Blender scene) looked good in game. MD3 (district icons) shows in game, too big, and waits for the owner's art; gangs per district wait for the owner's names. MN1 (three pins of Hong Kong's own, by script) is built and awaits its test. Then the `maps` API.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
 
 Sources: the game's files read through REDbridge (game 2.5), the 2.5 game API dump (`gameapi/2.5/rtti.json`), TweakDB as the game ships it, and a decompile of the game's scripts from an earlier version (2.5 may differ). Nothing here has been tried in the game: everything is unverified unless it says otherwise.
 
@@ -371,6 +371,37 @@ Built on 2026-11-28, asked for by the owner: a glyph per district, at the centre
 Looked at in game on 2026-11-28 by the owner: **the icons show in both places, but too big.** The cells are 256 px; the game's own parts are about 128 px for the location bar (`ico_district_watson_large`) and about 64 px on the outlines, and the widgets take their size from the part. The game's district icons are full-colour badges in the texture itself (checked by decoding `district_icons.xbm`: each district has its own frame shape, colour and lettering, drawn at both sizes), so the widgets do not tint them and Hong Kong's can be any colours. Fix, with the owner's own art (they are drawing it): two parts per district, 128 px and 64 px, from one source picture each.
 
 Before that look, unverified: the icons' size and tint in both places (the widgets were sized for Night City's logos), and whether the part names resolve from an atlas with the same texture in every slot.
+
+## MN1: pins, built
+
+Built on 2026-11-28 as a script-only spike, on the owner's choice of three kinds: a fast travel point, a vendor and a quest marker. Awaiting its in-game test.
+
+| Part | How |
+|---|---|
+| Hong Kong's pins | Real game map pins: `MappinSystem.RegisterMappin(MappinData, position)` at Hong Kong's map coordinates, in a wrap of the map controller's `OnInitialize` on the Hong Kong screen, and `UnregisterMappin` in `OnUninitialize`. They exist only while that screen is open, so they never reach Night City's world, minimap or map |
+| Telling them apart | Each carries a `HongKongPinData` (a `MappinScriptData` with a title and a text) in the pin's `scriptData` |
+| Filter | A wrap of `BaseWorldMapMappinController.UpdateVisibility`: on the Hong Kong screen a pin without that data is hidden, V's marker included |
+| Tooltip | A wrap of `WorldMapTooltipController.SetData` writes the pin's own title and text after the game's |
+| Screen | Nothing is hidden in the widget file any more: the pin layer is back, and the GPS lines are on, to see what path the game draws |
+
+| Pin | Kind | Definition and variant | Place |
+|---|---|---|---|
+| Star Ferry Pier | Fast travel | `Mappins.FastTravelStaticMappin`, `FastTravelVariant` | Tsim Sha Tsui's tip (853, -150) |
+| Golden Arcade | Vendor | `Mappins.DefaultStaticMappin`, `ServicePointClothesVariant` | Sham Shui Po (300, 3150) |
+| Lippo Centre | Quest marker | `Mappins.QuestStaticMappinDefinition`, `DefaultQuestVariant` | Central (330, -1740) |
+
+Unverified until the run: whether a pin registered as the screen opens is picked up by it; which icon each kind gets; whether each shows at every zoom (the game filters kinds by zoom level and by the filter bar); whether a quest-type pin made this way behaves as the game's quest pins do; the tooltip; tracking; and the path.
+
+### MN1 test
+
+1. Open the hub, MAPS, **HONG KONG**. Does it open with no crash? Are Night City's pins and V's marker gone?
+2. Look for three pins: at the tip of Tsim Sha Tsui, in Sham Shui Po at the north edge, and in Central. Which show, and with what icons? Zoom in and out: do any come and go with the zoom?
+3. Hover each. Expected: a tooltip with its name (Star Ferry Pier, Golden Arcade, Lippo Centre) and one line of text. Say what else the tooltip shows.
+4. Use the filter bar on the left (Q and E, and the custom list). Do the three pins follow the filters as Night City's kinds do?
+5. Click or right-click a pin to track it. What happens: is it marked as tracked, and is a path line drawn? If a line is drawn, from where to where, and does it follow Hong Kong's roads or cut across in Night City's shapes?
+6. Is the tracked quest's own line (from Night City) drawn over Hong Kong?
+7. Esc, close the hub, and look at the world and the minimap: no Hong Kong pin anywhere, and nothing left tracked that should not be.
+8. Open **NIGHT CITY**'s map. Expected: all its pins back, none of Hong Kong's, V's marker in place.
 
 ## Gangs: what the lore gives
 
