@@ -293,7 +293,7 @@ So route B works end to end with files alone, plus one line of script for the bu
 ## Open questions
 
 1. **Which route**, once MP1 to MP3 have run. Recommended: A.
-2. **Where it lives.** Recommended: the `maps` API in REDnode (the stage, the pins, the hub's MAPS panel), with Hong Kong as its first sample; the Maps test stays outside the repo until then.
+2. **Where it lives.** The owner made the repo [EDGEmap](https://github.com/Edgemodders/EDGEmap) on 2026-11-28 for a maps tool. Recommended split: REDnode keeps what runs in the game (the `maps` API, the screen, pins, districts, the hub's MAPS panel, one generic menu entry); EDGEmap gets the tool that makes a map package from a scene (the conversion scripts, district and pin editing) and Hong Kong as its first sample. Move in once districts and pins have settled what a map package holds.
 3. **Is Hong Kong only a map, or a place V can go?** If a playable area comes later at its own world coordinates, the map should be built at those coordinates from the start, so the game's own pins and the player marker work there unchanged.
 4. **The district glow and outlines.** The game's hover glow is tied to the baked districts; a plain-mesh city needs its own (a material parameter per district mesh). Wanted for the first version?
 5. **Fast travel on other maps**: off to start with, as recommended above?
