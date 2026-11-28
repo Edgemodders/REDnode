@@ -1668,3 +1668,4 @@ Three pins of Hong Kong's own (a fast travel point, a vendor, a quest marker), r
 | Run | Result |
 |---|---|
 | 2026-11-28, by the owner, dev PC, first build | **Failed** at step 1: the game crashed as the Hong Kong screen opened. The dump points at `GetScriptData()` called on the game's own pins (likely, not proven). A second build that tells pins apart by id is deployed. Details: [maps.md](maps.md), "MN1 test: first run, a crash" |
+| 2026-11-28, by the owner, dev PC, second build | **Pass with one fault.** No crash; the three pins show, follow zoom and filters, and give their own tooltips; nothing of Hong Kong's reaches Night City's world or map. Fault: Night City's hidden pins still showed tooltips under the cursor. Seen: the game's GPS lines run from V's real place along Night City's roads, so they are hidden again. A third build with both changes waits for a deploy. Details: [maps.md](maps.md), "MN1 test: second run" |

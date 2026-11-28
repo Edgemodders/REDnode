@@ -403,6 +403,27 @@ Unverified until the run: whether a pin registered as the screen opens is picked
 
 **Never call `GetScriptData()` on the game's own pins.** The second build (`hong-kong-map-7`) does not call it at all: a small `ScriptableSystem`, `HongKongPins`, keeps the ids, titles and texts of Hong Kong's pins, and a pin is Hong Kong's when its `GetNewMappinID()` is in that list. To change one thing less, all three pins are now made with `Mappins.DefaultStaticMappin` and differ only by variant; the fast travel and quest definitions can be tried one at a time once this runs.
 
+### MN1 test: second run
+
+2026-11-28, by the owner, dev PC, the second build (`hong-kong-map-7`): no crash, and the pins work. So the crash was the script-data call (or the special definitions, changed in the same build; not told apart).
+
+| Step | Result |
+|---|---|
+| 1 Opens | **Pass.** No crash; Night City's pins and V's marker are not drawn |
+| 2 The pins | **Pass.** All three show, and follow the zoom levels |
+| 3 Tooltips | **Pass.** Each shows its title and its text |
+| 4 Filters | **Pass.** They follow the filter bar |
+| 5 Tracking | A path is drawn to a tracked pin: blue for most, a white dotted line for the vendor. It starts from V's own place, which on Hong Kong lies in the sea, and looks as if it follows Night City's road data (the owner is not sure) |
+| 6 The quest's line | **Seen**: the tracked quest's own line from Night City is drawn over Hong Kong when the map opens. No marker for the quest's destination, and none for V, as intended |
+| Fault | **Night City's hidden pins still answer the cursor**: hovering where they lie shows their tooltips |
+| 7, 8 After | **Pass.** The minimap and the world are Night City's as always; Night City's map has all its pins and none of Hong Kong's |
+
+What it decides: a map's own pins can be real game pins, made and removed with its screen, by script alone. The game's GPS lines are no use on a map without a playable world under it: they run from V's real place along the real world's roads.
+
+The third build (`hong-kong-map-8`): a wrap of `CanSelectMappin` answers false for a pin hidden on the Hong Kong screen, so it gives no tooltip; and `GPSPathContainer` is hidden in the widget file again (`HK_HIDE=` for `tools/makescreen.mjs` shows it).
+
+**Road pathing for a map of its own** is then a piece to build, not to borrow: a path worked out over the map's own roads (the scene has them as meshes; a road graph would have to be made from the source data) and drawn as a line on the map. Not started.
+
 ### MN1 test
 
 1. Open the hub, MAPS, **HONG KONG**. Does it open with no crash? Are Night City's pins and V's marker gone?
