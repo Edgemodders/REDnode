@@ -1659,4 +1659,4 @@ Six placeholder sectors on the Hong Kong map, each borrowing one of Night City's
 
 | Run | Result |
 |---|---|
-| Not run | |
+| 2026-11-28, by the owner, dev PC, game 2.5 | **Pass**, all 6 steps, with the owner's five districts (Central, Tsim Sha Tsui, Mong Kok, Sham Shui Po, Kowloon Walled City) as four-sided shapes: each is named in the location bar and outlined, with nothing of Night City's, and Night City's own map is unchanged. Results: [maps.md](maps.md), "MD1 test: results". Irregular shapes (MD2) are built and not yet looked at in the game |

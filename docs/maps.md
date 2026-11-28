@@ -1,6 +1,6 @@
 # Maps: new 3D city maps
 
-Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; it passed in game the same day (Hong Kong's meshes show on the game's map). MP5 (Hong Kong on a screen of its own, opened from the hub's HONG KONG button) passed in game the same day, all 8 steps. MD1 (districts, with six placeholder sectors) is built and awaits its test. Then pins, then the `maps` API.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
+Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; it passed in game the same day (Hong Kong's meshes show on the game's map). MP5 (Hong Kong on a screen of its own, opened from the hub's HONG KONG button) passed in game the same day, all 8 steps. MD1 (five districts, borrowed from Night City's for the engine's hover and outline) passed in game the same day. MD2 (irregular district shapes, editable in the Blender scene) is built and awaits a look. Then pins, then the `maps` API.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
 
 Sources: the game's files read through REDbridge (game 2.5), the 2.5 game API dump (`gameapi/2.5/rtti.json`), TweakDB as the game ships it, and a decompile of the game's scripts from an earlier version (2.5 may differ). Nothing here has been tried in the game: everything is unverified unless it says otherwise.
 
@@ -327,6 +327,33 @@ Unverified until the run: whether the engine accepts a district list with only f
 4. Zoom all the way out. Expected: five four-sided outlines, with no Night City icons on them. What colours are they? Does the hovered one light up?
 5. Zoom back in: do the outlines fade as Night City's do?
 6. Esc, then open **NIGHT CITY**. Expected: its districts, names, icons and gangs all as they always were.
+
+### MD1 test: results
+
+2026-11-28, by the owner, dev PC, game 2.5, with the five districts as four-sided shapes: **passed, all 6 steps.**
+
+| Question | Answer |
+|---|---|
+| Does the engine accept a district list with five entries, on areas of its own? | **Yes** |
+| Does a district borrowed from Night City hover and outline on Hong Kong's area? | **Yes**: the engine's hover test, outline and callback all follow the new area |
+| Can a script put Hong Kong's name in the location bar? | **Yes**, after the game's own text, with Night City's icon, subdistrict and gangs hidden |
+| Is Night City's map untouched? | **Yes** |
+
+So districts need no native code: areas on the entity, a pair per district in its list, and a name by script.
+
+## MD2: district shapes from the scene, built
+
+Built on 2026-11-28 after MD1's pass. The owner: the districts should be irregular, as a real city's are and Night City's. Awaiting its in-game look.
+
+| Part | How |
+|---|---|
+| Shapes | A first set drawn by Claude: Central, Tsim Sha Tsui and Mong Kok from points along the shore and main roads (6 to 10 points each, given as latitude and longitude, approximate); Sham Shui Po and the Walled City as irregular blocks inside the modelled area |
+| In the scene | `tools/districts_to_blend.py` adds a collection to `hong_kong.blend`, named 05 Districts with a bar between, as the scene's other collections are: one flat outline object per district, 600 m up so it shows over the hills, drawn as wire, with custom properties `hk_name`, `hk_id`, `hk_borrow`, `hk_text`. It never replaces a district already there |
+| Back out | `tools/districts_from_blend.py` reads each object's one face into `tools/districts.json` (counter-clockwise, at most 50 points, as the game's own areas), and `tools/makeent.mjs` builds the areas from it. **The scene is the master for districts from here on** |
+
+To change a district: move its points in Blender (or add points along its edge), save, and run the two steps again. To add one: a new single-face object in the collection, named `District | <name>`; it takes the next free borrowed district.
+
+Expected in the game: the same five names, with outlines that follow each district's shape.
 
 ## Open questions
 
