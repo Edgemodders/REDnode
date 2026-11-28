@@ -1652,3 +1652,11 @@ Hong Kong opens from the hub's MAPS panel on a copy of the game's map screen, an
 | Run | Result |
 |---|---|
 | 2026-11-28, by the owner, dev PC, game 2.5 | **Pass**, all 8 steps: the HONG KONG button opens the map on Hong Kong with Night City's pins, outlines and district name gone, and Night City's own map is unchanged. Results: [maps.md](maps.md), "MP5 test: results" |
+
+## Maps: districts on the Hong Kong map (MD1)
+
+Six placeholder sectors on the Hong Kong map, each borrowing one of Night City's districts for the engine's hover test and outline, with the name swapped by a script. It needs the **Hong Kong map** mod (archive and script) and the **Maps test** script, through EDGEdeck. What it holds and its six steps: [maps.md](maps.md), "MD1: districts, built" and "MD1 test".
+
+| Run | Result |
+|---|---|
+| Not run | |

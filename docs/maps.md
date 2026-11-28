@@ -1,6 +1,6 @@
 # Maps: new 3D city maps
 
-Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; it passed in game the same day (Hong Kong's meshes show on the game's map). MP5 (Hong Kong on a screen of its own, opened from the hub's HONG KONG button) passed in game the same day, all 8 steps. Next: Hong Kong's districts and pins, then the `maps` API.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
+Status: **research, 2026-11-27; nothing built in REDnode. Spike MP1 (a Hong Kong test archive) built on 2026-11-28; it passed in game the same day (Hong Kong's meshes show on the game's map). MP5 (Hong Kong on a screen of its own, opened from the hub's HONG KONG button) passed in game the same day, all 8 steps. MD1 (districts, with six placeholder sectors) is built and awaits its test. Then pins, then the `maps` API.** The owner wants new cities to have a map like Night City's: a 3D model of the city in the red HUD look, with the same menus, buttons, tooltips and quest tracker. The first case is a fictional Hong Kong. This page records how the game's own map works, what a second map can reuse, what a modder would supply, and the spikes that decide the build.
 
 Sources: the game's files read through REDbridge (game 2.5), the 2.5 game API dump (`gameapi/2.5/rtti.json`), TweakDB as the game ships it, and a decompile of the game's scripts from an earlier version (2.5 may differ). Nothing here has been tried in the game: everything is unverified unless it says otherwise.
 
@@ -289,6 +289,32 @@ If the HONG KONG click does nothing or the screen is black, say which; `r6\logs\
 | Is Night City's map untouched? | **Yes**, from the hub and from M, before and after Hong Kong |
 
 So route B works end to end with files alone, plus one line of script for the button. What is left for a real second map: its own pins (the hidden container hides every pin, so they need a container of their own or a filter by script), its own districts (hover, outlines, names), camera limits from a settings record of its own, and the `maps` API that makes these files from meshes and a description. The replaced `menu.inkmenu` stays the weak point: one generic entry shipped by REDnode would keep it to one mod.
+
+## MD1: districts, built
+
+Built on 2026-11-28 at the owner's word, with placeholder districts while the owner works out Hong Kong's real ones. Awaiting its in-game test.
+
+**The idea: borrow, do not rebuild.** The engine's hover test, its outlines and its "hovered district" callback all work from the map entity's own list of district and trigger pairs. The list of districts is fixed, but what area a district covers is just a trigger component on the entity. So each Hong Kong district borrows one of Night City's main districts: the engine does the hover and draws the outline, and a script swaps the name.
+
+| Part | How |
+|---|---|
+| Areas | Six `gameStaticTriggerAreaComponent`s on `hk_3dmap_view.ent`, each an outline of points (counter-clockwise, as the game's are) from 100 m under the ground to 1,200 m over it. Placeholders: a 2 by 3 grid of sectors over the city, 25 m apart |
+| The list | The game object's `districts` holds only Hong Kong's six pairs: `Watson`, `Westbrook`, `CityCenter`, `Heywood`, `Pacifica` and `SantoDomingo`, each tied to one new area. Night City's own 38 areas stay on the entity, 15 km down and named by nothing |
+| The screen | `hk_world_map.inkwidget` shows `DistrictsRoot` and the district name again (only the pins container and the GPS lines stay hidden), and its root widget is renamed `HongKongMapRoot`: that name is how a script knows which map it is on |
+| Names | `r6\scripts\HongKongMap\HongKongMap.reds`: a wrap of `WorldMapMenuGameController.OnUpdateHoveredDistricts` that, on the Hong Kong screen only, writes the Hong Kong name for the borrowed district and hides the district icon, the subdistrict line and the gang list; and a wrap of `WorldMapDistrictLogicController.OnInitDistrict` that hides Night City's district icon on each outline. Checked with redscript-cli and the game's `scc.exe`, beside the Maps test and Codeware |
+
+Limits of borrowing, as read (unverified): a main district has no parent in TweakDB, and Night City has about eight of those, so a map gets about eight top-level districts this way; subdistricts (districts with a parent) are many more and would give a second level. Outline colours come from the borrowed district's `UiState`. The outlines show at the game's two far zoom levels, where a 6 km city is small: a settings record of its own would fix that.
+
+Unverified until the run: whether the engine accepts a district list with only six entries; whether an area with no parent transform and four points works as Night City's do; whether the outline is drawn from the new area; whether the name can be set after the game's own localized text.
+
+### MD1 test
+
+1. Open the hub, MAPS, **HONG KONG**. Does the map open as before, with no crash?
+2. Move the cursor over the city. Expected: the location bar (bottom right, over the clock) names the sector under the cursor: Sector North-West, North-East, West, East, South-West, South-East. No Night City district name, no district icon, no gang list.
+3. Move the cursor off the city, onto the dark surround. Expected: the name goes, or reads as the game's "no district" text. Say which.
+4. Zoom all the way out. Expected: six rectangular outlines over the city, with no Night City icons on them. What colours are they? Does the hovered one light up?
+5. Zoom back in: do the outlines fade as Night City's do?
+6. Esc, then open **NIGHT CITY**. Expected: its districts, names, icons and gangs all as they always were.
 
 ## Open questions
 
