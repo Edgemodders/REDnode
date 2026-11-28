@@ -483,7 +483,37 @@ From the owner on 2026-11-28, written down while fresh. **Goals, not a design:**
 
 The owner: there are many pernicious details, but the principle looks doable.
 
+**V is on one map at a time** (the owner, 2026-11-28). For marker pathing on a map, V first fast travels to a place on that map; then V's marker shows on it and pathing should work. This can be simulated until real map sectors are connected (possibly loaded, made or baked with REDcode's sector editor). The owner's next step, even as a spike: turn the Hong Kong map into sectors, put a marker in one of them, and make it a fast travel point V can load into.
+
 What this asks of the present work, as Claude reads it (to settle in the design): a building on the map needs an identity that survives from the scene to the game mesh (today the export merges buildings into chunks and drops the scene's per-building source references, which the scene does carry); the map's coordinates need a stated tie to the playable world's; and a map should be data a tool can edit and bake, which is the map package the `maps` API and EDGEmap are heading for.
+
+## MS1: a place V can stand in Hong Kong (proposed)
+
+Proposed by Claude on 2026-11-28 in answer to the owner's "V is on one map at a time". **Not agreed, nothing built, and every line below is unverified.**
+
+**The idea: one world, each city at its own place in it.** The game has one world and one V. A second city is then a region of that same world, far from Night City, and its map is the same model drawn at the same place. Three things follow:
+
+| Follows | Why |
+|---|---|
+| The map and the playable city agree by construction | A pin, V's marker or a path at a world position lands on the same spot of the map model, as it does for Night City |
+| "V is on one map at a time" needs no rule of its own | V's marker is on the map whose region V stands in; the other maps do not show it |
+| Fast travel between cities is the game's own fast travel | A point in the other region, and a teleport |
+
+**Where Hong Kong could go.** World positions are fixed-point numbers that reach about 16.4 km from the origin on each axis. Night City and the Badlands fill the middle; the sea to the west looks free. Hong Kong is 6.3 km wide, so centred near x -12,000 it would span about -15,200 to -8,800: inside the limit, clear of Night City's coast by some kilometres. Whether the game allows V there (the sea's own planes, kill volumes, streaming bounds, what the sky and the far city look like from there) is the first thing to find out.
+
+**The spike, in the smallest steps that each say something:**
+
+| Step | Question | How |
+|---|---|---|
+| a | Can V stand at the chosen place at all? | Teleport there with REDnode (`game.player.teleport`), with a spawned platform under V. No files |
+| b | Does the Hong Kong model show at full size in the world? | The map's own meshes spawned at the offset with `world.spawn` (`alwaysSpawned`): the scene is in real metres, so the map's low-poly city is a full-size city. No collision yet |
+| c | Can V walk on it? | Collision for the terrain and one district: a physical mesh, or the solid nodes EDGEbuilder's bake writes through REDbridge |
+| d | Does it hold as sectors? | The same content as streaming sectors in an archive (ArchiveXL's sector list), instead of spawns, so it loads with the game and streams by distance. REDcode's sector editor and REDbridge's sector calls are the tools to try |
+| e | Is the map still right? | The Hong Kong map entity's model moved to the same offset, with a settings record of its own for the camera's bounds there. V's marker and Hong Kong's pins should then sit right with no filter tricks |
+| f | Can V fast travel in? | A fast travel point registered at a place in Hong Kong, shown on its map, taking V there |
+| g | Does the game path there? | With V in Hong Kong, track a pin. The game's GPS needs road data in the sectors (traffic lanes), which the spike will not have: expected to draw nothing or a straight line, and that tells what road data a city must bring |
+
+Steps a to c need no new archive format and could be run in one session; d is the real unknown and may be a spike of its own.
 
 ## Open questions
 
