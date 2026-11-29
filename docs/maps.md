@@ -370,7 +370,17 @@ Built on 2026-11-28, asked for by the owner: a glyph per district, at the centre
 
 Looked at in game on 2026-11-28 by the owner: **the icons show in both places, but too big.** The cells are 256 px; the game's own parts are about 128 px for the location bar (`ico_district_watson_large`) and about 64 px on the outlines, and the widgets take their size from the part. The game's district icons are full-colour badges in the texture itself (checked by decoding `district_icons.xbm`: each district has its own frame shape, colour and lettering, drawn at both sizes), so the widgets do not tint them and Hong Kong's can be any colours. Fix, with the owner's own art (they are drawing it): two parts per district, 128 px and 64 px, from one source picture each.
 
-Before that look, unverified: the icons' size and tint in both places (the widgets were sized for Night City's logos), and whether the part names resolve from an atlas with the same texture in every slot.
+**The badges, 2026-11-29** (built, deployed as `hong-kong-map-15`, awaiting a look in game). Another session drew a badge per district in the game's manner (each its own frame shape and colour, white skyline art, short blocky lettering, the name in Traditional Chinese) at 512 px, shown on the owner's District Icons page at 112 px and 74 px. Those two sizes went into the atlas in place of the glyphs:
+
+| Part | How |
+|---|---|
+| Sheet | `source\raw\mod\hongkong\map\hk_badges_sheet.png` (560 x 186: five badges at 112 px, the same five at 74 px under them), taken from the page |
+| Texture and parts | `tools/badges.py` (Blender's Python) lays the sheet on the 1024 x 512 picture and writes ten parts: `<district>` at 112 px and `<district>_small` at 74 px. Imported over the same `.xbm`; `makeatlas.mjs` as before |
+| Script | Unchanged in what it sets: the 112 px part in both places |
+
+A correction to the sizes above: the game's map uses the **large** part in both places. A district record's `uiIcon` is `ico_district_<name>_large` (read from `Districts.Watson`), and both the outline's icon and the location bar's icon are set from `UiIcon()` (`worldMap.swift`). The small parts are for other screens. So the first build of the day (`hong-kong-map-14`, the 74 px part beside the name) was replaced at once. The 512 px masters are with the session that drew them; the atlas holds only the two small sizes. To check in the look: the badges' size in both places against Night City's on the game's own map, and that nothing tints them.
+
+Before that first look, unverified: the icons' size and tint in both places (the widgets were sized for Night City's logos), and whether the part names resolve from an atlas with the same texture in every slot.
 
 ## MN1: pins, built
 
@@ -686,6 +696,8 @@ A city needs weather of its own: Night City's weather reaches out here, and a qu
 The arrival fault's likely cause (from the game's scripts, unverified until the next run): the hub's scenario answers `OnCloseHubMenu` from a screen inside the hub by closing that screen and opening the hub again (`MenuScenario_HubMenu.GotoIdleState`); only a close on the hub itself leaves the menu. So one close left V in a half-open hub: the haze is the menu's own, and the game takes no movement. The fix, script only (`hong-kong-map-13`): the close is followed by a broadcast `ForceCloseHubMenuEvent`, which closes the hub the first one opened. The hub may still show for a frame; a fade or the game's fast travel loading screen is for the real travel flow, later.
 
 The owner agreed on 2026-11-28 that a plain click to travel is fine for now.
+
+Deployed on 2026-11-29 with the game closed, as `hong-kong-map-15` (the same script fix, with the district badges, MD3). Awaiting its run: click Star Ferry Pier from Night City; does V arrive able to move with the city in view, and does the hub still show on the way out.
 
 ### MS1 e and f: test
 
