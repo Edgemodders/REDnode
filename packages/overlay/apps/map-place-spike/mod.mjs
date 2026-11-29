@@ -60,18 +60,19 @@ function target(above = 0) {
   return { x: place.x + LANDING.x, y: place.y + LANDING.y, z: place.z + above };
 }
 
-// The ground: the Hong Kong archive's hk_ground.ent, one unseen box collider under the whole
-// modelled area with its top 5 m over the model's sea level, set up in the file as EDGEfab's
-// solid props are. (A collider built at run time with api.$new did not work: 0.1.1's run.)
+// The ground: the Hong Kong archive's hk_ground.ent, unseen box colliders under the whole
+// modelled area, one per 100 m cell at the terrain's height there (stepped, not sloped), set up
+// in the file as EDGEfab's solid props are. (A collider built at run time with api.$new did not
+// work: 0.1.1's run. One flat slab left V under the terrain: 0.2.0's run.)
 const GROUND = HK + 'hk_ground.ent';
-const GROUND_TOP = 5;
+const GROUND_TOP = 8.5; // the ground's height in the landing spot's cell
 
 async function makeGround() {
   if (platform) return true;
   try {
     const { id } = await world.spawn({ template: GROUND, position: { ...place }, alwaysSpawned: true, wait: false });
     platform = id;
-    say(`Ground spawned (a 6.3 by 6.8 km slab, top at z ${place.z + GROUND_TOP}); waiting 3 s for it to load`);
+    say(`Ground spawned (4,211 boxes following the terrain; z ${place.z + GROUND_TOP} at the landing); waiting 3 s for it to load`);
     await new Promise((done) => setTimeout(done, 3000));
     return true;
   } catch (err) {

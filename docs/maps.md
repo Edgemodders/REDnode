@@ -569,9 +569,32 @@ So the place is usable, and a city there needs its own ground and its own sea.
 
 **The ground, built the same day** (`hong-kong-map-9`, app 0.2.0): `mod\hongkong\map\hk_ground.mesh` carries one box collider, 6.3 by 6.8 km and 2 m thick, its top 5 m over the model's sea level, and `hk_ground.ent` holds it as an unseen `entPhysicalMeshComponent` (Kinematic, filter `World Static` on the box). Both are copied from a solid prop EDGEfab made, which holds V in game, with the box's size changed (`tools/makeground.mjs`): a box collider needs no cooked collision data. One flat slab for the whole city: the hills are not walkable yet, and the visible ground will not match it everywhere. The app spawns it, waits 3 seconds, then sends V 3 m over it.
 
+### MS1 a to c: third run
+
+2026-11-28, by the owner, dev PC, app 0.2.0, the archive swapped into the running game through REDswap (101 ms).
+
+| Step | Result |
+|---|---|
+| Ground | **V stands.** The slab holds: a box collider in an entity file works 11 km out, at 6 km across |
+| The city | **It spawns**, at full size around V, red. Seven large meshes as spawned entities are no trouble |
+| V's height | V stood **under** the city's ground and saw little: the slab was at 5 m and the terrain at the landing is at 6.2 m, with the roads another 2 m up |
+| The air | Bright but hazy, low visibility. The game's weather was `24h_weather_fog`, held by a quest (`sq004_camp_drive`); the owner asked for sunny |
+| Back | V returned to Night City safely, and the map shows V's marker there |
+
+What followed, the same hour:
+
+| Change | What |
+|---|---|
+| Weather | Set to `24h_weather_sunny` through REDnode's MCP `world_weather_set`, held until given back |
+| The terrain's heights | Measured from the scene (`tools/heights.py`): 6.2 m at the landing, 21.9 m in Mong Kok, 68.5 m at the Central pin; the middle cell is at 13.4 m and the hills reach 526 m. A flat slab cannot serve |
+| Ground 2 | `hk_ground.mesh` now carries **4,211 box colliders**, one per 100 m cell at that cell's middle height plus 0.3 m, each reaching down to -30 m (`tools/makeground.mjs` from `tools/heights.json`). Stepped, not sloped: flat districts walk well, hillsides are stairs of 100 m treads. Whether one body holds that many shapes is unverified |
+| App 0.2.1 | Sends V to the landing cell's height (8.5 m) plus 3 m |
+
+Swapped in through REDswap again (119 ms).
+
 ### MS1 a to c: test
 
-App 0.2.0, with the Hong Kong map archive `hong-kong-map-9` (it needs a deploy with the game closed). A Go logs V's path by itself: wait 15 seconds after each before the next press.
+App 0.2.1, with the Hong Kong map archive swapped in or deployed (`hong-kong-map-9` in EDGEdeck's library is one build behind: add `packed` again before the next deploy). A Go logs V's path by itself: wait 15 seconds after each before the next press.
 
 Save the game first. Switch **Map place spike** on in the launcher (F10) and allow it if asked.
 

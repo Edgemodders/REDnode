@@ -1,7 +1,7 @@
 {
   "id": "map-place-spike",
   "name": "Map place spike",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "Edgemodders",
   "description": "A spike for the maps research (docs/maps.md, MS1): can V stand far out in the western sea, where a second city could go? It takes V there and back, spawns solid ground under V (the Hong Kong archive's ground entity), and spawns the Hong Kong map's own meshes there at full size. Needs Codeware and the Hong Kong map archive.",
   "main": "mod.mjs"
