@@ -2538,6 +2538,7 @@ On the dev PC, game 2.5 with Codeware, REDnode 0.78.0. Press F10 for the mouse t
 | 12 | Scene tier **3**, **Play on V**. In the launcher, switch **V acting test** off | The host log (`rednode-overlay.log`) has `V given back from v-acting-test's workspot, scene tier back to 1`. Say whether V walks again |
 | 13 | Switch the app on again. Workspot **The game's: dance**, scene tier **3**, **Play on V**. Wait for the dance to end, then press **State** | In workspot false, scene tier 1, workspot none. Say whether V walks after the dance |
 | 14 | **Give V back** | Nothing left; V walks in first person |
+| 15 | Optional, REDcode's check (needs REDcode a99cef0 or later): in REDcode's Clip tab, make a clip **For V** (man or woman, as your V) **From a GLB** with `C:\Users\VYRAL\Documents\AnimProbeD\uthana\mz78xjkXMWPK-moving.glb` (REDcode's docs/testing.md, "Clips for V", step 2), then play it from REDcode's Animation Tools pack. If steps 4 to 6 gave a view, switch the test's camera on while it plays | Say whether the clip plays right, warped, or throws the camera about. REDcode's pack stops it with its own Stop |
 
 ## A person on the ground, a ray, and pick groups (#59, #60; 0.71.0)
 

@@ -1384,7 +1384,7 @@ The launcher's switch that loads saves made with mods with no Mod Verification p
 
 ## V as an actor: the call (#47, 0.78.0)
 
-Asked for by the owner on 2026-11-29 ("Please build 47 now"), for REDcode's Animation Tools and EDGEdir's V track. `world.useWorkspot("player")` and the rest play a workspot on V through a device at V's feet, raise the scene tier while it plays (experimental), and give V back at the end, at Stop and when the package stops. The **V acting test** app also tries a third-person camera: a spawned entity carrying a camera component, switched on facing V. 14 steps: [docs/world.md, "V as an actor: test (0.78.0)"](world.md#v-as-an-actor-test-0780).
+Asked for by the owner on 2026-11-29 ("Please build 47 now"), for REDcode's Animation Tools and EDGEdir's V track. `world.useWorkspot("player")` and the rest play a workspot on V through a device at V's feet, raise the scene tier while it plays (experimental), and give V back at the end, at Stop and when the package stops. The **V acting test** app also tries a third-person camera: a spawned entity carrying a camera component, switched on facing V. 14 steps and an optional 15th (REDcode's converted clip): [docs/world.md, "V as an actor: test (0.78.0)"](world.md#v-as-an-actor-test-0780).
 
 | Run | Result |
 |---|---|
