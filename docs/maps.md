@@ -592,6 +592,30 @@ What followed, the same hour:
 
 Swapped in through REDswap again (119 ms).
 
+### MS1 a to c: fourth run, passed
+
+2026-11-28, by the owner, dev PC, app 0.2.1, in sunny weather. **Steps a to c are done.**
+
+| Step | Result |
+|---|---|
+| Ground | **V stands**, at z 38.5 as built (the landing cell's 8.5 m over the origin's 30). 4,211 box colliders in one body load and hold |
+| The city | Spawned in 517 ms, seven meshes. It looks better in clear weather. V is on the ground; the owner still sees some difference in height in places (a cell is flat at its middle height, the terrain under it is not) |
+| Size | **The buildings seem the right size** beside V |
+| Walking | The ground holds. The owner ran into an unseen wall or edge: a step between two cells, as expected of stepped ground |
+| The horizon | **Night City shows on the horizon.** The owner: the real thing will probably get some smog to hide it |
+| Back | V returned safely; everything removed |
+
+The weather was given back afterwards: it returned to the quest's fog.
+
+What it decides:
+
+| Question | Answer |
+|---|---|
+| Can a second city stand in the same world as Night City? | **Yes**, 12 km west, at full size, with V walking in it |
+| Does the map's model serve as the place itself? | **Yes** for size and layout: it is in real metres. Its look in the world is the map's flat red, and its ground needs a collider of its own |
+| What does a city out there have to bring? | Its own ground and collision, its own sea (there is none past about 7 km west), its own weather or haze if Night City should not show, and later its roads for pathing |
+| What is still crude? | Ground in 100 m steps, no collision on buildings, everything spawned by an app each time and not part of the world |
+
 ### MS1 a to c: test
 
 App 0.2.1, with the Hong Kong map archive swapped in or deployed (`hong-kong-map-9` in EDGEdeck's library is one build behind: add `packed` again before the next deploy). A Go logs V's path by itself: wait 15 seconds after each before the next press.
