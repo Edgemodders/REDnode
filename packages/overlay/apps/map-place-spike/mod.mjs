@@ -29,6 +29,7 @@ const place = { x: -12000, y: 0, z: 30 };
 // Where V lands, relative to the city's origin: the tip of Tsim Sha Tsui, by the harbour.
 const LANDING = { x: 853, y: -150 };
 
+let solid = true; // the platform's collision set up as a solid device, or left as built
 let home = null; // V's place before the first Go
 let platform = null;
 const city = [];
@@ -65,12 +66,24 @@ async function makePlatform() {
   // 40 m square, 1 m thick, its top at the place's height: the box's corner is its origin.
   const size = 40;
   try {
-    const component = await api.$new('entPhysicalMeshComponent', {
+    const props = {
       name: 'rednode_place_platform',
       mesh: BOX,
       meshAppearance: 'default',
       visualScale: { X: size, Y: size, Z: 1 },
-    });
+    };
+    if (solid) {
+      // As EDGEfab's solid props are set up in their entity files: a kinematic body with the
+      // "Device solid visible" filter. Built at run time here, which is the unverified part.
+      try {
+        const filter = await api.$new('physicsFilterData', { preset: 'Device solid visible' });
+        // filterDataSource stays at its default (Parent: the component's own filter data).
+        Object.assign(props, { simulationType: 'Kinematic', filterData: filter });
+      } catch (err) {
+        say(`Solid setup failed, plain platform instead: ${err.message}`);
+      }
+    }
+    const component = await api.$new('entPhysicalMeshComponent', props);
     const { id } = await world.spawn({
       template: TEMPLATE,
       position: { x: t.x + size / 2, y: t.y + size / 2, z: t.z - 1 },
@@ -79,7 +92,7 @@ async function makePlatform() {
       wait: false,
     });
     platform = id;
-    say(`Platform spawned (${size} m square, top at z ${t.z})`);
+    say(`Platform spawned (${solid ? 'solid setup' : 'plain'}, ${size} m square, top at z ${t.z})`);
   } catch (err) {
     say(`Platform failed: ${err.message}`);
   }
@@ -90,13 +103,51 @@ async function go(withPlatform) {
     if (!home) home = await game.player.position();
     if (withPlatform) await makePlatform();
     // 3 m over the platform's top, so V drops onto it once it has streamed in.
-    await game.player.teleport(target(3));
-    say(withPlatform ? 'V sent over the platform' : 'V sent with nothing underneath');
-    setTimeout(report, 1500);
-    setTimeout(report, 6000);
+    const to = target(3);
+    await game.player.teleport(to);
+    say(`${withPlatform ? 'V sent over the platform' : 'V sent with nothing underneath'}: ${to.x}, ${to.y}, ${to.z}`);
+    follow(to);
   } catch (err) {
     say(`Go failed: ${err.message}`);
   }
+}
+
+// Follows V for 15 s after a Go, four times a second, and logs the path in short: where V was
+// each second, and the moment V is no longer near where V was sent (the game took V away).
+let following = 0;
+function follow(to) {
+  const run = ++following;
+  const started = Date.now();
+  let last = null;
+  let taken = false;
+  let nextLine = 0;
+  const tick = async () => {
+    if (run !== following) return;
+    const t = (Date.now() - started) / 1000;
+    let p;
+    try {
+      p = await game.player.position();
+    } catch (err) {
+      console.log(`  ${t.toFixed(1)} s: no position (${err.message})`);
+      if (t < 15) setTimeout(tick, 250);
+      return;
+    }
+    where.set({ text: `V is at ${round(p.x)}, ${round(p.y)}, ${round(p.z)}` });
+    const far = Math.hypot(p.x - to.x, p.y - to.y) > 200;
+    if (far && !taken) {
+      taken = true;
+      const from = last ? `${round(last.x)}, ${round(last.y)}, ${round(last.z)}` : 'unknown';
+      say(`After ${t.toFixed(1)} s V is no longer there: from ${from} to ${round(p.x)}, ${round(p.y)}, ${round(p.z)}`);
+    }
+    if (t >= nextLine) {
+      console.log(`  ${t.toFixed(1)} s: ${round(p.x)}, ${round(p.y)}, ${round(p.z)}`);
+      nextLine += 1;
+    }
+    last = p;
+    if (t < 15) setTimeout(tick, 250);
+    else if (!taken) say(`After 15 s V is still there, at z ${round(p.z)}`);
+  };
+  tick();
 }
 
 async function back() {
@@ -163,6 +214,13 @@ ui.window({
     status,
     ui.text('City origin in the world (x, y, z):', { tone: 'dim' }),
     ui.row(number('x', 'x'), number('y', 'y'), number('z', 'z')),
+    ui.select('Platform', [{ value: 'solid', label: 'Solid setup (kinematic, device filter)' }, { value: 'plain', label: 'Plain (as built)' }], {
+      value: 'solid',
+      onChange: (v) => {
+        solid = v === 'solid';
+        say(`The next platform: ${v}. Press Remove everything first if one is there.`);
+      },
+    }),
     ui.row(
       ui.button('Go, with a platform', () => go(true)),
       ui.button('Go, nothing under V', () => go(false), { variant: 'ghost' }),

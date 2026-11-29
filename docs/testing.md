@@ -1667,7 +1667,7 @@ Can V be far out in the western sea, where a second city could go, and does the 
 
 | Run | Result |
 |---|---|
-| Not run | |
+| 2026-11-28, by the owner, dev PC, app 0.1.0 | **Partly run** (steps 1 and 2): the game took V back after each Go, with and without the platform. V's positions were not logged, so why is not known. App 0.1.1 logs V's path and gives the platform a solid setup. Details: [maps.md](maps.md), "MS1 a to c: first run" |
 
 ## Maps: pins on the Hong Kong map (MN1)
 

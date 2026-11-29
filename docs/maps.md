@@ -533,12 +533,28 @@ The **Map place spike** app (`packages/overlay/apps/map-place-spike` 0.1.0, thro
 
 Unverified: whether a physical mesh component built this way collides at all, and whether its collision scales with `visualScale`; whether the map's materials draw in the world (they were made for the map's own render layer); how seven large meshes behave as spawned entities.
 
+### MS1 a to c: first run
+
+2026-11-28, by the owner, dev PC, app 0.1.0: steps 1 and 2 only. **The game took V back** after each Go, so the owner stopped. The app's log has the three presses (two with nothing under V, one with the platform) but not V's positions, so how long V stayed, how far V fell, and where V was put back are not known.
+
+Two readings, to tell apart in the next run: the game returns a V who falls too far (then the place is fine and V only needs ground that holds), or the game does not allow V that far out at all (then the place must change). The platform may not have held V either way: it was a physical mesh component built at run time with its collision settings left at their defaults.
+
+App 0.1.1, for the next run:
+
+| Change | Why |
+|---|---|
+| V is followed for 15 s after each Go, four times a second | The Mod log gets V's place each second, and the moment and the two places when the game takes V away |
+| The platform has a **Solid setup** by default: `simulationType` Kinematic and a `physicsFilterData` with the preset `Device solid visible` | That is how EDGEfab's solid props are set up in their entity files, which hold V in game. Building it at run time with `api.$new` is the unverified part; **Plain** is the 0.1.0 platform |
+
 ### MS1 a to c: test
+
+App 0.1.1. A Go logs V's path by itself: wait 15 seconds after each before the next press.
 
 Save the game first. Switch **Map place spike** on in the launcher (F10) and allow it if asked.
 
-1. Press **Go, nothing under V**. What happens to V: falls, swims, dies, is sent back? Press **Where is V?** a few times and read the three numbers. Then **Back to where V was**.
-2. Press **Go, with a platform**. Does V land on something and stand? Is the platform visible (a large flat box)? Walk to its edge: is it 40 m across, or 1 m?
+1. Press **Go, nothing under V** and wait 15 seconds. What happens to V: falls, swims, dies, is sent back? If the game sends V back, the window says after how many seconds and from where. Then **Back to where V was** if V is still out there.
+2. Press **Go, with a platform** (Platform: Solid setup) and wait 15 seconds. Does V land on something and stand? Is the platform visible (a large flat box)? Walk to its edge: is it 40 m across, or 1 m?
+2b. If V was sent back in both: change **x** to -8000, press **Remove everything**, and try step 2 again, to see whether a place nearer Night City behaves differently.
 3. Look around from the platform: sea, sky, Night City in the distance? Anything broken (no water, black sky, a wall)?
 4. Press **Spawn the city**. Does Hong Kong appear around V at full size? In what colours? Any long hitch?
 5. Look at the buildings near V (V stands at the tip of Tsim Sha Tsui): are they the right size beside V? Walk off the platform toward one: V will fall through the ground, which is expected, but say where V ends up.
