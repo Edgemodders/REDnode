@@ -616,6 +616,35 @@ What it decides:
 | What does a city out there have to bring? | Its own ground and collision, its own sea (there is none past about 7 km west), its own weather or haze if Night City should not show, and later its roads for pathing |
 | What is still crude? | Ground in 100 m steps, no collision on buildings, everything spawned by an app each time and not part of the world |
 
+## MS1 e and f: the map at the city's place, and a way in (built)
+
+Built on 2026-11-28 at the owner's word, after a to c passed. Awaiting its in-game test.
+
+| Part | How |
+|---|---|
+| One origin | The city's origin in the world is x -12,000, y 0, z 30, written in three places that must agree: `tools/makeent.mjs` (`HK_ORIGIN`), the script's `HongKongMapData.Origin()`, and the app's `ORIGIN` |
+| The map's model | `hk_3dmap_view.ent`: the nine Hong Kong mesh components and the five district areas moved by the origin. The model on the map is now at the same world place as the city V walks in |
+| Camera settings | `r6\tweaks\HongKongMap\hongkong_map.yaml` (TweakXL): `WorldMap.HongKongSettings`, the game's `WorldMap.DefaultSettings` with the cursor's bounds round the city (x -15,400 to -8,600, y -3,600 to 3,600). `hk_world_map.inkwidget`'s root controller names it in `settingsRecordID` |
+| Opening | A wrap of `OnEntityAttached`: when V is not in the city, the camera is sent to its middle with the preview controller's `MoveTo`; when V is there, the game's own opening stands |
+| Pins | Registered at the origin plus their own place |
+| V's marker | No longer filtered out on the Hong Kong screen: it is on this map exactly when V is in Hong Kong. The game's other pins stay hidden there |
+| A way in | A wrap of `HandleHoldInput`: on the Hong Kong screen, holding the game's fast travel key (`world_map_menu_fast_travel`) on a Hong Kong pin of the fast travel kind teleports V 1.5 m over the pin and closes the hub. A plain teleport, no loading screen, no fast travel system |
+| Ground to land on | **Map place spike 0.3.0**: with **Keep Hong Kong in the world** on (the default), it spawns the ground and the seven city meshes whenever a save is loaded. **Go to Hong Kong** and **Back to Night City** remain |
+
+Unverified until the run: whether the settings record loads and the screen opens with it (a missing record could crash the map: check it in TweakDB first); whether `MoveTo` puts the camera on the city; whether the hold action reaches the script outside the game's fast travel mode; whether V's marker shows on the Hong Kong map once V is there; what always keeping seven large meshes in the world costs, and whether Hong Kong shows from Night City's coast.
+
+### MS1 e and f: test
+
+The game restarted (new script and settings), a save loaded, **Map place spike** on with **Keep Hong Kong in the world** on.
+
+1. Open the hub, MAPS, **HONG KONG**. Does it open with no crash, on the city, with its districts and three pins as before? V's marker should not be there.
+2. Pan to each edge of the city. Does the camera stop a little past the city on every side?
+3. Hover **Star Ferry Pier** and hold the fast travel key (F by default). Does the map close and V arrive in Hong Kong, standing at the tip of Tsim Sha Tsui?
+4. Open the hub, MAPS, **HONG KONG** again, with V in Hong Kong. Is V's marker on the map, at the Star Ferry pin? Walk a little, open it again: does the marker follow?
+5. Open **NIGHT CITY**'s map while in Hong Kong. Where is V's marker: gone, or at the far west edge?
+6. Press **Back to Night City** in the app. Is V back and fine? On Hong Kong's map, V's marker is gone again; on Night City's, it is in place.
+7. From Night City's west coast, or a high place: can Hong Kong be seen on the horizon?
+
 ### MS1 a to c: test
 
 App 0.2.1, with the Hong Kong map archive swapped in or deployed (`hong-kong-map-9` in EDGEdeck's library is one build behind: add `packed` again before the next deploy). A Go logs V's path by itself: wait 15 seconds after each before the next press.

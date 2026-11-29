@@ -1,18 +1,15 @@
-// Map place spike (docs/maps.md, MS1 steps a to c): can V be at a place far from Night City,
-// where a second city could go, and does the Hong Kong map's model stand there at full size?
+// Map place spike (docs/maps.md, MS1): a second city in Night City's own world. Hong Kong's
+// origin sits 12 km west of Night City's centre; this mod keeps its ground and its full-size
+// model there, so V can stand in it, and takes V there and back.
 //
 // Through api and world only. Everything it spawns goes when the mod stops (REDnode removes a
-// package's spawns), and "Back" returns V to where "Go" was pressed.
+// package's spawns). The Hong Kong map's own fast travel pin (the Hong Kong map mod's script)
+// teleports V in; this mod is what gives V ground to land on.
 
-import { api, game, ui, world } from 'rednode';
+import { game, ui, world } from 'rednode';
 
-// Base-game assets: a bare entity to hang components on, and the level-design kit's 1 m box,
-// whose mesh carries a collision body (x -1 to 0, y -1 to 0, z 0 to 1).
-const TEMPLATE = 'base\\gameplay\\loot\\containers\\common_suitcases\\appearances\\suitcase_small_placeholder.ent';
-const BOX = 'base\\environment\\ld_kit\\box_1_1_1_snappoints.mesh';
-
-// The Hong Kong map's meshes (the HongKongMap archive): modelled in metres around their own
-// origin, so at scale 1 they are a full-size city.
+// The Hong Kong map's files (the HongKongMap archive). The meshes are modelled in metres around
+// their own origin, so at scale 1 they are a full-size city.
 const HK = 'mod\\hongkong\\map\\';
 const CITY = [
   ['hk_terrain', 'default', 0],
@@ -23,18 +20,28 @@ const CITY = [
   ['hk_buildings_nw', 'default', 0],
   ['hk_buildings_ne', 'default', 0],
 ];
+// The ground: unseen box colliders under the whole modelled area, one per 100 m cell at the
+// terrain's height there (stepped, not sloped), set up in an entity file as EDGEfab's solid
+// props are. (A collider cannot be built at run time with api.$new: 0.1.1's run.)
+const GROUND = HK + 'hk_ground.ent';
 
-// Where the city's own origin would sit in the world. World positions reach about 16.4 km.
-const place = { x: -12000, y: 0, z: 30 };
-// Where V lands, relative to the city's origin: the tip of Tsim Sha Tsui, by the harbour.
-const LANDING = { x: 853, y: -150 };
+// Where the city's own origin sits in the world: the same numbers as the Hong Kong map's entity
+// and script. World positions reach about 16.4 km.
+const ORIGIN = { x: -12000, y: 0, z: 30 };
+// Where V lands, in the city's own coordinates: the tip of Tsim Sha Tsui, where the ground is
+// 8.5 m over the origin.
+const LANDING = { x: 853, y: -150, z: 8.5 };
+// Somewhere safe in Night City, for Back when the mod has not seen V leave: the street by V's
+// megabuilding, where the first runs started.
+const NIGHT_CITY = { x: -1383.8, y: 1271.2, z: 123 };
 
-let solid = true; // the platform's collision set up as a solid device, or left as built
-let home = null; // V's place before the first Go
-let platform = null;
+let keep = true; // keep Hong Kong in the world whenever a save is loaded
+let home = null; // V's place before the last Go
+let ground = null;
 const city = [];
+let busy = false;
 
-const status = ui.text('Load a save, then use the buttons in order.', { tone: 'dim' });
+const status = ui.text('Load a save.', { tone: 'dim' });
 const where = ui.text('', { tone: 'dim' });
 const log = ui.text('');
 const lines = [];
@@ -44,11 +51,12 @@ function say(text) {
   log.set({ text: lines.slice(-7).join('\n') });
 }
 const round = (n) => Math.round(n * 10) / 10;
+const inCity = (p) => Math.abs(p.x - ORIGIN.x) < 3400 && Math.abs(p.y - ORIGIN.y) < 3600;
 
 async function report() {
   try {
     const p = await game.player.position();
-    where.set({ text: `V is at ${round(p.x)}, ${round(p.y)}, ${round(p.z)}` });
+    where.set({ text: `V is at ${round(p.x)}, ${round(p.y)}, ${round(p.z)}: ${inCity(p) ? 'in Hong Kong' : 'not in Hong Kong'}` });
     return p;
   } catch (err) {
     where.set({ text: err.message });
@@ -56,154 +64,43 @@ async function report() {
   }
 }
 
-function target(above = 0) {
-  return { x: place.x + LANDING.x, y: place.y + LANDING.y, z: place.z + above };
-}
-
-// The ground: the Hong Kong archive's hk_ground.ent, unseen box colliders under the whole
-// modelled area, one per 100 m cell at the terrain's height there (stepped, not sloped), set up
-// in the file as EDGEfab's solid props are. (A collider built at run time with api.$new did not
-// work: 0.1.1's run. One flat slab left V under the terrain: 0.2.0's run.)
-const GROUND = HK + 'hk_ground.ent';
-const GROUND_TOP = 8.5; // the ground's height in the landing spot's cell
-
-async function makeGround() {
-  if (platform) return true;
+// Spawns the ground, then the city's meshes, unless they are there already.
+async function place() {
+  if (busy) return;
+  busy = true;
   try {
-    const { id } = await world.spawn({ template: GROUND, position: { ...place }, alwaysSpawned: true, wait: false });
-    platform = id;
-    say(`Ground spawned (4,211 boxes following the terrain; z ${place.z + GROUND_TOP} at the landing); waiting 3 s for it to load`);
-    await new Promise((done) => setTimeout(done, 3000));
-    return true;
-  } catch (err) {
-    say(`Ground failed: ${err.message}`);
-    return false;
-  }
-}
-
-async function makePlatform() {
-  if (platform) return;
-  const t = target();
-  // 40 m square, 1 m thick, its top at the place's height: the box's corner is its origin.
-  const size = 40;
-  try {
-    const props = {
-      name: 'rednode_place_platform',
-      mesh: BOX,
-      meshAppearance: 'default',
-      visualScale: { X: size, Y: size, Z: 1 },
-    };
-    if (solid) {
-      // As EDGEfab's solid props are set up in their entity files: a kinematic body with the
-      // "Device solid visible" filter. Built at run time here, which is the unverified part.
-      try {
-        const filter = await api.$new('physicsFilterData', { preset: 'Device solid visible' });
-        // filterDataSource stays at its default (Parent: the component's own filter data).
-        Object.assign(props, { simulationType: 'Kinematic', filterData: filter });
-      } catch (err) {
-        say(`Solid setup failed, plain platform instead: ${err.message}`);
+    if (!ground) {
+      const { id } = await world.spawn({ template: GROUND, position: { ...ORIGIN }, alwaysSpawned: true, wait: false });
+      ground = id;
+    }
+    if (!city.length) {
+      const started = Date.now();
+      for (const [mesh, appearance, lift] of CITY) {
+        try {
+          const { id } = await world.spawn({
+            mesh: HK + mesh + '.mesh',
+            meshAppearance: appearance,
+            position: { x: ORIGIN.x, y: ORIGIN.y, z: ORIGIN.z + lift },
+            alwaysSpawned: true,
+            wait: false,
+          });
+          city.push(id);
+        } catch (err) {
+          say(`${mesh} failed: ${err.message}`);
+        }
       }
+      say(`Hong Kong is in the world: the ground and ${city.length} of ${CITY.length} meshes, in ${Date.now() - started} ms`);
     }
-    const component = await api.$new('entPhysicalMeshComponent', props);
-    const { id } = await world.spawn({
-      template: TEMPLATE,
-      position: { x: t.x + size / 2, y: t.y + size / 2, z: t.z - 1 },
-      components: [component],
-      alwaysSpawned: true,
-      wait: false,
-    });
-    platform = id;
-    say(`Platform spawned (${solid ? 'solid setup' : 'plain'}, ${size} m square, top at z ${t.z})`);
+    status.set({ text: 'Hong Kong is in the world, 12 km west of Night City.', tone: 'accent' });
   } catch (err) {
-    say(`Platform failed: ${err.message}`);
+    say(`Could not place Hong Kong: ${err.message}`);
+  } finally {
+    busy = false;
   }
-}
-
-async function go(withPlatform) {
-  try {
-    if (!home) home = await game.player.position();
-    if (withPlatform) await makeGround();
-    // 3 m over the ground's top, so V drops onto it.
-    const to = target(withPlatform ? GROUND_TOP + 3 : 3);
-    await game.player.teleport(to);
-    say(`${withPlatform ? 'V sent over the ground' : 'V sent with nothing underneath'}: ${to.x}, ${to.y}, ${to.z}`);
-    follow(to);
-  } catch (err) {
-    say(`Go failed: ${err.message}`);
-  }
-}
-
-// Follows V for 15 s after a Go, four times a second, and logs the path in short: where V was
-// each second, and the moment V is no longer near where V was sent (the game took V away).
-let following = 0;
-function follow(to) {
-  const run = ++following;
-  const started = Date.now();
-  let last = null;
-  let taken = false;
-  let nextLine = 0;
-  const tick = async () => {
-    if (run !== following) return;
-    const t = (Date.now() - started) / 1000;
-    let p;
-    try {
-      p = await game.player.position();
-    } catch (err) {
-      console.log(`  ${t.toFixed(1)} s: no position (${err.message})`);
-      if (t < 15) setTimeout(tick, 250);
-      return;
-    }
-    where.set({ text: `V is at ${round(p.x)}, ${round(p.y)}, ${round(p.z)}` });
-    const far = Math.hypot(p.x - to.x, p.y - to.y) > 200;
-    if (far && !taken) {
-      taken = true;
-      const from = last ? `${round(last.x)}, ${round(last.y)}, ${round(last.z)}` : 'unknown';
-      say(`After ${t.toFixed(1)} s V is no longer there: from ${from} to ${round(p.x)}, ${round(p.y)}, ${round(p.z)}`);
-    }
-    if (t >= nextLine) {
-      console.log(`  ${t.toFixed(1)} s: ${round(p.x)}, ${round(p.y)}, ${round(p.z)}`);
-      nextLine += 1;
-    }
-    last = p;
-    if (t < 15) setTimeout(tick, 250);
-    else if (!taken) say(`After 15 s V is still there, at z ${round(p.z)}`);
-  };
-  tick();
-}
-
-async function back() {
-  if (!home) return say('Nothing to go back to: Go was not pressed');
-  try {
-    await game.player.teleport(home);
-    say(`V sent back to ${round(home.x)}, ${round(home.y)}, ${round(home.z)}`);
-    setTimeout(report, 1500);
-  } catch (err) {
-    say(`Back failed: ${err.message}`);
-  }
-}
-
-async function spawnCity() {
-  if (city.length) return say('The city is already spawned');
-  const started = Date.now();
-  for (const [mesh, appearance, lift] of CITY) {
-    try {
-      const { id } = await world.spawn({
-        mesh: HK + mesh + '.mesh',
-        meshAppearance: appearance,
-        position: { x: place.x, y: place.y, z: place.z + lift },
-        alwaysSpawned: true,
-        wait: false,
-      });
-      city.push(id);
-    } catch (err) {
-      say(`${mesh} failed: ${err.message}`);
-    }
-  }
-  say(`City: ${city.length} of ${CITY.length} meshes spawned in ${Date.now() - started} ms, origin ${place.x}, ${place.y}, ${place.z}`);
 }
 
 async function removeAll() {
-  const ids = [...city, ...(platform ? [platform] : [])];
+  const ids = [...city, ...(ground ? [ground] : [])];
   for (const id of ids) {
     try {
       await world.remove(id);
@@ -212,20 +109,35 @@ async function removeAll() {
     }
   }
   city.length = 0;
-  platform = null;
+  ground = null;
   say(`Removed ${ids.length} spawned things`);
+  status.set({ text: 'Hong Kong is not in the world.', tone: 'dim' });
 }
 
-function number(label, key) {
-  return ui.input({
-    value: String(place[key]),
-    placeholder: label,
-    tip: `The city origin's ${label} in the world, in metres`,
-    onChange: (v) => {
-      const n = Number(v);
-      if (Number.isFinite(n)) place[key] = n;
-    },
-  });
+async function go() {
+  try {
+    const here = await game.player.position();
+    if (!inCity(here)) home = here;
+    await place();
+    await new Promise((done) => setTimeout(done, 2000)); // the ground loads
+    const to = { x: ORIGIN.x + LANDING.x, y: ORIGIN.y + LANDING.y, z: ORIGIN.z + LANDING.z + 3 };
+    await game.player.teleport(to);
+    say(`V sent to Hong Kong: ${to.x}, ${to.y}, ${to.z}`);
+    setTimeout(report, 4000);
+  } catch (err) {
+    say(`Go failed: ${err.message}`);
+  }
+}
+
+async function back() {
+  const to = home ?? NIGHT_CITY;
+  try {
+    await game.player.teleport(to);
+    say(`V sent back to Night City: ${round(to.x)}, ${round(to.y)}, ${round(to.z)}`);
+    setTimeout(report, 1500);
+  } catch (err) {
+    say(`Back failed: ${err.message}`);
+  }
 }
 
 ui.window({
@@ -233,18 +145,24 @@ ui.window({
   width: 460,
   children: [
     status,
-    ui.text('City origin in the world (x, y, z):', { tone: 'dim' }),
-    ui.row(number('x', 'x'), number('y', 'y'), number('z', 'z')),
-    ui.row(
-      ui.button('Go, with ground', () => go(true)),
-      ui.button('Go, nothing under V', () => go(false), { variant: 'ghost' }),
+    ui.toggle(
+      'Keep Hong Kong in the world',
+      (on) => {
+        keep = on;
+        if (on) place();
+        else removeAll();
+      },
+      {
+        checked: keep,
+        tip: 'Spawns the ground and the city whenever a save is loaded, so the Hong Kong map\'s fast travel pin has somewhere to land',
+      },
     ),
     ui.row(
-      ui.button('Spawn the city', spawnCity),
+      ui.button('Go to Hong Kong', go),
+      ui.button('Back to Night City', back),
+    ),
+    ui.row(
       ui.button('Where is V?', report, { variant: 'ghost' }),
-    ),
-    ui.row(
-      ui.button('Back to where V was', back),
       ui.button('Remove everything', removeAll, { variant: 'ghost' }),
     ),
     where,
@@ -252,10 +170,17 @@ ui.window({
   ],
 });
 
-async function check() {
-  const ok = await world.available();
-  status.set({ text: ok ? 'Ready. Save the game first: this takes V far out to sea.' : 'Not available: needs Codeware and a loaded save', tone: ok ? 'accent' : 'dim' });
+// Spawns do not outlive a load, so Hong Kong is placed again each time a save is in.
+async function onLoaded() {
+  ground = null;
+  city.length = 0;
+  if (!(await world.available())) {
+    status.set({ text: 'Not available: needs Codeware and a loaded save', tone: 'dim' });
+    return;
+  }
+  if (keep) await place();
+  else status.set({ text: 'Ready. Hong Kong is not in the world.', tone: 'dim' });
 }
-game.on('PlayerPuppet.OnGameAttached', check);
-check();
+game.on('PlayerPuppet.OnGameAttached', () => setTimeout(onLoaded, 3000));
+onLoaded();
 console.log('Map place spike ready');

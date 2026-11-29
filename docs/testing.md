@@ -1672,6 +1672,14 @@ Can V be far out in the western sea, where a second city could go, and does the 
 | 2026-11-28, by the owner, dev PC, app 0.2.0, archive through REDswap | **Partly passed.** V stands on the ground entity 11 km west, the city spawns at full size around V (red), V returns safely. But V stood under the city's ground (a flat slab at 5 m, terrain at 6 m and more), in fog a quest was holding. Ground rebuilt as 4,211 boxes following the terrain, weather set to sunny. Details: [maps.md](maps.md), "MS1 a to c: third run" |
 | 2026-11-28, by the owner, dev PC, app 0.2.1 | **Pass.** V stands at street level in Hong Kong, 12 km west of Night City, on ground that follows the terrain in 100 m steps; the buildings are the right size; the ground holds, with an unseen wall at a step; Night City shows on the horizon; V returns safely. Details: [maps.md](maps.md), "MS1 a to c: fourth run, passed" |
 
+## Maps: the map at the city's place, and a way in (MS1 e and f)
+
+The Hong Kong map's model sits where the city stands in the world, 12 km west of Night City, with camera settings of its own; V's marker shows on it when V is there; and holding the fast travel key on its Star Ferry pin takes V in. It needs the **Hong Kong map** mod (archive, script and TweakXL settings), the **Maps test** script, and the **Map place spike** app 0.3.0. What it holds and its seven steps: [maps.md](maps.md), "MS1 e and f".
+
+| Run | Result |
+|---|---|
+| Not run | |
+
 ## Maps: pins on the Hong Kong map (MN1)
 
 Three pins of Hong Kong's own (a fast travel point, a vendor, a quest marker), registered by script while its screen is open, with Night City's pins filtered out. It needs the **Hong Kong map** mod (archive and script) and the **Maps test** script, through EDGEdeck. What it holds and its eight steps: [maps.md](maps.md), "MN1: pins, built" and "MN1 test".

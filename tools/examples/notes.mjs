@@ -511,12 +511,12 @@ export const NOTES = {
   },
   'map-place-spike': {
     group: 'tests',
-    summary: 'Can V stand far from Night City, where a second city could go? Takes V out into the western sea and back, spawns a platform with collision under V, and spawns the Hong Kong map\'s own meshes there at full size (the maps research, MS1).',
-    teaches: ['game.player.teleport', 'game.player.position', 'world.spawn', 'world.remove', 'api.$new', 'ui.input'],
+    summary: 'A second city in Night City\'s own world: keeps Hong Kong\'s ground and its full-size model 12 km west of Night City, and takes V there and back (the maps research, MS1). Needs the Hong Kong map archive.',
+    teaches: ['game.player.teleport', 'game.player.position', 'world.spawn', 'world.remove', 'ui.toggle'],
     how: [
-      '**Go** remembers where V was, then teleports V to a place 12 km west of Night City\'s centre, 3 m over a platform spawned there first.',
-      'The platform is a physical mesh component (`entPhysicalMeshComponent`) built with `api.$new` on the level-design kit\'s 1 m box, scaled to 40 m: whether its collision scales with it is one of the things the spike asks.',
-      '**Spawn the city** places the Hong Kong map\'s meshes with `world.spawn({ mesh, alwaysSpawned: true })`. They are modelled in metres, so the map\'s low-poly city is a full-size one.',
+      '**Keep Hong Kong in the world** spawns the city whenever a save is loaded: a ground entity from the archive (unseen box colliders that follow the terrain, since a collider cannot be built at run time), then the Hong Kong map\'s meshes with `world.spawn({ mesh, alwaysSpawned: true })`. They are modelled in metres, so the map\'s low-poly city is a full-size one.',
+      '**Go to Hong Kong** remembers where V was and teleports V 3 m over the ground at the tip of Tsim Sha Tsui. **Back to Night City** returns V.',
+      'With nothing under V out there, V falls and the game puts V back at the last safe place below about z -90: that is why the ground is spawned first.',
     ],
     preview: 'Nothing is drawn: the preview has no world. The buttons log what they would do.',
   },
