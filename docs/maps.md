@@ -515,6 +515,36 @@ Proposed by Claude on 2026-11-28 in answer to the owner's "V is on one map at a 
 
 Steps a to c need no new archive format and could be run in one session; d is the real unknown and may be a spike of its own.
 
+**Agreed by the owner on 2026-11-28:** one world, each city at its own place; start with steps a to c.
+
+### MS1 a to c: built
+
+The **Map place spike** app (`packages/overlay/apps/map-place-spike` 0.1.0, through `api` and `world` only, no REDnode change, runs on 0.77.0). Awaiting its in-game test.
+
+| Button | What it does |
+|---|---|
+| City origin (x, y, z) | Where the city's own origin sits in the world. Default -12,000, 0, 30: 12 km west of Night City's centre, 30 m up |
+| Go, with a platform | Remembers V's place, spawns a platform (the level-design kit's 1 m box as an `entPhysicalMeshComponent`, scaled to 40 m square), and teleports V 3 m over it, at the spot of the map's Star Ferry pin |
+| Go, nothing under V | The same with no platform: what does the game do with V out there? |
+| Spawn the city | The Hong Kong map's terrain, water, roads and four building quarters at the origin, with `world.spawn({ mesh, alwaysSpawned })`. Full size, no collision. Needs the Hong Kong map archive |
+| Where is V? | V's position, also shown 1.5 s and 6 s after each Go |
+| Back to where V was | Teleports V back to the place before the first Go |
+| Remove everything | Takes the platform and the city away (stopping the mod does too) |
+
+Unverified: whether a physical mesh component built this way collides at all, and whether its collision scales with `visualScale`; whether the map's materials draw in the world (they were made for the map's own render layer); how seven large meshes behave as spawned entities.
+
+### MS1 a to c: test
+
+Save the game first. Switch **Map place spike** on in the launcher (F10) and allow it if asked.
+
+1. Press **Go, nothing under V**. What happens to V: falls, swims, dies, is sent back? Press **Where is V?** a few times and read the three numbers. Then **Back to where V was**.
+2. Press **Go, with a platform**. Does V land on something and stand? Is the platform visible (a large flat box)? Walk to its edge: is it 40 m across, or 1 m?
+3. Look around from the platform: sea, sky, Night City in the distance? Anything broken (no water, black sky, a wall)?
+4. Press **Spawn the city**. Does Hong Kong appear around V at full size? In what colours? Any long hitch?
+5. Look at the buildings near V (V stands at the tip of Tsim Sha Tsui): are they the right size beside V? Walk off the platform toward one: V will fall through the ground, which is expected, but say where V ends up.
+6. Press **Back to where V was**. Is V back in Night City and fine? Is Night City unchanged?
+7. Open the map (M). Where does V's marker show? Then press **Remove everything**.
+
 ## Open questions
 
 1. **Which route**, once MP1 to MP3 have run. Recommended: A.

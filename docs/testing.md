@@ -1661,6 +1661,14 @@ Six placeholder sectors on the Hong Kong map, each borrowing one of Night City's
 |---|---|
 | 2026-11-28, by the owner, dev PC, game 2.5 | **Pass**, all 6 steps, with the owner's five districts (Central, Tsim Sha Tsui, Mong Kok, Sham Shui Po, Kowloon Walled City) as four-sided shapes: each is named in the location bar and outlined, with nothing of Night City's, and Night City's own map is unchanged. Results: [maps.md](maps.md), "MD1 test: results". Irregular shapes (MD2) looked good the same day, and the district icons (MD3) show but too big |
 
+## Maps: a place V can stand in Hong Kong (MS1 a to c)
+
+Can V be far out in the western sea, where a second city could go, and does the Hong Kong map's model stand there at full size? The **Map place spike** app (`packages/overlay/apps/map-place-spike`), through `api` and `world` only. What it does and its seven steps: [maps.md](maps.md), "MS1 a to c: built" and "MS1 a to c: test".
+
+| Run | Result |
+|---|---|
+| Not run | |
+
 ## Maps: pins on the Hong Kong map (MN1)
 
 Three pins of Hong Kong's own (a fast travel point, a vendor, a quest marker), registered by script while its screen is open, with Night City's pins filtered out. It needs the **Hong Kong map** mod (archive and script) and the **Maps test** script, through EDGEdeck. What it holds and its eight steps: [maps.md](maps.md), "MN1: pins, built" and "MN1 test".

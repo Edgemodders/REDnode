@@ -509,6 +509,17 @@ export const NOTES = {
     tryThis: ['Press Read the body, then Make the device at V and Play on V.', 'Press Spawn the copy, Dress the copy, then Play on the copy.'],
     preview: 'The preview\'s game has no player or workspots, so the buttons log a failure here: the app is meant for the game.',
   },
+  'map-place-spike': {
+    group: 'tests',
+    summary: 'Can V stand far from Night City, where a second city could go? Takes V out into the western sea and back, spawns a platform with collision under V, and spawns the Hong Kong map\'s own meshes there at full size (the maps research, MS1).',
+    teaches: ['game.player.teleport', 'game.player.position', 'world.spawn', 'world.remove', 'api.$new', 'ui.input'],
+    how: [
+      '**Go** remembers where V was, then teleports V to a place 12 km west of Night City\'s centre, 3 m over a platform spawned there first.',
+      'The platform is a physical mesh component (`entPhysicalMeshComponent`) built with `api.$new` on the level-design kit\'s 1 m box, scaled to 40 m: whether its collision scales with it is one of the things the spike asks.',
+      '**Spawn the city** places the Hong Kong map\'s meshes with `world.spawn({ mesh, alwaysSpawned: true })`. They are modelled in metres, so the map\'s low-poly city is a full-size one.',
+    ],
+    preview: 'Nothing is drawn: the preview has no world. The buttons log what they would do.',
+  },
   'scene-spike': {
     group: 'tests',
     summary: 'The pieces of a directed scene: walk a spawned person to a mark with the game\'s AI, time the gaps between a workspot, a walk and a workspot, move a person while they act, play a workspot on someone who does not carry it, and spawn the game\'s cutscene copy of V (the scene spike, SC1, for EDGEdir).',
