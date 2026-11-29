@@ -670,6 +670,23 @@ What follows (`hong-kong-map-12` and app 0.4.0, both waiting for the game to clo
 
 A city needs weather of its own: Night City's weather reaches out here, and a quest can hold fog for hours.
 
+### MS1 e and f: third run
+
+2026-11-29, by the owner, dev PC (`hong-kong-map-12`, app 0.4.0). Every step passed but the arrival.
+
+| Step | Result |
+|---|---|
+| Opening, V in Night City | **Pass.** The map opens on the city, with no marker for V. The game's own `m_initMappinFocus` works for a map of its own |
+| Travel | **Pass with a fault.** A click on Star Ferry Pier takes V in, but the hub menu showed for a moment first, and on arrival everything was bright haze and V could not move, until the owner opened the hub menu and closed it; then the city showed clear and V moved |
+| V's marker, V in Hong Kong | **Pass.** On the Hong Kong map, at the pier |
+| Night City's map, V in Hong Kong | V's marker is gone from it (not pinned to its west edge) |
+| Back to Night City | **Pass.** The weather is given back, the marker gone from Hong Kong's map and in place on Night City's |
+| Seen from Night City | Hong Kong shows on the horizon from Night City |
+
+The arrival fault's likely cause (from the game's scripts, unverified until the next run): the hub's scenario answers `OnCloseHubMenu` from a screen inside the hub by closing that screen and opening the hub again (`MenuScenario_HubMenu.GotoIdleState`); only a close on the hub itself leaves the menu. So one close left V in a half-open hub: the haze is the menu's own, and the game takes no movement. The fix, script only (`hong-kong-map-13`): the close is followed by a broadcast `ForceCloseHubMenuEvent`, which closes the hub the first one opened. The hub may still show for a frame; a fade or the game's fast travel loading screen is for the real travel flow, later.
+
+The owner agreed on 2026-11-28 that a plain click to travel is fine for now.
+
 ### MS1 e and f: test
 
 The game restarted (new script and settings), a save loaded, **Map place spike** on with **Keep Hong Kong in the world** on.
