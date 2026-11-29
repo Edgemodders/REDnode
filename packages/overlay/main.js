@@ -1051,6 +1051,15 @@ function endSolo(why) {
 // of a stopped package are undone, and its sounds stopped, at the same moments.
 function checkSolo() {
   checkTweaks();
+  // V out of a stopped package's workspot first; its spawns (the device) go after (checkSpawns waits).
+  for (const id of [...actors.keys()]) {
+    if (packageRunning(id)) continue;
+    actorsLeaving.add(id);
+    Promise.resolve(actorGone(id, 'the package stopped')).finally(() => {
+      actorsLeaving.delete(id);
+      checkSpawns();
+    });
+  }
   checkSpawns();
   for (const id of [...quickhackOwners]) if (!packageRunning(id)) releaseQuickhacks(id, 'the package stopped');
   for (const id of [...nodeUsers.keys()]) if (!packageRunning(id)) worldNodesGone(id, 'the package stopped');
@@ -2279,6 +2288,8 @@ async function packageCallNow(id, method, params) {
   if (typeof method === 'string' && method.startsWith('nodes.')) return nodesCall(id, method, params);
   // #46: the weather. A package's hold is given back to the game's cycle when it stops.
   if (typeof method === 'string' && method.startsWith('weather.')) return weatherCall(id, method, params);
+  // #47: V in a package's workspot, given back when the package stops (actorGone).
+  if (method === 'actor.note') return noteActor(id, params);
   // World pins (#43): drawn by the overlay, so they change nothing in the game.
   if (method === 'pins.add') return pinsHost.add(id ?? null, params);
   if (method === 'pins.remove') return pinsHost.remove(id ?? null, params?.id);
@@ -2423,6 +2434,63 @@ async function weatherCall(id, method, params) {
   return { ...state, by: state?.held && state.source === 'REDnode' ? weatherHolder : null };
 }
 
+// #47: V in a workspot a package started (world.useWorkspot("player")). The package gives V
+// back itself at the workspot's end and at stopWorkspot; when it stops first, the host does:
+// V out of the workspot, the scene tier back to full gameplay (when the package raised it),
+// then its spawns, the device among them, are removed as usual.
+const actors = new Map(); // package id -> { tier, device, since }
+const actorsLeaving = new Set(); // packages whose V is being given back: their spawns wait
+
+function noteActor(id, params) {
+  if (!id) throw new Error('actor.note is for packages');
+  if (params?.playing) {
+    if (!actors.has(id)) log(`V acting for ${id}${params.tier ? ` at scene tier ${params.tier}` : ''}`);
+    actors.set(id, { tier: params.tier ?? null, device: params.device ?? null, since: Date.now() });
+  } else if (actors.delete(id)) log(`V given back by ${id} (${params?.why ?? 'stopped'})`);
+  return { ok: true };
+}
+
+async function actorGone(id, why) {
+  const a = actors.get(id);
+  if (!a) return;
+  actors.delete(id);
+  if (!connected || !uiState.world) return;
+  const refs = [];
+  const call = async (method, params) => {
+    const r = await bridgeCall(method, params);
+    if (r && typeof r === 'object' && typeof r.$ref === 'number') refs.push(r.$ref);
+    return r;
+  };
+  try {
+    const v = await call('rtti.call', { fn: 'GetPlayer', args: [{}] });
+    if (!v?.$ref) return;
+    const me = { $ref: v.$ref };
+    const ws = await call('rtti.call', { class: 'GameInstance', fn: 'GetWorkspotSystem', args: [{}] });
+    const on = (fn, args) => call('rtti.call', { self: { $ref: ws.$ref }, fn, args });
+    if ((await on('IsActorInWorkspot', [me]).catch(() => false)) === true) {
+      await on('SendFastExitSignal', [me, { X: 0, Y: 0, Z: 0 }, false, true, false, false]).catch(() => {});
+      for (const until = Date.now() + 2000; Date.now() < until; ) {
+        await new Promise((r) => setTimeout(r, 100));
+        if ((await on('IsActorInWorkspot', [me]).catch(() => false)) !== true) break;
+      }
+      if ((await on('IsActorInWorkspot', [me]).catch(() => false)) === true) await on('StopInDevice', [me]).catch(() => {});
+    }
+    if (a.tier) {
+      const data = await call('rtti.new', { class: 'gameSceneTier1Data', props: { tier: 'Tier1_FullGameplay', emptyHands: false } });
+      const holder = await call('rtti.new', { class: 'gameSceneTier', props: {} });
+      await call('rtti.call', { self: { $ref: holder.$ref }, fn: 'SetTierData', args: [{ $ref: data.$ref }] });
+      const event = await call('rtti.new', { class: 'gamestateMachineeventPostponedParameterScriptable', props: { id: 'SceneTier', aspect: 'Permanent' } });
+      await call('rtti.set', { self: { $ref: event.$ref }, prop: 'value', value: { $ref: holder.$ref } });
+      await call('rtti.call', { self: me, fn: 'QueueEvent', args: [{ $ref: event.$ref }] });
+    }
+    log(`V given back from ${id}'s workspot${a.tier ? ', scene tier back to 1' : ''} (${why})`);
+  } catch (err) {
+    log(`V given back from ${id}'s workspot: failed: ${err.message}`);
+  } finally {
+    if (refs.length) bridgeCall('rtti.release', { refs }).catch(() => {});
+  }
+}
+
 function weatherGone(id, why) {
   if (!id || weatherHolder !== id) return;
   weatherHolder = null;
@@ -2540,7 +2608,7 @@ function removeSpawns(id, why) {
 }
 
 function checkSpawns() {
-  for (const id of [...worldSpawns.keys()]) if (id !== AGENT && !packageRunning(id)) removeSpawns(id, 'the package stopped');
+  for (const id of [...worldSpawns.keys()]) if (id !== AGENT && !packageRunning(id) && !actorsLeaving.has(id)) removeSpawns(id, 'the package stopped');
 }
 
 // Spawns made through the MCP server (world_spawn, world_load) belong to no package: they
@@ -6610,7 +6678,8 @@ app.whenReady().then(() => {
       services.gone(id);
       undoTweaks(id, 'the mod stopped');
       dropKeyAsks(id);
-      removeSpawns(id, 'the mod stopped');
+      // V out of the package's workspot before its device (one of its spawns) goes.
+      Promise.resolve(actorGone(id, 'the mod stopped')).finally(() => removeSpawns(id, 'the mod stopped'));
       releaseQuickhacks(id, 'the mod stopped');
       worldNodesGone(id, 'the mod stopped');
       weatherGone(id, 'the mod stopped');

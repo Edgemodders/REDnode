@@ -413,23 +413,40 @@ export interface UseWorkspotOptions {
   entry?: string | number;
   /** How long to wait for the person to be in the workspot, in milliseconds. Default 2000. */
   waitMs?: number;
+  /**
+   * For V only (`"player"`): whether V's first person camera follows the animation (the game's
+   * `allowCameraMov`). Default true.
+   */
+  camera?: boolean;
+  /**
+   * For V only (`"player"`), experimental: the scene tier V is put in while the workspot plays,
+   * as a quest scene does, so the player cannot walk V out of it. 2 is staged gameplay (V walks
+   * slowly), 3 limited gameplay, 4 a first person cinematic, 5 a cinematic. Given back to full
+   * gameplay (1) when the workspot ends, at {@link world.stopWorkspot} and when the package stops.
+   * Unverified until #47's test: which tier keeps V still and what each does to the camera.
+   */
+  tier?: 2 | 3 | 4 | 5;
 }
 
 /** What {@link world.useWorkspot} answers. */
 export interface WorkspotResult {
-  /** The person's id: a new one when REDnode spawned them again for another workspot. */
+  /** The person's id: a new one when REDnode spawned them again for another workspot. For V, V's own id. */
   id: EntityId;
   /** In the workspot within `waitMs`. */
   started: boolean;
   /** Why not, when it did not start. */
   why?: string;
+  /** For V: the device at V's feet that carries the workspot (V has no workspot component). */
+  device?: EntityId;
 }
 
 /** A person's workspot state, as {@link world.workspotState} reads it from the game's workspot system. */
 export interface WorkspotState {
   inWorkspot: boolean;
-  /** The workspot the person carries, or null. */
+  /** The workspot the person carries (for V, the one REDnode put V in), or null. */
   workspot: string | null;
+  /** For V: the scene tier V's state machine is in (1 is full gameplay). */
+  tier?: number;
   isActive: boolean;
   entering: boolean;
   exiting: boolean;
@@ -751,6 +768,117 @@ function settleLater(entry: SpawnedEntry): void {
     .entity(entry.id)
     .then((entity) => (entity ? settlePerson(entity, entry.options) : undefined))
     .catch(() => {});
+}
+
+// ---- #47: V in a workspot --------------------------------------------------------------
+// V has no workspot component, so a bare device at V's feet, facing V's way, carries the
+// workspot and the game plays it on V (PlayInDeviceSimple(device, V)), as the game's own
+// devices do: way A of #47's spike, which played the game's player workspots on V.
+
+const PLAYER = "player";
+// A bare gameObject with no components (base\spawner\empty_entity.ent is not in game 2.5).
+const DEVICE_TEMPLATE = "base\\quest\\minor_quests\\mq061\\entities\\mq061_empty_entity.ent";
+const TIER_NAMES = ["Undefined", "Tier1_FullGameplay", "Tier2_StagedGameplay", "Tier3_LimitedGameplay", "Tier4_FPPCinematic", "Tier5_Cinematic"];
+const ACTING_CHECK_MS = 1000;
+
+interface PlayerActing {
+  device: EntityId;
+  workspot: string;
+  tier: number | null;
+  timer: ReturnType<typeof setInterval> | null;
+}
+let acting: PlayerActing | null = null;
+
+type Calls = Record<string, (...a: unknown[]) => Promise<unknown>>;
+const isPlayer = (id: unknown): boolean => id === PLAYER;
+
+async function playerRef(): Promise<Calls> {
+  const v = (await api.$call("GetPlayer", game.instance)) as Calls | null;
+  if (!v) throw new Error("No player: load a save first");
+  return v;
+}
+const workspotSystem = async () => (await api.GameInstance.GetWorkspotSystem(game.instance)) as unknown as Calls;
+
+// The scene tier as the game's quest nodes set it: a SceneTier holding the tier's data, put in
+// V's state machine as its permanent "SceneTier" parameter (read by the PSM's SceneTier states).
+async function setSceneTier(v: Calls, tier: number): Promise<void> {
+  const data = (await api.$new(`gameSceneTier${tier}Data`, { tier: TIER_NAMES[tier], emptyHands: tier >= 3 })) as GameRef;
+  const holder = (await api.$new("gameSceneTier")) as unknown as Calls & GameRef;
+  await holder.SetTierData(data);
+  const event = (await api.$new("gamestateMachineeventPostponedParameterScriptable", { id: "SceneTier", aspect: "Permanent" })) as GameRef;
+  await event.$set("value", holder);
+  await v.QueueEvent(event);
+}
+
+/** The scene tier V's state machine is in, from its blackboard (1 is full gameplay). */
+async function sceneTierOf(v: Calls): Promise<number> {
+  const defs = (await api.$call("GetAllBlackboardDefs")) as GameRef;
+  const psm = (await defs.$get("PlayerStateMachine")) as GameRef;
+  const id = await psm.$get("SceneTier");
+  const bb = (await v.GetPlayerStateMachineBlackboard()) as Calls;
+  return Number(await bb.GetInt(id));
+}
+
+// V is out of the workspot: the tier back to full gameplay, the device removed, the host told.
+async function endActing(why: string): Promise<void> {
+  const was = acting;
+  if (!was) return;
+  acting = null;
+  if (was.timer) clearInterval(was.timer);
+  if (was.tier) {
+    const v = await playerRef().catch(() => null);
+    if (v) await setSceneTier(v, 1).catch(() => {});
+  }
+  await world.remove(was.device).catch(() => false);
+  await invoke("actor.note", { playing: false, why }).catch(() => {});
+}
+
+async function playerWorkspot(options: UseWorkspotOptions): Promise<WorkspotResult> {
+  if (!options.workspot) throw new Error('world.useWorkspot("player") needs a workspot: pass workspot, a .workspot path');
+  const tier = options.tier ?? null;
+  if (tier !== null && ![2, 3, 4, 5].includes(tier)) throw new Error(`world.useWorkspot("player"): tier is 2, 3, 4 or 5, not ${tier}`);
+  if (acting) await world.stopWorkspot(PLAYER);
+  const v = await playerRef();
+  const vId = (await v.GetEntityID()) as EntityId;
+  const p = (await v.GetWorldPosition()) as { X: number; Y: number; Z: number };
+  const f = (await v.GetWorldForward()) as { X: number; Y: number };
+  const yaw = (Math.atan2(f.Y, f.X) * 180) / Math.PI - 90;
+  const { id: device, entity } = await world.spawn({
+    template: DEVICE_TEMPLATE,
+    position: { x: p.X, y: p.Y, z: p.Z },
+    yaw,
+    workspot: options.workspot,
+    ground: false,
+    tags: ["rednode-player-workspot"],
+  });
+  // Noted first, so the host gives V back even if the package stops halfway.
+  acting = { device, workspot: options.workspot, tier, timer: null };
+  await invoke("actor.note", { playing: true, tier, device: device.hash });
+  if (tier !== null) await setSceneTier(v, tier);
+  const ws = await workspotSystem();
+  await ws.PlayInDeviceSimple(entity ?? (await world.entity(device)), v, options.camera !== false, WORKSPOT_COMPONENT, "", "", 0.3,
+    options.at === "workspot" ? "PlayAtResourcePosition" : "DontPlayAtResourcePosition", api.$null);
+  const until = Date.now() + (options.waitMs ?? 2000);
+  let started = false;
+  while (!started && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 100));
+    started = (await ws.IsActorInWorkspot(v)) === true;
+  }
+  if (!started) {
+    await endActing("V did not enter the workspot");
+    return { id: vId, started, device, why: "V did not enter the workspot: check its path, and that its clips are on V's skeleton (player_woman_skeleton.rig or player_man_skeleton.rig)" };
+  }
+  // The workspot's end gives V back too: a workspot that does not loop ends by itself.
+  const mine = acting;
+  mine.timer = setInterval(() => {
+    if (acting !== mine) return;
+    ws.IsActorInWorkspot(v)
+      .then((inside) => (inside === false && acting === mine ? endActing("the workspot ended") : undefined))
+      // V's reference is gone (a save loaded, the game ended): nothing to give back but the rest.
+      .catch(() => (acting === mine ? endActing("V is gone") : undefined));
+  }, ACTING_CHECK_MS);
+  if (options.entry !== undefined) await world.jumpWorkspot(PLAYER, options.entry);
+  return { id: vId, started, device };
 }
 
 function planOptions(p: ScenePlan): SpawnOptions {
@@ -1154,8 +1282,30 @@ export const world = {
    * // later
    * await world.stopWorkspot(id);
    * ```
+   *
+   * **V as an actor (#47):** pass `"player"` as the id and a `workspot`. REDnode spawns a bare
+   * device at V's feet, facing V's way, carrying it, and the game plays it on V, as its own
+   * devices do. The game's player workspots play this way, and so do workspots written with
+   * {@link world.writeWorkspot} whose clips are on V's skeleton
+   * (`base\\characters\\entities\\player\\player_woman_skeleton.rig`, or the man's): clips made on
+   * the NPC rig give V a T pose. {@link world.jumpWorkspot}, {@link world.stopWorkspot} and
+   * {@link world.workspotState} take `"player"` too. V is given back (out of the workspot, the
+   * `tier` back to full gameplay, the device removed) when the workspot ends, at `stopWorkspot`,
+   * and when the package stops. V plays it in first person; a third person view is not part of
+   * REDnode yet (#47's test tries a camera).
+   *
+   * ```ts
+   * const ws = await world.writeWorkspot("v_wave", {
+   *   rig: "base\\characters\\entities\\player\\player_woman_skeleton.rig",
+   *   clips: [{ set: "base\\animations\\player\\interactive_scene\\player_male__stand_thorton_mackinaw__2h_on_sides__01.anims", anim: "stand_thorton_mackinaw__2h_on_sides__01", name: "idle" }],
+   * });
+   * await world.useWorkspot("player", { workspot: ws.path, tier: 3 });
+   * // later
+   * await world.stopWorkspot("player");
+   * ```
    */
   async useWorkspot(id: EntityId | string, options: UseWorkspotOptions = {}): Promise<WorkspotResult> {
+    if (isPlayer(id)) return playerWorkspot(options);
     let entry = mine.get(idOf(id).hash);
     if (!entry) throw new Error("world.useWorkspot plays on a person this package spawned with world.spawn");
     if (options.workspot && options.workspot !== entry.options.workspot) {
@@ -1198,13 +1348,15 @@ export const world = {
    * ```
    */
   async jumpWorkspot(id: EntityId | string, to: string | number, options: { instant?: boolean } = {}): Promise<boolean> {
-    const hash = idOf(id).hash;
-    const person = await world.entity(idOf(id));
+    const you = isPlayer(id);
+    if (you && !acting) return false;
+    const hash = you ? "" : idOf(id).hash;
+    const person = you ? await playerRef().catch(() => null) : await world.entity(idOf(id));
     if (!person) return false;
     const ws = (await api.GameInstance.GetWorkspotSystem(game.instance)) as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
     if ((await ws.IsActorInWorkspot(person)) !== true) return false;
     const instant = options.instant !== false;
-    const path = mine.get(hash)?.options.workspot;
+    const path = you ? acting?.workspot : mine.get(hash)?.options.workspot;
     const known = typeof to === "string" && path ? writtenEntries(path)?.get(to) : undefined;
     if (typeof to === "number" || known) await ws.SendJumpCommandEnt(person, typeof to === "number" ? to : known!.entry, instant);
     else await ws.SendJumpToAnimEnt(person, to, instant);
@@ -1311,6 +1463,26 @@ export const world = {
    * game stop it its own way.
    */
   async stopWorkspot(id: EntityId | string, options: { fast?: boolean } = {}): Promise<boolean> {
+    if (isPlayer(id)) {
+      // V: out of the workspot, then the tier back, the device removed (endActing).
+      const v = await playerRef().catch(() => null);
+      if (v) {
+        const ws = await workspotSystem();
+        if ((await ws.IsActorInWorkspot(v).catch(() => false)) === true) {
+          if (options.fast === false) await ws.StopInDevice(v).catch(() => {});
+          else await ws.SendFastExitSignal(v, { X: 0, Y: 0, Z: 0 }, false, true, false, false).catch(() => {});
+          for (const until = Date.now() + 2000; Date.now() < until; ) {
+            await new Promise((r) => setTimeout(r, 100));
+            if ((await ws.IsActorInWorkspot(v).catch(() => false)) !== true) break;
+          }
+          // Still in after the exit signal: the game's own stop, as the spike's Give V back did.
+          if ((await ws.IsActorInWorkspot(v).catch(() => false)) === true) await ws.StopInDevice(v).catch(() => {});
+        }
+      }
+      const had = !!acting;
+      await endActing("stopped");
+      return had;
+    }
     const person = await world.entity(idOf(id));
     if (!person) return false;
     const ws = (await api.GameInstance.GetWorkspotSystem(game.instance)) as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
@@ -1321,21 +1493,23 @@ export const world = {
 
   /** A person's workspot state, read from the game's workspot system. */
   async workspotState(id: EntityId | string): Promise<WorkspotState> {
-    const hash = idOf(id).hash;
-    const person = await world.entity(idOf(id));
+    const you = isPlayer(id);
+    const hash = you ? "" : idOf(id).hash;
+    const person = you ? ((await playerRef()) as unknown as GameRef) : await world.entity(idOf(id));
     if (!person) throw new Error("world.workspotState: the person is not in the world");
     const ws = (await api.GameInstance.GetWorkspotSystem(game.instance)) as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
     const info = (await ws.GetExtendedInfo(person).catch(() => null)) as { $get(p: string): Promise<unknown> } | null;
     const flag = async (k: string) => (info ? (await info.$get(k).catch(() => false)) === true : false);
     return {
       inWorkspot: (await ws.IsActorInWorkspot(person)) === true,
-      workspot: mine.get(hash)?.options.workspot ?? null,
+      workspot: you ? acting?.workspot ?? null : mine.get(hash)?.options.workspot ?? null,
       isActive: await flag("isActive"),
       entering: await flag("entering"),
       exiting: await flag("exiting"),
       playingSyncAnim: await flag("playingSyncAnim"),
       inReaction: await flag("inReaction"),
       inMotion: await flag("inMotion"),
+      ...(you ? { tier: await sceneTierOf(person as unknown as Calls).catch(() => 0) } : {}),
     };
   },
 

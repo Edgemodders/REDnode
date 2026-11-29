@@ -15,6 +15,7 @@ How to keep it:
 ### New
 
 - `world.bones(entity, { components, bones, space })` reads the live pose of an entity's skeleton: each bone's name, parent and rig, its model-space transform as the game holds it, its transform relative to its parent, and with `bind: true` its rig's bind pose, the deformation helpers included (#62, for REDcode). The MCP tool `world_bones` reads it for assistants.
+- V as an actor (#47, for REDcode's Animation Tools and EDGEdir): `world.useWorkspot("player", { workspot })` plays a workspot on V, the game's own player workspots or one written with `world.writeWorkspot` on V's skeleton, and `world.jumpWorkspot`, `world.stopWorkspot` and `world.workspotState` take `"player"` too. V is given back when the workspot ends, at `stopWorkspot`, and when the package stops. Experimental: `tier` raises V's scene tier while it plays, so the player cannot walk V out of it.
 
 ### Changed
 

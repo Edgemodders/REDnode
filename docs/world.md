@@ -2498,6 +2498,47 @@ Run on 2026-11-23 on the dev PC (game 2.5, REDnode 0.70.0, V actor spike 0.2.1, 
 - **The photo mode copy cannot be spawned as a plain entity**: it crashes the game. A copy of V (way B) needs another route, such as photo mode's own system, for the scene spike.
 - **A third person view** of V in a workspot is still open: the TPP event with the FPP camera moved back does not give one.
 
+### V as an actor: the call (0.78.0)
+
+The owner asked on 2026-11-29 to build #47 now. It is one call for both askers: REDcode's Animation Tools (its comment of 2026-11-29: clips made for V, played on V on demand and watched in third person) and EDGEdir's V track (2026-11-27: V as one more actor in the cue sheet, with the scene tier raised while V's track plays). REDcode converts its clips to V's skeleton itself (its Probe E: V's skeleton has all 72 NPC rig bones within 1 cm, plus 81 control bones).
+
+| Part | Where | What |
+|---|---|---|
+| `world.useWorkspot("player", { workspot, entry, camera, tier, at, waitMs })` | `playerWorkspot` in `packages/rednode/src/world.ts` | Way A as a call: a bare device (`mq061_empty_entity.ent`) spawned at V's feet facing V's way, carrying the workspot, and `PlayInDeviceSimple(device, V, camera, ...)`. Answers `{ id: V's id, started, device, why? }`. A second call replaces the first. A file of the game's player workspots or one from `world.writeWorkspot` on V's skeleton. `camera` is the game's `allowCameraMov` (default true) |
+| `tier` (experimental) | `setSceneTier` in world.ts | The scene tier as the game's quest nodes set it: a `gameSceneTier` holding `gameSceneTier<n>Data` (`tier` by name, `emptyHands` from tier 3 up), queued on V as a `gamestateMachineeventPostponedParameterScriptable` with id `SceneTier`, aspect `Permanent`. The PSM's SceneTier states read that parameter (`GetCurrentSceneTierData` in the game's `defaultTransition` script). Given back as tier 1 data, not as no data: the states leave a raised tier only for a tier 1 |
+| `world.jumpWorkspot("player", to)` | world.ts | By a written entry's name, an animation's name, or an entry id, on V. False when V is not in a workspot this package started |
+| `world.stopWorkspot("player", { fast })` | world.ts | The fast exit (or the game's own stop with `fast: false`), the game's `StopInDevice` if V is still in after 2 s, then the tier back to 1 and the device removed |
+| `world.workspotState("player")` | world.ts | As for a person, plus `tier`, read from V's state machine blackboard |
+| The workspot's end | world.ts | Checked once a second while V acts (`IsActorInWorkspot`): a workspot that ends by itself gives V back the same way, and so does V's reference going (a save load) |
+| The host gives V back | `noteActor`, `actorGone` in `packages/overlay/main.js`, op `actor.note` | The package tells the host before the play and at the end. When the package stops first (switched off, a crash, hot reload), the host takes V out of the workspot and gives the tier back, and only then removes the package's spawns, the device among them |
+| **V acting test** 0.1.0 | `packages/overlay/apps/v-acting-test` (`bridge` and `archives`; not in the player zip) | Writes `v_acting_wa` or `v_acting_ma` on V's skeleton: V's idle (`stand_thorton_mackinaw__2h_on_sides__01`), a wave (`stand__2h_on_sides__01__rh_hi__01`) and a gesture (`stand__2h_on_sides__01__me__01`) from V's own `player_female__stand__2h_on_sides.anims` or `player_male__...` (read with REDcode: each names V's skeleton). Plays it or the game's stand idle and dance on V, with the tier and camera choices, jumps, state, a 10 s watch, and Stop |
+| The camera spike | the same app, section 3 | A third-person view through `api` and `world` only: a bare entity carrying a `gameCameraComponent` (added at its spawn, as `world.spawn` adds any component), placed 1.5 to 6 m in front of V at a chosen height, turned to look at V's chest, switched on with `Activate(blend, false)` (optionally `SetIsHighPriority(true)` first); **Around V** moves it 45° with `world.move`; **Camera off** calls `Deactivate` and removes it. V's third-person body (`gameActivateTPPRepresentationEvent`) is switched on and off on its own, since the spike's run had it with the FPP camera moved back, not with a camera of its own |
+
+Unverified until the test: whether V stays put and the camera holds at each tier (a tier 3 quest scene limits the camera to its `Tier3CameraSettings`; the call leaves them at 0), whether a camera component on a spawned entity can take over from V's own (the game's own cameras sit on entities spawned by scenes and vehicles), whether `world.move` moves the view with it, and whether V's third-person body plays the workspot in that view.
+
+Checks: scratchpad `v78/check.mjs` (27, plain Node against the built package with a stand-in that answers as the game would: the device at V facing V's way and carrying the workspot, the play's arguments, the host told before the play, the tier event and its data, the state, jumps, stop, the end noticed, a refused tier, a play that does not start, a second play replacing the first) and `v78/app-load.mjs` (the app's buttons pressed against a stand-in). The host's give-back is not checked outside the game: the mock game is lost.
+
+### V as an actor: test (0.78.0)
+
+On the dev PC, game 2.5 with Codeware, REDnode 0.78.0. Press F10 for the mouse to press a button, and F10 again to look at the game. If V is stuck, press **Give V back**; if that does not free V, load the save.
+
+| Step | Do | Expect |
+|---|---|---|
+| 1 | Load a save outdoors on flat open ground, out of combat. In the Mod Manager, switch on **V acting test (#47)**'s **Allowed** switches for `bridge` and `archives`, then switch the app on in the launcher. Press **Write V's workspot** | The log lists `idle`, `wave` and `me` with their entries, on `player_woman_skeleton.rig` (or the man's), swapped in |
+| 2 | Workspot **V's own**, scene tier **Leave it**. Press **Play on V** | `started`, in workspot true, scene tier 1. Say what V's view does |
+| 3 | **Jump: wave**, then **Jump: me**, then **Jump: idle** | Say for each whether V's arms play it, play it warped, or the camera is thrown about |
+| 4 | Distance 3 m, height 1.6 m. Press **Camera on** | Say what the screen shows: V from the front, the world from another place, black, or no change |
+| 5 | **V's third-person body on**, then **Jump: wave** | Say whether V shows with a head and a whole body, and whether the body waves |
+| 6 | **Around V +45°** twice | Say whether the view moves round V each time |
+| 7 | **Camera off**, then **V's third-person body off** | Say whether V's own first person view comes back, and whether it looks right |
+| 8 | **Stop** | V out of the workspot, tier 1. Say whether V walks again |
+| 9 | Scene tier **3: limited gameplay**. **Play on V**, **Watch 10 s**, press F10 and try to walk, look round, and draw a weapon | The log has tier 3 and the metres V moved each second. Say what V could do |
+| 10 | **Stop** | Tier 1 in the log. Say whether V walks and draws a weapon again |
+| 11 | Scene tier **4**, **Play on V**; then **Stop**, scene tier **5**, **Play on V**, **Stop** | Say what each tier did to the view and to control |
+| 12 | Scene tier **3**, **Play on V**. In the launcher, switch **V acting test** off | The host log (`rednode-overlay.log`) has `V given back from v-acting-test's workspot, scene tier back to 1`. Say whether V walks again |
+| 13 | Switch the app on again. Workspot **The game's: dance**, scene tier **3**, **Play on V**. Wait for the dance to end, then press **State** | In workspot false, scene tier 1, workspot none. Say whether V walks after the dance |
+| 14 | **Give V back** | Nothing left; V walks in first person |
+
 ## A person on the ground, a ray, and pick groups (#59, #60; 0.71.0)
 
 Asked for on 2026-11-24 by REDcode ([#59](https://github.com/Edgemodders/REDnode/issues/59), from its Animation Tools pack's AT3 test) and EDGEbuilder ([#60](https://github.com/Edgemodders/REDnode/issues/60), from its Pick in a baked scene); the owner chose on 2026-11-25 to build the new requests now, ahead of the scene spike.

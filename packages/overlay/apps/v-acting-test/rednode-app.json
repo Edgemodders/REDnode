@@ -1,0 +1,15 @@
+{
+  "id": "v-acting-test",
+  "name": "V acting test (#47)",
+  "version": "0.1.0",
+  "author": "Edgemodders",
+  "description": "#47's test for REDcode's Animation Tools and EDGEdir's V track: writes a workspot on V's own skeleton (V's idle, a wave, a gesture), plays it on V with world.useWorkspot(\"player\"), jumps between its clips, raises the scene tier while it plays, and gives V back. Its camera section tries a third-person view of V: a camera spawned facing V and switched on in place of V's own, with V's third-person body. Asks for the bridge and archives permissions.",
+  "main": "mod.mjs",
+  "open": false,
+  "permissions": ["bridge", "archives"],
+  "requires": {
+    "rednode": ">=0.78.0",
+    "codeware": ">=1.14",
+    "redbridge": ">=0.12.0"
+  }
+}

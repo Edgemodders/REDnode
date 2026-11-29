@@ -496,6 +496,19 @@ export const NOTES = {
     tryThis: ['Press Build, Swap in, Spawn, Play both, then B arms crossed.', 'Press Rain, then Read the weather.'],
     preview: 'The preview\'s game has no REDbridge or workspots, so those buttons log a failure here; the weather buttons answer from a simulated sky.',
   },
+  'v-acting-test': {
+    group: 'tests',
+    summary: 'V acts out a workspot of your own: write one on V\'s own skeleton, play it on V with `world.useWorkspot("player")`, jump between its clips, raise the scene tier while it plays, and try a third-person camera on V (#47, for REDcode\'s Animation Tools and EDGEdir).',
+    teaches: ['world.writeWorkspot', 'world.useWorkspot', 'world.jumpWorkspot', 'world.stopWorkspot', 'world.workspotState', 'world.spawn', 'world.move', 'game.player.body', 'api.$new', 'ui.select'],
+    how: [
+      '**Write V\'s workspot** writes `v_acting_wa` or `v_acting_ma` on V\'s own skeleton with three clips from V\'s own animation sets: an idle, a wave and a "me" gesture. Clips made on the NPC rig give V a T pose.',
+      '**Play on V** calls `world.useWorkspot("player", { workspot, tier })`. REDnode spawns a bare device at V\'s feet carrying the workspot and the game plays it on V. The jumps go to the clips by the names given when writing.',
+      '**Stop** gives V back: out of the workspot, the scene tier back to full gameplay, the device removed. Switching the app off while V acts does the same.',
+      'The camera section is a spike: a bare entity carrying a `gameCameraComponent`, placed facing V and switched on with `Activate`, moved around V with `world.move`, with V\'s third-person body switched on by the game\'s event.',
+    ],
+    tryThis: ['Press Write V\'s workspot, Play on V, then Jump: wave.', 'Press Camera on, then V\'s third-person body on.'],
+    preview: 'The preview\'s game has no player or REDbridge, so the buttons log a failure here: the app is meant for the game.',
+  },
   'actor-spike': {
     group: 'tests',
     summary: 'Can V act out an animation? Play the game\'s own player workspots on V through a device at V\'s feet, switch V\'s third-person body on, or spawn a photo mode copy of V in V\'s clothes and play it there (#47\'s spike, for EDGEdir).',
