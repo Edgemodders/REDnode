@@ -60,6 +60,26 @@ function target(above = 0) {
   return { x: place.x + LANDING.x, y: place.y + LANDING.y, z: place.z + above };
 }
 
+// The ground: the Hong Kong archive's hk_ground.ent, one unseen box collider under the whole
+// modelled area with its top 5 m over the model's sea level, set up in the file as EDGEfab's
+// solid props are. (A collider built at run time with api.$new did not work: 0.1.1's run.)
+const GROUND = HK + 'hk_ground.ent';
+const GROUND_TOP = 5;
+
+async function makeGround() {
+  if (platform) return true;
+  try {
+    const { id } = await world.spawn({ template: GROUND, position: { ...place }, alwaysSpawned: true, wait: false });
+    platform = id;
+    say(`Ground spawned (a 6.3 by 6.8 km slab, top at z ${place.z + GROUND_TOP}); waiting 3 s for it to load`);
+    await new Promise((done) => setTimeout(done, 3000));
+    return true;
+  } catch (err) {
+    say(`Ground failed: ${err.message}`);
+    return false;
+  }
+}
+
 async function makePlatform() {
   if (platform) return;
   const t = target();
@@ -101,11 +121,11 @@ async function makePlatform() {
 async function go(withPlatform) {
   try {
     if (!home) home = await game.player.position();
-    if (withPlatform) await makePlatform();
-    // 3 m over the platform's top, so V drops onto it once it has streamed in.
-    const to = target(3);
+    if (withPlatform) await makeGround();
+    // 3 m over the ground's top, so V drops onto it.
+    const to = target(withPlatform ? GROUND_TOP + 3 : 3);
     await game.player.teleport(to);
-    say(`${withPlatform ? 'V sent over the platform' : 'V sent with nothing underneath'}: ${to.x}, ${to.y}, ${to.z}`);
+    say(`${withPlatform ? 'V sent over the ground' : 'V sent with nothing underneath'}: ${to.x}, ${to.y}, ${to.z}`);
     follow(to);
   } catch (err) {
     say(`Go failed: ${err.message}`);
@@ -214,15 +234,8 @@ ui.window({
     status,
     ui.text('City origin in the world (x, y, z):', { tone: 'dim' }),
     ui.row(number('x', 'x'), number('y', 'y'), number('z', 'z')),
-    ui.select('Platform', [{ value: 'solid', label: 'Solid setup (kinematic, device filter)' }, { value: 'plain', label: 'Plain (as built)' }], {
-      value: 'solid',
-      onChange: (v) => {
-        solid = v === 'solid';
-        say(`The next platform: ${v}. Press Remove everything first if one is there.`);
-      },
-    }),
     ui.row(
-      ui.button('Go, with a platform', () => go(true)),
+      ui.button('Go, with ground', () => go(true)),
       ui.button('Go, nothing under V', () => go(false), { variant: 'ghost' }),
     ),
     ui.row(

@@ -546,18 +546,40 @@ App 0.1.1, for the next run:
 | V is followed for 15 s after each Go, four times a second | The Mod log gets V's place each second, and the moment and the two places when the game takes V away |
 | The platform has a **Solid setup** by default: `simulationType` Kinematic and a `physicsFilterData` with the preset `Device solid visible` | That is how EDGEfab's solid props are set up in their entity files, which hold V in game. Building it at run time with `api.$new` is the unverified part; **Plain** is the 0.1.0 platform |
 
+### MS1 a to c: second run
+
+2026-11-28, by the owner, dev PC, app 0.1.1. From the app's log:
+
+| Go | What V did |
+|---|---|
+| Nothing under V, at x -11,147 | Fell freely from z 33 to z -87 in 6 seconds, with no water on the way, and was then put back at the place V had started from in Night City (-1,384, 1,271, 123) |
+| With the platform, same place | The platform was never made (below); the same fall and the same return, to the metre |
+| At x -7,147 | Fell into the sea and swam, at z about -1, for the whole 15 seconds. The owner: nothing else in the water |
+
+What it decides:
+
+| Question | Answer |
+|---|---|
+| Does the game allow V 11 km west of Night City's centre? | **Yes.** V is there for as long as V does not fall too far |
+| What took V back? | **A fall rescue**: below about z -90 the game returns V to the last safe place. Not a boundary |
+| Is there sea out there? | At 7 km west, yes (the surface is at about z -1). At 11 km, no: nothing at all under V. Where it ends in between is not known |
+| Can a collider be built at run time with `api.$new`? | **Not this way.** `api.$new("physicsFilterData")` does not answer a reference, so it cannot be given as the component's `filterData` ("expected an object reference"). A collider needs an entity file |
+
+So the place is usable, and a city there needs its own ground and its own sea.
+
+**The ground, built the same day** (`hong-kong-map-9`, app 0.2.0): `mod\hongkong\map\hk_ground.mesh` carries one box collider, 6.3 by 6.8 km and 2 m thick, its top 5 m over the model's sea level, and `hk_ground.ent` holds it as an unseen `entPhysicalMeshComponent` (Kinematic, filter `World Static` on the box). Both are copied from a solid prop EDGEfab made, which holds V in game, with the box's size changed (`tools/makeground.mjs`): a box collider needs no cooked collision data. One flat slab for the whole city: the hills are not walkable yet, and the visible ground will not match it everywhere. The app spawns it, waits 3 seconds, then sends V 3 m over it.
+
 ### MS1 a to c: test
 
-App 0.1.1. A Go logs V's path by itself: wait 15 seconds after each before the next press.
+App 0.2.0, with the Hong Kong map archive `hong-kong-map-9` (it needs a deploy with the game closed). A Go logs V's path by itself: wait 15 seconds after each before the next press.
 
 Save the game first. Switch **Map place spike** on in the launcher (F10) and allow it if asked.
 
-1. Press **Go, nothing under V** and wait 15 seconds. What happens to V: falls, swims, dies, is sent back? If the game sends V back, the window says after how many seconds and from where. Then **Back to where V was** if V is still out there.
-2. Press **Go, with a platform** (Platform: Solid setup) and wait 15 seconds. Does V land on something and stand? Is the platform visible (a large flat box)? Walk to its edge: is it 40 m across, or 1 m?
-2b. If V was sent back in both: change **x** to -8000, press **Remove everything**, and try step 2 again, to see whether a place nearer Night City behaves differently.
+1. (Done in the second run: with nothing under V, V falls and the game returns V.)
+2. Press **Go, with ground** and wait 15 seconds. Does V land and stand? The ground is unseen: V stands on nothing visible until the city is spawned. Walk about: does it hold everywhere?
 3. Look around from the platform: sea, sky, Night City in the distance? Anything broken (no water, black sky, a wall)?
 4. Press **Spawn the city**. Does Hong Kong appear around V at full size? In what colours? Any long hitch?
-5. Look at the buildings near V (V stands at the tip of Tsim Sha Tsui): are they the right size beside V? Walk off the platform toward one: V will fall through the ground, which is expected, but say where V ends up.
+5. Look at the buildings near V (V stands at the tip of Tsim Sha Tsui): are they the right size beside V? Walk toward one and into it: buildings have no collision yet, so V passes through walls. Is the visible ground near V's feet, or does V wade through it or float over it?
 6. Press **Back to where V was**. Is V back in Night City and fine? Is Night City unchanged?
 7. Open the map (M). Where does V's marker show? Then press **Remove everything**.
 
