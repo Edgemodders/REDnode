@@ -650,6 +650,26 @@ The next build (`hong-kong-map-11`, script only, so it needs a restart):
 | V's marker | Hidden on the Hong Kong screen unless V is in the city (`GetPlayer(...)` inside the city's bounds) |
 | Travel | On the **press** of the left button with a Hong Kong fast travel pin under the cursor (`click`, or the map's own `world_map_menu_move_mouse`, which is the same button and starts the map's drag; a release cannot tell a click from a drag's end). A press of the fast travel key is taken too. The pin's tooltip says "click to travel" |
 
+### MS1 e and f: second run
+
+2026-11-28, by the owner, dev PC (`hong-kong-map-11`, app 0.3.0).
+
+| Step | Result |
+|---|---|
+| V's marker, V in Night City | **Pass.** No marker on the Hong Kong map, the edge included |
+| Opening | **Fault.** The map opened off the city's right (east) side, not on it: the `MoveTo` called in `OnEntityAttached` did not take |
+| Travel | **Pass.** A click on Star Ferry Pier teleported V at once. No hold, so none of the game's hold animation |
+| On arrival | **Fault.** The sky so bright that everything was white; a few shapes, no clear view of the city. The weather was the quest's fog again (given back after the last run), far worse at arrival than in the earlier foggy run |
+
+What follows (`hong-kong-map-12` and app 0.4.0, both waiting for the game to close):
+
+| Change | What |
+|---|---|
+| Opening | The game's own way: a `MapMenuUserData` with `m_moveTo` at the city's middle is put in `m_initMappinFocus` before the game's `OnEntityAttached`, which then queues the move for when the camera is ready (as it does for "show on map" from the journal) |
+| The city's weather | The app reads V's place every 2 seconds. On V's arrival in the city it sets `24h_weather_sunny` (`world.setWeather`, a 2 s blend) and on leaving gives the weather back (`world.resetWeather`). This is also how the app knows V came in by the map's pin |
+
+A city needs weather of its own: Night City's weather reaches out here, and a quest can hold fog for hours.
+
 ### MS1 e and f: test
 
 The game restarted (new script and settings), a save loaded, **Map place spike** on with **Keep Hong Kong in the world** on.

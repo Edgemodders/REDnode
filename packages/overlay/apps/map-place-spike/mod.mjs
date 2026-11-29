@@ -170,10 +170,40 @@ ui.window({
   ],
 });
 
+// The city's own weather: clear while V is in Hong Kong, given back to the game when V leaves.
+// (Night City's weather reaches out here; in fog the city was a white-out, 2026-11-28.) V's place
+// is read every 2 seconds, which is how the mod knows V arrived by the map's fast travel pin.
+const WEATHER = '24h_weather_sunny';
+let wasInCity = false;
+async function watch() {
+  let p;
+  try {
+    p = await game.player.position();
+  } catch {
+    return; // no player: a menu or a load
+  }
+  const here = inCity(p);
+  if (here === wasInCity) return;
+  wasInCity = here;
+  try {
+    if (here) {
+      await world.setWeather(WEATHER, { blend: 2 });
+      say(`V is in Hong Kong: weather set to ${WEATHER}`);
+    } else {
+      const back = await world.resetWeather();
+      say(`V left Hong Kong: weather given back${back && back.restored ? ` (${back.restored})` : ''}`);
+    }
+  } catch (err) {
+    say(`Weather: ${err.message}`);
+  }
+}
+setInterval(watch, 2000);
+
 // Spawns do not outlive a load, so Hong Kong is placed again each time a save is in.
 async function onLoaded() {
   ground = null;
   city.length = 0;
+  wasInCity = false; // a load ends REDnode's hold on the weather; set it again if V is here
   if (!(await world.available())) {
     status.set({ text: 'Not available: needs Codeware and a loaded save', tone: 'dim' });
     return;

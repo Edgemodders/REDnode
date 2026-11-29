@@ -1679,6 +1679,7 @@ The Hong Kong map's model sits where the city stands in the world, 12 km west of
 | Run | Result |
 |---|---|
 | 2026-11-28, by the owner, dev PC, `hong-kong-map-10` | **Partly run, two faults.** The screen opens on the city at its place in the world. With V in Night City the marker showed at the screen's right edge; a click on the Star Ferry pin did not travel (the build wanted a hold of the fast travel key). A script fix for both waits for a restart. Details: [maps.md](maps.md), "MS1 e and f: first run" |
+| 2026-11-28, by the owner, dev PC, `hong-kong-map-11` | **Partly passed.** V's marker is gone from the Hong Kong map while V is in Night City, and a click on Star Ferry Pier takes V to Hong Kong at once. Faults: the map opens off the city's east side, and on arrival the quest's fog made everything white. Fixes built (the game's own open-on-a-place, and clear weather while V is in the city). Details: [maps.md](maps.md), "MS1 e and f: second run" |
 
 ## Maps: pins on the Hong Kong map (MN1)
 
