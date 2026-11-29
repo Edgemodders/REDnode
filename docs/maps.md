@@ -699,6 +699,21 @@ The owner agreed on 2026-11-28 that a plain click to travel is fine for now.
 
 Deployed on 2026-11-29 with the game closed, as `hong-kong-map-15` (the same script fix, with the district badges, MD3). Awaiting its run: click Star Ferry Pier from Night City; does V arrive able to move with the city in view, and does the hub still show on the way out.
 
+### MS1 e and f: fourth run
+
+Run by the owner on 2026-11-29 on the dev PC with `hong-kong-map-15`. **The arrival is fixed, and the badges pass** (MD3: a sensible size in both places, in their own colours). Four things were left:
+
+| Seen | Cause, from the game's scripts | Fix in `hong-kong-map-16` |
+|---|---|---|
+| The hub still shows for a moment before the teleport | The game's close from a screen inside the hub always opens the hub again (`GotoIdleState`), so two closes show it between them | A callback of our own on both hub scenarios, `OnHKLeaveHub`: it closes the screen, names the hub as the open menu and switches to `MenuScenario_Idle`, as the game does from the hub itself. Unverified: that a scenario answers an event name added by a script |
+| Hong Kong's map, with V at the pier, opens off the city's east side in empty space | The game's own opening on V lands there (the same place a direct `MoveTo` at attach gave on 2026-11-28); only the move queued through `m_initMappinFocus` works | A focus is always set: V's place when V is in the city the map shows, else that city's middle |
+| Night City's map, with V in Hong Kong, opens zoomed on its west edge | The game opens on V, held inside the map's bounds: the west edge is the nearest point to V, 12 km away | The same: Night City's map then opens on its middle (-1300, 300) |
+| On Night City's map a click or a hold on a fast travel pin does not travel; it sets a waypoint, whose line is cut off | The game's own behaviour: the map travels only in fast travel mode, entered from a fast travel terminal. The path runs from V, who is not on that map | With V in Hong Kong, a click on a Night City fast travel pin sends the game's own `PerformFastTravelRequest` for that point, with the fast travel loading screen. Unverified: that the fast travel system takes the request outside its mode, and from 12 km away |
+
+Built on 2026-11-29, script only; in EDGEdeck's library as `hong-kong-map-16`, **not deployed** (the game was running; scripts need a restart). To check in its run: no hub on the way into Hong Kong; Hong Kong's map opens on V at the pier; Night City's map opens on its middle; a click on a Night City fast travel pin from Hong Kong brings V there with a loading screen, and the weather is given back (the Map place spike's watch).
+
+If the click on the pier leaves the map open with V already moved, the new event did not reach the hub: Esc closes it, and the fix goes back to two closes.
+
 ### MS1 e and f: test
 
 The game restarted (new script and settings), a save loaded, **Map place spike** on with **Keep Hong Kong in the world** on.
