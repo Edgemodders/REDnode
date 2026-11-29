@@ -1678,7 +1678,7 @@ The Hong Kong map's model sits where the city stands in the world, 12 km west of
 
 | Run | Result |
 |---|---|
-| Not run | |
+| 2026-11-28, by the owner, dev PC, `hong-kong-map-10` | **Partly run, two faults.** The screen opens on the city at its place in the world. With V in Night City the marker showed at the screen's right edge; a click on the Star Ferry pin did not travel (the build wanted a hold of the fast travel key). A script fix for both waits for a restart. Details: [maps.md](maps.md), "MS1 e and f: first run" |
 
 ## Maps: pins on the Hong Kong map (MN1)
 

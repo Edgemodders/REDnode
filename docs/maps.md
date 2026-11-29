@@ -633,13 +633,30 @@ Built on 2026-11-28 at the owner's word, after a to c passed. Awaiting its in-ga
 
 Unverified until the run: whether the settings record loads and the screen opens with it (a missing record could crash the map: check it in TweakDB first); whether `MoveTo` puts the camera on the city; whether the hold action reaches the script outside the game's fast travel mode; whether V's marker shows on the Hong Kong map once V is there; what always keeping seven large meshes in the world costs, and whether Hong Kong shows from Night City's coast.
 
+### MS1 e and f: first run
+
+2026-11-28, by the owner, dev PC (`hong-kong-map-10`, app 0.3.0): step 1 and step 3 only.
+
+| Step | Result |
+|---|---|
+| 1 Opens | **Pass.** The screen opens with the settings record of its own, on the city, at its place 12 km west |
+| V's marker | **Fault.** With V in Night City the marker showed at the right edge of the screen: the game pins a marker that is off the view to the edge, pointing the way |
+| 3 Fast travel | **Failed.** The owner clicked the Star Ferry pin; nothing happened. The build answered only a hold of the game's fast travel key, which likely reaches the screen only in the game's own fast travel mode (opened from a terminal) |
+
+The next build (`hong-kong-map-11`, script only, so it needs a restart):
+
+| Change | What |
+|---|---|
+| V's marker | Hidden on the Hong Kong screen unless V is in the city (`GetPlayer(...)` inside the city's bounds) |
+| Travel | On the **press** of the left button with a Hong Kong fast travel pin under the cursor (`click`, or the map's own `world_map_menu_move_mouse`, which is the same button and starts the map's drag; a release cannot tell a click from a drag's end). A press of the fast travel key is taken too. The pin's tooltip says "click to travel" |
+
 ### MS1 e and f: test
 
 The game restarted (new script and settings), a save loaded, **Map place spike** on with **Keep Hong Kong in the world** on.
 
 1. Open the hub, MAPS, **HONG KONG**. Does it open with no crash, on the city, with its districts and three pins as before? V's marker should not be there.
 2. Pan to each edge of the city. Does the camera stop a little past the city on every side?
-3. Hover **Star Ferry Pier** and hold the fast travel key (F by default). Does the map close and V arrive in Hong Kong, standing at the tip of Tsim Sha Tsui?
+3. Click **Star Ferry Pier**. Does the map close and V arrive in Hong Kong, standing at the tip of Tsim Sha Tsui?
 4. Open the hub, MAPS, **HONG KONG** again, with V in Hong Kong. Is V's marker on the map, at the Star Ferry pin? Walk a little, open it again: does the marker follow?
 5. Open **NIGHT CITY**'s map while in Hong Kong. Where is V's marker: gone, or at the far west edge?
 6. Press **Back to Night City** in the app. Is V back and fine? On Hong Kong's map, V's marker is gone again; on Night City's, it is in place.
