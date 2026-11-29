@@ -1054,11 +1054,7 @@ function checkSolo() {
   // V out of a stopped package's workspot first; its spawns (the device) go after (checkSpawns waits).
   for (const id of [...actors.keys()]) {
     if (packageRunning(id)) continue;
-    actorsLeaving.add(id);
-    Promise.resolve(actorGone(id, 'the package stopped')).finally(() => {
-      actorsLeaving.delete(id);
-      checkSpawns();
-    });
+    Promise.resolve(actorGone(id, 'the package stopped')).finally(() => checkSpawns());
   }
   checkSpawns();
   for (const id of [...quickhackOwners]) if (!packageRunning(id)) releaseQuickhacks(id, 'the package stopped');
@@ -2450,9 +2446,20 @@ function noteActor(id, params) {
   return { ok: true };
 }
 
+// While V is being given back the package's spawns wait (checkSpawns skips it), whichever
+// path started it: 0.78.0 marked only checkSolo's, so a mod's stop removed the device first.
 async function actorGone(id, why) {
+  if (!actors.has(id)) return;
+  actorsLeaving.add(id);
+  try {
+    await giveActorBack(id, why);
+  } finally {
+    actorsLeaving.delete(id);
+  }
+}
+
+async function giveActorBack(id, why) {
   const a = actors.get(id);
-  if (!a) return;
   actors.delete(id);
   if (!connected || !uiState.world) return;
   const refs = [];

@@ -1388,7 +1388,8 @@ Asked for by the owner on 2026-11-29 ("Please build 47 now"), for REDcode's Anim
 
 | Run | Result |
 |---|---|
-| Not run yet | |
+| 2026-11-29, dev PC, 0.78.0 | Partly passed: 1 to 8 and 12 to 14 passed. The spawned camera with V's third-person body gives a third-person view (V whole, with a head, waving; the view moves round V; first person comes back). Steps 9 to 11 could not tell what the tiers do: the tier read said 1 at every tier (it read the blackboard's `SceneTier`, not `HighLevel`); tiers 4 and 5 jiggled the camera slightly. Step 12 gave V back, but the device was removed 2 s first. Step 15 runs in REDcode's hand tests. Both fixed in 0.78.1; retest in [world.md](world.md#v-as-an-actor-retest-0781) |
+| 0.78.1 retest | Not run yet (6 steps) |
 
 ## The launcher closes, the Mod Manager's search (0.77.0)
 

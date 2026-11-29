@@ -810,11 +810,16 @@ async function setSceneTier(v: Calls, tier: number): Promise<void> {
   await v.QueueEvent(event);
 }
 
-/** The scene tier V's state machine is in, from its blackboard (1 is full gameplay). */
+/**
+ * The scene tier V's state machine is in (1 is full gameplay). The tier states write it to
+ * the blackboard's `HighLevel` (gamePSMHighLevel: SceneTier1 to SceneTier5 are 1 to 5), which
+ * the game's own scripts read; its `SceneTier` entry is not written by them (0.78.0 read that
+ * and saw 1 at every tier).
+ */
 async function sceneTierOf(v: Calls): Promise<number> {
   const defs = (await api.$call("GetAllBlackboardDefs")) as GameRef;
   const psm = (await defs.$get("PlayerStateMachine")) as GameRef;
-  const id = await psm.$get("SceneTier");
+  const id = await psm.$get("HighLevel");
   const bb = (await v.GetPlayerStateMachineBlackboard()) as Calls;
   return Number(await bb.GetInt(id));
 }

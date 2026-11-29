@@ -2540,6 +2540,38 @@ On the dev PC, game 2.5 with Codeware, REDnode 0.78.0. Press F10 for the mouse t
 | 14 | **Give V back** | Nothing left; V walks in first person |
 | 15 | Optional, REDcode's check (needs REDcode a99cef0 or later): in REDcode's Clip tab, make a clip **For V** (man or woman, as your V) **From a GLB** with `C:\Users\VYRAL\Documents\AnimProbeD\uthana\mz78xjkXMWPK-moving.glb` (REDcode's docs/testing.md, "Clips for V", step 2), then play it from REDcode's Animation Tools pack. If steps 4 to 6 gave a view, switch the test's camera on while it plays | Say whether the clip plays right, warped, or throws the camera about. REDcode's pack stops it with its own Stop |
 
+### V as an actor: test results (0.78.0)
+
+Run on 2026-11-29 on the dev PC (REDnode 0.78.0, V acting test 0.1.0, a woman V). Steps 1 to 8 and 12 to 14 passed; 9 to 11 could not say what the tiers do, because the tier read was wrong. Step 15 runs in REDcode's own hand tests.
+
+| Step | Result |
+|---|---|
+| 1 | Passed: idle 108, wave 110, me 112 on `player_woman_skeleton.rig`, swapped in through REDswap in 2.9 s |
+| 2, 3 | Passed: V plays the written workspot in first person, and the three jumps play on V's arms |
+| 4 to 7 | Passed: **the spawned camera works**. An entity carrying a `gameCameraComponent`, switched on 3 m in front of V and 1.6 m up, shows V from the front; with V's third-person body on, V shows whole, with a head, and waves; the view moves round V each time; Camera off and the body off bring V's own first-person view back. So the third-person view can become a call |
+| 8 | Passed: V out of the workspot, tier 1, walks again |
+| 9 | V could not walk; the log said tier 1. The host had the tier (`V acting for v-acting-test at scene tier 3`), but the read was wrong: it read the blackboard's `SceneTier`, which the game's tier states do not write (they write `HighLevel`, which the game's own scripts read). Whether tier 3 took is unknown: V cannot walk in a workspot at any tier. Fixed in 0.78.1 |
+| 10 | Passed: tier 1, V walks and draws a weapon |
+| 11 | Tier 4 and 5: the camera jiggled slightly; no body animation could be seen. Tier 4's camera parameters (`Tier4Scene`) may be the jiggle (unverified) |
+| 12 | Passed with a fault: the host log has `V given back from v-acting-test's workspot, scene tier back to 1 (the mod stopped)` and V walked, but the device was removed 2 s before that (`Removed 1 entity v-acting-test spawned (the package stopped)`): only checkSolo's path held the spawns back, not the mod's stop. Fixed in 0.78.1 |
+| 13 | Passed: the game's dance ended after 16 s and V was given back (`the workspot ended`); State: in workspot false, tier 1, workspot none |
+| 14 | Passed: nothing left |
+
+**REDnode 0.78.1** fixes both: `workspotState("player").tier` reads the blackboard's `HighLevel` (gamePSMHighLevel, SceneTier1 to SceneTier5 are 1 to 5), and `actorGone` holds a package's spawns back on every path. Its retest is below.
+
+### V as an actor: retest (0.78.1)
+
+On the dev PC, game 2.5 with Codeware, REDnode 0.78.1. Load a save outdoors on flat open ground, out of combat. In the Mod Manager, switch on **V acting test (#47)**'s **Allowed** switches for `bridge` and `archives`, then switch the app on in the launcher.
+
+| Step | Do | Expect |
+|---|---|---|
+| 1 | Press **Write V's workspot**. Workspot **V's own**, scene tier **3: limited gameplay**, **Play on V** | The log says `scene tier 3` |
+| 2 | Press **Watch 10 s**, then press F10 and try to look round and draw a weapon | The log has tier 3 each second. Say whether V could look round and draw a weapon |
+| 3 | **Stop** | Tier 1. V walks and draws a weapon |
+| 4 | Scene tier **4**, **Play on V**, look at the view, **Stop**; then scene tier **5**, **Play on V**, look, **Stop** | The log says tier 4, then tier 5. Say what each did to the view |
+| 5 | Scene tier **2**, **Play on V**, **Stop** | The log says tier 2 |
+| 6 | Scene tier **3**, **Play on V**. In the launcher, switch **V acting test** off | In the host log (`rednode-overlay.log`), `V given back from v-acting-test's workspot, scene tier back to 1` comes **before** `Removed 1 entity v-acting-test spawned`. V walks |
+
 ## A person on the ground, a ray, and pick groups (#59, #60; 0.71.0)
 
 Asked for on 2026-11-24 by REDcode ([#59](https://github.com/Edgemodders/REDnode/issues/59), from its Animation Tools pack's AT3 test) and EDGEbuilder ([#60](https://github.com/Edgemodders/REDnode/issues/60), from its Pick in a baked scene); the owner chose on 2026-11-25 to build the new requests now, ahead of the scene spike.
