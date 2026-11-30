@@ -71,6 +71,8 @@ nav:
     url: /ui-tools.html
   - title: Proton Tools
     url: /proton-tools.html
+  - title: Mod Editor
+    url: /mod-editor.html
   - title: Shared keys
     url: /keys.html
   - title: Localization
