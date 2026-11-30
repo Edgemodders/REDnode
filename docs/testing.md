@@ -1447,7 +1447,7 @@ The Mod Editor for REDnode pack's first phase (docs/mod-editor.md, "ME1: built")
 | Run | Result |
 |---|---|
 | Mock game, dev host, 2026-11-30, by Claude | **Pass**: 24 checks (scratchpad `me1/run.sh`) |
-| In the game | Not run |
+| In the game, laptop, 2026-11-30, REDnode 0.80.0, Mod Editor 0.1.0 | **Pass**: all 9 steps. Step 8 was first run with the Mod Manager's Debug switch, which only turns Debug on (the debugger then opens from its **In the game**); with the Mod Editor's own **Debug** the debugger opened by itself. The step now names the Mod Editor's button |
 
 ## The launcher closes, the Mod Manager's search (0.77.0)
 

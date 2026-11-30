@@ -6,7 +6,7 @@ title: Mod Editor
 
 **Mod Editor for REDnode** is an optional app pack (`packs/mod-editor`, released on its own Nexus page) for writing REDnode mods inside the game: a code editor for a mod's page and its Node mod, with save to run, the debugger a button away, and REDnode's and the game's APIs searchable beside it, with completion as you type. Asked for by the owner on 2026-11-30, to release with the Proton Tools pack.
 
-Status: **ME1 built** in REDnode 0.80.0 with Mod Editor 0.1.0, awaiting its in-game test (below). ME2 to ME4 are planned.
+Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). ME2 to ME4 are planned.
 
 ## Plan (agreed with the owner on 2026-11-30)
 
