@@ -2741,7 +2741,9 @@ For EDGEdir (#50): a walk to a mark works; give the mark as an entity to stop sh
 
 **9b, run again the same day:** the move did not hold. Out of the workspot after 2763 ms (fast exit), `world.move` answered true, but 0.3 s later he was still 1.00 m from the aim with yaw -17 (aimed 73); back in the workspot 242 ms later, and 2 s on still 1.00 m off. The owner saw him stop, a T pose, a turn, and the workspot again in the same place (the turn is likely the workspot's own entry, unverified). So `world.move` does not move a spawned person even out of the workspot (unverified why: the hold command, or the move landing before the exit finished). Next to try: the game's teleport after the stop, and a longer wait before the move.
 
-What it settles: a copy of V for scenes is the cutscene record, spawned plain, with no dressing; a directed person needs no workspot of their own, though clip changes show a T pose; a walk needs the workspot stopped first. Left: 15 (does the copy walk), step 7's look, and whether the game's crowd people can be directed at all.
+**15, run again the same day:** the copy goes to the pin but slides, with no steps. The command ran (`Executing` at once, `Success` after 7.0 s, 9.21 m at about 1.4 m/s, stopped 0.00 m from the pin, first step 333 ms), so the copy's AI moves it; what it lacks is walking animation. Likely its animated component carries only the sets a cutscene needs, with no locomotion (unverified: compare `player_wa_tpp_cutscene.ent`'s animation sets with a citizen's through REDbridge).
+
+What it settles: a copy of V for scenes is the cutscene record, spawned plain, with no dressing; a directed person needs no workspot of their own, though clip changes show a T pose; a walk needs the workspot stopped first. Left: the copy's walk slides (its animation sets), step 7's look, and whether the game's crowd people can be directed at all.
 
 ## Scene format 3 read (#51 step 1; 0.74.0)
 
