@@ -1417,7 +1417,7 @@ Built on 2026-11-30 after the other session's memory findings (docs/linux.md, "T
 |---|---|
 | Outside the game, 2026-11-30, by Claude | **Pass**: 17 checks (scratchpad `fp/check.mjs`, dev host on Windows, the setting forced on and off): on, one renderer for the launcher and three pages, no network service process, two mods shared while the player's choice and an isolated mod keep their own, a crash of the shared renderer reloads all four pages into one new renderer; off, a renderer per page and a process per mod; 5 processes against 10 |
 | In the game, Proton | Not run |
-| In the game, Windows | Not run |
+| In the game, Windows, dev PC, 2026-11-30, REDnode 0.81.0 (step 6) | **Pass**: the host log says `A process per app page and per Node mod` at 14:29:25, and the overlay worked as before (the window_places and Mod Editor checks ran in the same session). The first start of that session hung at the main menu and the game's watchdog closed it after 120 s: the dump has the game thread in its frame loop while a thread was stuck in a kernel call releasing GPU memory through NVIDIA's driver and two more (one of them DLSS frame generation's) waited on the driver's lock; REDnode's two threads were idle, and the plugin's code is 0.80.x's apart from its version. The second start was fine |
 
 ## The Console: resizable, and its question before closing (0.79.0)
 
@@ -1451,6 +1451,7 @@ Checked outside the game: a mock game (scratchpad `w64/run.sh`, 20 checks; a sta
 | Run | Result |
 |---|---|
 | Laptop, 2026-11-30, REDnode 0.80.0, step 4 (a Claude Code session on the laptop) | **Pass**, with two findings: the cut is the UI kit window; windows listed front to back with the launcher (tool) first, then the UI kit, REDagent (`rolled: true`) and Layers test; Layers test is `"fill": "screen"` with its panel at 744, 98, 460 x 185, matching the picture. Findings: the UI kit's box was about 7 px larger on each side than the window drawn (its page draws `rn-window` 6 px inside, and the box is the page's), and the launcher's box was its whole 1040 x 560 page while only its tab showed. Fixed in 0.80.1: every page lists its `panels` and `drawn`, the box round what it draws, and the launcher's tab counts as a panel (mock check `w64/run.sh`, 24). Steps 1 to 3 passed too (the host log: solo granted 07:26:16, on 07:26:44, ended by the player 07:27:03; the UI kit window came back on top and took drags and clicks). Step 5 (optional, EDGEbuilder) to run on the dev PC, where EDGEbuilder is installed |
+| Dev PC, 2026-11-30, REDnode 0.81.0, step 4 again for 0.80.1's fix, by Claude | **Pass**: every window has its `drawn` box, matching `game_image` with the overlay: the launcher closed to its tab is 16, 1020, 266 x 42 (only the tab; Settings and Keys listed as not shown, no size), and opened 16, 512, 380 x 550 (its panel and the tab); the UI kit rolled up is 1288, 160, 588 x 49, 6 px inside its page box; Layers test's and EDGEbuilder's panels as drawn. A window hidden by its space keeps its panels, and one that never drew has `drawn: null` |
 
 ## Mod Editor: ME1 (0.80.0)
 
@@ -1460,6 +1461,7 @@ The Mod Editor for REDnode pack's first phase (docs/mod-editor.md, "ME1: built")
 |---|---|
 | Mock game, dev host, 2026-11-30, by Claude | **Pass**: 24 checks (scratchpad `me1/run.sh`) |
 | In the game, laptop, 2026-11-30, REDnode 0.80.0, Mod Editor 0.1.0 | **Pass**: all 9 steps. Step 8 was first run with the Mod Manager's Debug switch, which only turns Debug on (the debugger then opens from its **In the game**); with the Mod Editor's own **Debug** the debugger opened by itself. The step now names the Mod Editor's button |
+| In the game, dev PC, 2026-11-30, REDnode 0.81.0, Mod Editor 0.1.1 to 0.1.3 | **Pass**: **Debug** on Hello mod opened its debugger beside it (0.1.1's wait). Found on the way and fixed: with the admin permission not yet allowed the mod list was empty and the reason only in the log strip (0.1.2 says it in the middle too); the empty text lost its spaces round the bold words (a flex box; 0.1.2); the editor and log did not shrink with the window (grid tracks of `1fr`; 0.1.3 uses `minmax(0, 1fr)`), checked with `window_image` at about 1030 px wide |
 
 ## The launcher closes, the Mod Manager's search (0.77.0)
 

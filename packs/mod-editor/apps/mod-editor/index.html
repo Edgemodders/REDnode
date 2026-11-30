@@ -13,7 +13,7 @@
   #pkg { min-width: 240px; }
   .where { font: 11px var(--rn-mono); color: var(--rn-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .where.dev { color: var(--rn-ok); }
-  .main { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px 1fr; gap: 8px; }
+  .main { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; }
   /* Small buttons for the file pane and the log, where the kit's buttons are too large. */
   .mini { font: 600 10px var(--rn-mono); letter-spacing: .08em; text-transform: uppercase; padding: 3px 7px;
     color: var(--rn-accent-2, var(--rn-accent)); background: transparent; border: 1px solid var(--rn-line); cursor: pointer; }
@@ -36,14 +36,14 @@
   .tab .x { color: var(--rn-dim); padding: 0 2px; }
   .tab .x:hover { color: var(--rn-danger); }
   .tab.dirty .name::after { content: ' ●'; color: var(--rn-accent); }
-  .split { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr 6px var(--log, 160px); }
-  #editor { min-height: 0; border: 1px solid var(--rn-line); position: relative; }
+  .split { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) 6px var(--log, 160px); grid-template-columns: minmax(0, 1fr); }
+  #editor { min-width: 0; min-height: 0; border: 1px solid var(--rn-line); position: relative; }
   #editor .cm-editor { position: absolute; inset: 0; }
   #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px;
     font: 13px/1.6 var(--rn-sans, var(--rn-mono)); color: var(--rn-dim); }
   #splitter { cursor: row-resize; background: transparent; }
   #splitter:hover, #splitter.on { background: color-mix(in srgb, var(--rn-accent) 40%, transparent); }
-  .logbox { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--rn-line); background: var(--rn-panel); }
+  .logbox { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--rn-line); background: var(--rn-panel); }
   .logbox .head { display: flex; align-items: center; gap: 8px; padding: 2px 6px; border-bottom: 1px solid var(--rn-line);
     font: 10px var(--rn-mono); letter-spacing: .1em; color: var(--rn-dim); }
   .logbox .head .grow { flex: 1; }
