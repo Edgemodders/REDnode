@@ -310,7 +310,7 @@ function createMcp(host) {
         title: 'Window places',
         description:
           'Where each open overlay window is on the screen, front to back: its id (as window_text and window_image take), title, package, layer, whether it shows now and what hides it (space, solo mode, app key, game screen, passive mode, hidden mode), focus, and its box in reference pixels, in the game\'s pixels and as a share of the screen, to cut it out of game_image with overlay: true. ' +
-          'A full-screen page ("fill": "screen") also lists its rn-window panels with their boxes. Needs the game running.',
+          'Each page also lists what it draws inside its box: its rn-window panels (and the tab of the launcher) with their boxes, and drawn, the box round the shown ones. Crop by drawn: the own box of a page includes the margin round its window. Needs the game running.',
         inputSchema: {},
         annotations: READ,
       },

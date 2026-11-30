@@ -1007,10 +1007,11 @@ function moveToSpace(key, space) {
 // is hidden, and a page's own rn-window panels (a full-screen page draws its windows itself).
 
 // Read in each page: its rn-window panels (page pixels), rolled up or hidden by an app's key.
-const PAGE_PANELS = `(() => [...document.querySelectorAll('rn-window')].map((e) => {
+// What a page draws: its rn-window panels, and any element marked data-rn-panel (the launcher's tab).
+const PAGE_PANELS = `(() => [...document.querySelectorAll('rn-window, [data-rn-panel]')].map((e) => {
   const r = e.getBoundingClientRect();
   const cs = getComputedStyle(e);
-  return { title: e.getAttribute('title') || '', x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height),
+  return { title: e.getAttribute('title') || e.dataset.rnPanel || '', x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height),
     rolled: e.hasAttribute('rolled'), shown: cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0 };
 }))()`;
 
@@ -1022,6 +1023,17 @@ async function panelsOf(w) {
   } catch {
     return null;
   }
+}
+
+// The box round a page's shown panels, on the screen, or null when it draws none.
+function drawnBox(panels, v, box) {
+  const shown = panels.filter((q) => q.shown);
+  if (!shown.length) return null;
+  const x0 = Math.max(0, Math.min(...shown.map((q) => q.x)));
+  const y0 = Math.max(0, Math.min(...shown.map((q) => q.y)));
+  const x1 = Math.min(v.width, Math.max(...shown.map((q) => q.x + q.width)));
+  const y1 = Math.min(v.height, Math.max(...shown.map((q) => q.y + q.height)));
+  return box(v.x + x0, v.y + y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
 }
 
 function hiddenWhy(w, plugin) {
@@ -1058,9 +1070,14 @@ async function windowPlaces() {
       space: spaceOf(w),
       hud: v.hud,
       ...box(v.x, v.y, v.width, v.height),
-      // A full-screen page's windows are drawn by the page: their boxes on the screen.
-      ...(fill && panels
-        ? { fill: 'screen', panels: panels.map((q) => ({ title: q.title, shown: q.shown, rolled: q.rolled, ...box(v.x + q.x, v.y + q.y, q.width, q.height) })) }
+      ...(fill ? { fill: 'screen' } : {}),
+      // What the page draws inside its box (a window inset by its shadow, the launcher's tab while it
+      // is closed): each panel's box on the screen, and drawn, the box round the shown ones.
+      ...(panels
+        ? {
+            panels: panels.map((q) => ({ title: q.title, shown: q.shown, rolled: q.rolled, ...box(v.x + q.x, v.y + q.y, q.width, q.height) })),
+            drawn: drawnBox(panels, v, box),
+          }
         : {}),
       ...(!fill && panels?.length ? { rolled: panels[0].rolled } : {}),
     });
@@ -1068,7 +1085,7 @@ async function windowPlaces() {
   return {
     screen: s,
     mode: p.mode,
-    note: 'x, y, width, height are reference pixels (the pages\' own); pixels is the game\'s back buffer; share is a fraction of the screen, for a game_image of any width. Windows are listed front to back. A rolled-up window keeps its box, but draws only its title bar.',
+    note: 'x, y, width, height are reference pixels (the pages\' own); pixels is the game\'s back buffer; share is a fraction of the screen, for a game_image of any width. Windows are listed front to back. A rolled-up window keeps its box, but draws only its title bar. The box of a page is the whole page: crop by drawn (the box round what it draws now, such as a window inside its shadow, or the tab of the launcher while it is closed), or by one of its panels.',
     windows: out,
   };
 }
