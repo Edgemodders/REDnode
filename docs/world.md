@@ -2739,7 +2739,9 @@ For EDGEdir (#50): a walk to a mark works; give the mark as an entity to stop sh
 | 15 | **Not run on the copy**: the log shows **Walk to the target** for the walker, who was still in step 8's workspot (so `Enqueued` for 60 s again, 2.64 m to go), not **Walk the copy to the target**. Retest |
 | 16 | The `No_Impostor` copy spawned as a naked body with no arms and no head: it lacks the parts the plain record has. Use `TPP_Player_Cutscene_Female`/`_Male` |
 
-What it settles: a copy of V for scenes is the cutscene record, spawned plain, with no dressing; a directed person needs no workspot of their own, though clip changes show a T pose; a walk needs the workspot stopped first. Left: 9b, 15 (does the copy walk), step 7's look, and whether the game's crowd people can be directed at all.
+**9b, run again the same day:** the move did not hold. Out of the workspot after 2763 ms (fast exit), `world.move` answered true, but 0.3 s later he was still 1.00 m from the aim with yaw -17 (aimed 73); back in the workspot 242 ms later, and 2 s on still 1.00 m off. The owner saw him stop, a T pose, a turn, and the workspot again in the same place (the turn is likely the workspot's own entry, unverified). So `world.move` does not move a spawned person even out of the workspot (unverified why: the hold command, or the move landing before the exit finished). Next to try: the game's teleport after the stop, and a longer wait before the move.
+
+What it settles: a copy of V for scenes is the cutscene record, spawned plain, with no dressing; a directed person needs no workspot of their own, though clip changes show a T pose; a walk needs the workspot stopped first. Left: 15 (does the copy walk), step 7's look, and whether the game's crowd people can be directed at all.
 
 ## Scene format 3 read (#51 step 1; 0.74.0)
 
