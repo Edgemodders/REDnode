@@ -1,12 +1,12 @@
 # REDnode Proton Tools on Nexus Mods
 
-The source of the Proton Tools pack's own Nexus Mods page, beside REDnode's (`nexus/` at the repo root). **The page does not exist yet**: the owner is making it (2026-11-29). When it exists, put its id in `nexus.json`'s `"page"` (it is `null` now) and run `node ../EDGErepo/tools/nexus/nexus.mjs pull packs/proton-tools/nexus` to add the ids the tool keeps.
+The source of the Proton Tools pack's own Nexus Mods page, beside REDnode's (`nexus/` at the repo root). **The page is [mod 40102](https://www.nexusmods.com/cyberpunk2077/mods/40102)**, made by the owner on 2026-11-29, with no file yet. Still to do, on a machine with EDGErepo checked out: `node ../EDGErepo/tools/nexus/nexus.mjs pull packs/proton-tools/nexus` adds the ids the tool keeps (`mod`, `pulled`) and the page's live description; merge it with `description.bbcode` here, check the diff, commit. REDnode's Release zip workflow then keeps the page through `nexus.json`, like Sound Tools' and UI Tools' pages: the pack's first release uploads its zip as the main file and pushes `description.bbcode`.
 
 **Not released yet.** `packs/proton-tools/pack.json` says `"unreleased": true`, and the work lives on the `proton` branch until it passes in game; until then `pack-zip.mjs --all` and the release workflow's Nexus steps leave the pack out. To release it: merge to main, remove `"unreleased"`, rename **Unreleased** in `packs/proton-tools/changelog.md` to `## <version> (<date>)`, fill the placeholders below, and start the Release zip run with **Update Nexus Mods**.
 
 | File | What it is |
 |---|---|
-| `nexus.json` | The page (to come), how the file is uploaded |
+| `nexus.json` | The page (40102), how the file is uploaded, and the ids `pull` adds |
 | `description.bbcode` | The page's description, in Nexus's BBCode, with the full Proton setup for REDnode (Linux players land here). The release pushes it |
 | `brand/banner.png` | 2560 x 640, at the top of the description (loaded from GitHub's `main`, so it shows once the branch is merged) |
 | `brand/social.png` | 1280 x 640, for links shared on social sites |
