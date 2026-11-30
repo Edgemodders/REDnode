@@ -1,0 +1,78 @@
+[center][img]https://raw.githubusercontent.com/Edgemodders/REDnode/main/packs/mod-editor/nexus/brand/banner.png[/img][/center]
+
+[center][size=5][b][color=#fcee0a]Write, run and debug REDnode mods without leaving the game.[/color][/b][/size][/center]
+
+[center][size=3]Mod Editor for REDnode is an app pack for modders. Its one app, [b]Mod Editor[/b], is a code editor inside Cyberpunk 2077: open a REDnode mod's files, change them, press [b]Save[/b], and the mod runs your change at once, in the game you are playing. The mod's log runs live under the editor, and its debuggers are a button away.[/size][/center]
+
+[line]
+
+[quote][size=4][b][color=#fcee0a]STATUS: PREVIEW[/color][/b][/size]
+Tested in the game on Windows, game version 2.5. Searchable API docs and completion for REDnode's and the game's calls are planned for the next versions, not in this one.[/quote][line]
+
+[i][color=#19f3ff]Screenshot 1: the editor with a mod open[/color][/i]
+
+[size=5][b][color=#fcee0a]What it does[/color][/b][/size]
+
+[size=4][b][color=#19f3ff]Edit[/color][/b][/size]
+[list]
+[*]Each mod's files in a tree, open files in tabs: JavaScript, HTML, CSS and JSON, with colours for each[/*]
+[*]Errors as you type: JavaScript and JSON are checked while you write, underlined where they go wrong and named under the log[/*]
+[*]New file, rename and delete in the tree; a deleted file goes to the [i].trash[/i] folder in [i]Documents\REDnode\Mods[/i], so you can get it back[/*]
+[/list]
+[size=4][b][color=#19f3ff]Save runs it[/color][/b][/size]
+[b]Save[/b] (Ctrl+S) writes the file and runs the change: a running mod restarts, and its open window reloads. [b]Save all[/b] (Ctrl+Shift+S) saves every changed file. [b]Run[/b] and [b]Stop[/b] switch the mod on and off.
+
+[size=4][b][color=#19f3ff]Debug[/color][/b][/size]
+[list]
+[*][b]Debug[/b] restarts a Node mod with Node's inspector and opens its debugger in the game: breakpoints, stepping, the console[/*]
+[*][b]Inspect page[/b] opens DevTools for the mod's window[/*]
+[*]The mod's own log, live, under the editor[/*]
+[/list]
+[i][color=#19f3ff]Screenshot 2: Debug, with the debugger open beside the editor[/color][/i]
+
+[size=4][b][color=#19f3ff]Start a mod, or edit one you have[/color][/b][/size]
+[list]
+[*][b]New mod[/b] makes a working mod from a template: a page app, a Node mod, a HUD widget or a service. It goes in [i]Documents\REDnode\Mods[/i][/*]
+[*][b]Edit[/b] on any mod in REDnode's Mod Manager opens it here[/*]
+[*]An installed mod is copied to [i]Documents\REDnode\Mods[/i] first (it asks), and the copy runs instead of it. The installed files, and your mod manager's copy, stay as they are; switch the copy off to go back[/*]
+[/list]
+[i][color=#19f3ff]Screenshot 3: Edit in the Mod Manager[/color][/i]
+
+[size=5][b][color=#fcee0a]Requirements[/color][/b][/size]
+
+[list]
+[*]Cyberpunk 2077 on PC, [b]game version 2.5[/b][/*]
+[*][url=https://www.nexusmods.com/cyberpunk2077/mods/35419]REDnode[/url] 0.80.0 or later[/*]
+[/list]The Mod Editor asks for REDnode's [b]admin[/b] permission, since it starts, stops and debugs other mods. Switch on [b]Allowed[/b] beside it in the Mod Editor's details in the Mod Manager (the line "managing REDnode").
+
+[size=5][b][color=#fcee0a]Install[/color][/b][/size]
+
+[list]
+[*][b]By hand:[/b] extract the zip into the game folder, so that [i]red4ext/plugins/REDnode/apps/mod-editor[/i] is beside REDnode's other apps.[/*]
+[*][b]A mod manager:[/b] the zip is laid out like the game folder, so any manager that deploys into it works.[/*]
+[/list]Then start the game, press [b]F10[/b], switch the Mod Editor on in the Mod Manager, allow its admin permission, and open it from the launcher.
+
+[b]Uninstall:[/b] delete [i]red4ext/plugins/REDnode/apps/mod-editor[/i]. Your mods in [i]Documents\REDnode\Mods[/i] stay.
+
+[size=5][b][color=#fcee0a]Questions[/color][/b][/size]
+
+[b]Where are my mods kept?[/b]
+In [i]Documents\REDnode\Mods[/i], one folder each. REDnode watches that folder, so a mod there runs like an installed one, and a copy there wins over the installed mod with the same id. To share a mod, zip its folder.
+
+[b]Can it edit any mod?[/b]
+Any REDnode mod: page apps, Node mods, HUD widgets and services. Not redscript, CET or archive mods.
+
+[b]Can I also edit the files outside the game?[/b]
+Yes: a mod's folder is a plain folder, so any editor opens it. A change saved in another editor runs once the mod restarts: [b]Stop[/b], then [b]Run[/b] in the Mod Editor. Close the file's tab in the Mod Editor first, so it does not save its own copy over yours.
+
+[b]What is planned?[/b]
+An [b]API Docs[/b] window to search REDnode's calls and the game's own types, and completion for both in the editor.
+
+[b][size=5][color=#fcee0a]Links[/color][/size][/b]
+[list]
+[*][url=https://www.nexusmods.com/cyberpunk2077/mods/35419]REDnode[/url][/*]
+[*][url=https://edgemodders.github.io/REDnode/mod-editor.html]Mod Editor guide[/url][/*]
+[*][url=https://github.com/Edgemodders/REDnode]Source on GitHub[/url] (MIT)[/*]
+[/list][size=5][b][color=#fcee0a]Credits[/color][/b][/size]
+
+By Edgemodders. The editor is built on [url=https://codemirror.net/]CodeMirror[/url] and [url=https://github.com/acornjs/acorn]acorn[/url], both MIT.

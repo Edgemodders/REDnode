@@ -1,0 +1,17 @@
+{
+  "page": 40125,
+  "upload": {
+    "name": "Mod Editor for REDnode",
+    "category": "main",
+    "primary": true,
+    "modManager": true,
+    "archivePrevious": true,
+    "description": "Mod Editor for REDnode {version}: write, run and debug REDnode mods inside the game. Needs REDnode 0.80.0 or later, on game 2.5."
+  },
+  "mod": "14315126037693",
+  "pulled": {
+    "sha256": "e88e9f9149515b2c8b8b2d5c00bc829cf0233541f0d737c25f86055af384ab8a",
+    "at": "2026-11-30T14:57:21.101Z",
+    "version": "1.0"
+  }
+}
