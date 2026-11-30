@@ -492,6 +492,14 @@ function renderDetails() {
   // Where it runs from: a development folder (#16), and any copy it hides.
   if (i.dev) parts.push(el('div', 'perm dim', `Development copy, from ${i.dir}`));
   for (const dir of i.hiddenCopies ?? []) parts.push(el('div', 'perm dim', `Hidden while this copy runs: ${dir}`));
+  // Edit: an installed editor (one that provides "mod-editor", such as Mod Editor for REDnode) opens it.
+  if (i.editWith) {
+    const row = el('div', 'row');
+    const b = button('Edit', () => act(i.name, () => window.rednode.apps.edit(i.id)));
+    b.title = `Open ${i.name} in ${i.editWith}`;
+    row.append(b, el('span', 'dim', `in ${i.editWith}`));
+    parts.push(row);
+  }
 
   parts.push(el('div', 'section', 'Switches'));
   if (!i.manager) parts.push(toggle(i.app ? 'Open' : 'Running', i.open, (on) => act(i.name, () => window.rednode.apps.setOpen(i.id, on))));

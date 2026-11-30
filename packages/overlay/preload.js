@@ -89,6 +89,8 @@ contextBridge.exposeInMainWorld('rednode', {
     seen: (ids) => ipcRenderer.invoke('rednode:apps:seen', ids),
     /** Opens the debugger for a package's window: in the game ("overlay", default) or on the desktop. */
     inspect: (id, where) => ipcRenderer.invoke('rednode:apps:inspect', id, where),
+    /** Opens a package in the editor that provides the "mod-editor" role (the Mod Manager's Edit). */
+    edit: (id) => ipcRenderer.invoke('rednode:apps:edit', id),
     /** Shows a Node mod's window that the player closed. */
     showWindow: (id, win) => ipcRenderer.invoke('rednode:apps:show-window', id, win),
     /** Gets the render path, or sets it to 'gpu' (GPU sharing) or 'cpu'. */
@@ -205,6 +207,14 @@ contextBridge.exposeInMainWorld('rednode', {
     setOpen: (id, open) => ipcRenderer.invoke('rednode:tasks:set-open', id, open),
     /** A folder under Documents\REDnode, made and watched as a development folder. */
     projectsFolder: (name) => ipcRenderer.invoke('rednode:tasks:projects-folder', name),
+    /** Every package with its folder (the Mod Editor). */
+    packages: () => ipcRenderer.invoke('rednode:tasks:packages'),
+    /** A package's Debug switch: its mod restarts with Node's inspector on, or without. */
+    debug: (id, on) => ipcRenderer.invoke('rednode:tasks:debug', id, on),
+    /** Opens a package's debugger: what 'mod' (Node) or 'page' (its window); where 'overlay' or 'desktop'. */
+    inspect: (id, what, where) => ipcRenderer.invoke('rednode:tasks:inspect', id, what, where),
+    /** The newest mod log lines (of one package, or all); watch true sends each new one as {event: 'mod-log'}. */
+    log: (id, watch) => ipcRenderer.invoke('rednode:tasks:log', id, watch),
   },
   /** For the host's builder page, which shows windows built by Node mods. Other pages get an error. */
   builder: {

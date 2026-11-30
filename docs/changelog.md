@@ -19,9 +19,12 @@ How to keep it:
 - The MCP tool `window_places` (#64, for EDGEweb's Screenshot Dossier) says where each open overlay window is on the screen, front to back: its id, title, package, layer, whether it shows and what hides it, and its box in page pixels, in the game's pixels and as a share of the screen, to cut a window out of `game_image`. A full-screen page lists its `rn-window` panels with their boxes too. Packages with the `mcp` permission read it through `kernel.mcp()`.
 
 - `tweakdb.changes()` lists a package's own TweakDB changes still in place, which REDnode undoes when the package stops, so a package can warn the player before it closes.
+- **Edit** in the Mod Manager's details opens a mod in an installed editor: any package that provides the `mod-editor` role and exports `edit` from its service file, such as the new **Mod Editor for REDnode** pack.
+- New `admin` calls, for packages the player allowed `admin` (the Mod Editor): `admin.packages()` lists every package with its folder, `admin.setDebug(id, on)` is a package's Debug switch, `admin.inspect(id, "mod" | "page")` opens its Node debugger or its window's DevTools, and `admin.log(id)` and `admin.onLog(fn)` read the mod log.
 
 ### Changed
 
+- `admin.restartTask` also reloads the package's page when its window is open, so a saved change to a page app shows with hot reload off.
 - The Console is resizable (520 x 300 at the least), and its ✕ asks before closing while TweakDB changes made from it are in place, since closing undoes them: **Close and undo** or **Keep open**.
 - A click on a package's name in the launcher closes the launcher after it, and clears its filter.
 - A package switched on from the launcher or the Mod Manager takes the keyboard when its window opens, and the Mod Manager's search box has the keyboard when it opens, so typing at once searches. Keys stayed with the launcher before.

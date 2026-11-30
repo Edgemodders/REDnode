@@ -117,6 +117,42 @@ export interface ToolList {
   readonly recent: readonly { at: number; assistant: string; kind?: "assistant" | "mod"; tool: string; pkg: string; fn: string; ok: boolean; ms: number; detail: string }[];
 }
 
+/** One installed package, as {@link admin.packages} lists it. */
+export interface InstalledPackage {
+  readonly id: string;
+  readonly name: string;
+  readonly version: string | null;
+  readonly author: string | null;
+  /** Its manifest's `kind` (`window`, `hud`...), or `null`. */
+  readonly kind: string | null;
+  /** Part of REDnode: its folder is not given and it cannot be edited. */
+  readonly builtin: boolean;
+  /** A development copy, from one of the player's development folders. */
+  readonly dev: boolean;
+  /** Its folder, or `null` for REDnode's own. */
+  readonly dir: string | null;
+  /** Its page (`entry`), Node mod (`main`) and service file, as its manifest names them. */
+  readonly entry: string | null;
+  readonly main: string | null;
+  readonly service: string | null;
+  /** Switched on: its window open or its mod running. */
+  readonly enabled: boolean;
+  /** Its mod runs with Node's inspector on (its Debug switch). */
+  readonly debug: boolean;
+}
+
+/** One line of the mod log. */
+export interface ModLogLine {
+  /** Its number: later lines have higher numbers. */
+  readonly seq: number;
+  /** The local time, `hh:mm:ss`. */
+  readonly time: string;
+  /** The package that wrote it. */
+  readonly id: string;
+  readonly level: "info" | "warn" | "error" | string;
+  readonly text: string;
+}
+
 interface AdminBridge {
   tasks: {
     list(): Promise<TaskList>;
@@ -124,7 +160,12 @@ interface AdminBridge {
     restart(id: string): Promise<unknown>;
     setOpen(id: string, open: boolean): Promise<{ id: string; open: boolean; running: boolean }>;
     projectsFolder(name: string): Promise<string>;
+    packages(): Promise<InstalledPackage[]>;
+    debug(id: string, on: boolean): Promise<{ id: string; debug: boolean }>;
+    inspect(id: string, what: "mod" | "page", where: "overlay" | "desktop"): Promise<boolean>;
+    log(id: string | null, watch?: boolean): Promise<ModLogLine[]>;
   };
+  on?(fn: (message: { event?: string; entries?: ModLogLine[] }) => void): () => void;
   tools: { list(): Promise<ToolList>; set(what: string, id: string | null, on: boolean | ModMode | null): Promise<ToolList> };
 }
 
@@ -175,7 +216,10 @@ export const admin = {
     });
   },
 
-  /** Starts a package's mod again, and opens its window if the player had it open. */
+  /**
+   * Starts a package's mod again, reloads its page if its window is open, and opens its window
+   * if the player had it open.
+   */
   restartTask(id: string): Promise<void> {
     return run(async () => {
       await bridge().tasks.restart(id);
@@ -209,6 +253,69 @@ export const admin = {
    */
   projectsFolder(name: string): Promise<string> {
     return run(() => bridge().tasks.projectsFolder(name));
+  },
+
+  /**
+   * Every installed package with its folder, REDnode's own included (without a folder).
+   *
+   * @example
+   * ```ts
+   * const mine = (await admin.packages()).filter((p) => p.dev);
+   * ```
+   */
+  packages(): Promise<InstalledPackage[]> {
+    return run(() => bridge().tasks.packages());
+  },
+
+  /**
+   * A package's Debug switch, as the Mod Manager's: on, its mod restarts alone with Node's
+   * inspector; off, it restarts as before. REDnode's own apps are refused.
+   */
+  setDebug(id: string, on: boolean): Promise<{ id: string; debug: boolean }> {
+    return run(() => bridge().tasks.debug(id, on));
+  },
+
+  /**
+   * Opens a package's debugger: `"mod"` the Node debugger of a mod with its Debug switch on,
+   * `"page"` Chromium's DevTools for its window. In the game (`"overlay"`, default) or on the
+   * desktop.
+   *
+   * @example
+   * ```ts
+   * await admin.setDebug("my-mod", true);
+   * await admin.inspect("my-mod", "mod");
+   * ```
+   */
+  inspect(id: string, what: "mod" | "page", where: "overlay" | "desktop" = "overlay"): Promise<boolean> {
+    return run(() => bridge().tasks.inspect(id, what, where));
+  },
+
+  /** The newest mod log lines (about 500 kept), of one package or, with `null`, of all. */
+  log(id: string | null = null): Promise<ModLogLine[]> {
+    return run(() => bridge().tasks.log(id));
+  },
+
+  /**
+   * Calls `fn` with each new mod log line, of every package, until the returned function is
+   * called. Pages only.
+   *
+   * @example
+   * ```ts
+   * const stop = await admin.onLog((line) => {
+   *   if (line.id === "my-mod" && line.level === "error") console.warn(line.text);
+   * });
+   * ```
+   */
+  async onLog(fn: (line: ModLogLine) => void): Promise<() => void> {
+    const b = bridge();
+    await run(() => b.tasks.log(null, true));
+    const off = b.on?.((m) => {
+      if (m?.event === "mod-log") for (const line of m.entries ?? []) fn(line);
+    });
+    return () => {
+      off?.();
+      b.tasks.log(null, false).catch(() => {});
+    };
   },
 
   /** Every tool an assistant can see through REDnode's MCP server, with the player's switches. */

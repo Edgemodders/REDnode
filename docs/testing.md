@@ -1440,6 +1440,15 @@ Checked outside the game: a mock game (scratchpad `w64/run.sh`, 20 checks; a sta
 |---|---|
 | Not run yet | |
 
+## Mod Editor: ME1 (0.80.0)
+
+The Mod Editor for REDnode pack's first phase (docs/mod-editor.md, "ME1: built"): the Mod Manager's **Edit**, the copy of an installed mod to `Documents\REDnode\Mods`, editing with errors as you type, Save to run, Debug, New mod. Steps: [docs/mod-editor.md, "ME1 test"](mod-editor.md#me1-test) (9 steps). Needs REDnode 0.80.0 deployed and the pack's `mod-editor` app copied into the game's apps folder.
+
+| Run | Result |
+|---|---|
+| Mock game, dev host, 2026-11-30, by Claude | **Pass**: 24 checks (scratchpad `me1/run.sh`) |
+| In the game | Not run |
+
 ## The launcher closes, the Mod Manager's search (0.77.0)
 
 Asked for by the owner on 2026-11-28. A click on a package's name in the launcher closes the launcher and clears its filter. A package switched on from the launcher or the Mod Manager takes the keyboard when its first window opens (the host sends `window.front`, `takeKeysOnOpen` in main.js; a new window never took it before), and the Mod Manager focuses its search box when it starts.

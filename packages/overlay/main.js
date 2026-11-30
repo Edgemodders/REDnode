@@ -4193,6 +4193,7 @@ function isEnabled(entry) {
 
 function appList() {
   const metrics = app.getAppMetrics();
+  const editor = editorName();
   return [...apps.values()]
     .filter((a) => !a.pinned && !a.prompt && !a.pins)
     .map((entry) => {
@@ -4208,6 +4209,8 @@ function appList() {
         // A development copy (#16), loaded from one of the player's development folders.
         dev: !!entry.dev,
         dir: entry.builtin ? null : entry.dir,
+        // The Mod Manager's Edit: the name of the package that provides "mod-editor", or null.
+        editWith: entry.builtin ? null : editor,
         hiddenCopies: hiddenCopies.get(m.id) ?? [],
         app: !!m.entry,
         open: isEnabled(entry),
@@ -4512,6 +4515,49 @@ ipcMain.handle('rednode:apps:inspect', (event, id, where) => {
   fromLauncher(event);
   debugPackage(String(id), where === 'desktop' ? 'desktop' : 'overlay');
   return true;
+});
+
+// ---------- the Mod Manager's Edit (Mod Editor for REDnode, docs/mod-editor.md) ----------
+//
+// A package that says "provides": ["mod-editor"] and exports edit from its service file answers
+// Edit: the host switches it on if it is off, brings its window to the front, and calls
+// edit({ id, name, version, dir, dev, kind }) as REDnode. What the editor does with an installed
+// package (the Mod Editor copies it to a development folder first) is the editor's own.
+const EDITOR_ROLE = 'mod-editor';
+
+function editorName() {
+  try {
+    const id = providerOf(EDITOR_ROLE, null);
+    return apps.get(id)?.manifest.name ?? id;
+  } catch {
+    return null; // none installed, or several and no choice
+  }
+}
+
+async function editPackage(id) {
+  const entry = apps.get(id);
+  if (!entry || entry.pinned || entry.prompt || entry.pins) throw new Error(`No package "${id}"`);
+  if (entry.builtin) throw new Error(`${entry.manifest.name} is part of REDnode: it cannot be edited`);
+  const editorId = providerOf(EDITOR_ROLE, null);
+  const editor = apps.get(editorId);
+  if (!isEnabled(editor)) {
+    keysOnOpen.set(editorId, Date.now());
+    setPackageOpen(editorId, true);
+    notifyLauncher();
+  } else {
+    const w = windowOfApp(editorId);
+    if (w && connected) sendJson({ cmd: 'window.front', window: w.id });
+  }
+  const m = entry.manifest;
+  log(`Edit: ${id} in ${editor.manifest.name}`);
+  return services.call({ id: null, name: 'REDnode' }, editorId, 'edit', [
+    { id: m.id, name: m.name ?? m.id, version: m.version ?? null, dir: entry.dir, dev: !!entry.dev, kind: m.kind ?? null },
+  ]);
+}
+
+ipcMain.handle('rednode:apps:edit', (event, id) => {
+  fromLauncher(event);
+  return editPackage(String(id));
 });
 
 
@@ -5556,7 +5602,10 @@ ipcMain.handle('rednode:tasks:restart', (event, id) => {
     if (!mods.isEnabled(id)) throw new Error(`${entry.manifest.name} is switched off: switch it on in the Mod Manager`);
     mods.restart(id, `Restarted by ${who}`);
   }
-  if (entry.manifest.entry && settings.apps[id]?.open !== false) openApp(entry);
+  // An open page reloads (the Mod Editor's Save runs a page app's change, with hot reload off).
+  const page = windowOfApp(id);
+  if (page && !page.win.isDestroyed()) page.win.webContents.reloadIgnoringCache();
+  else if (entry.manifest.entry && settings.apps[id]?.open !== false) openApp(entry);
   return true;
 });
 
@@ -5594,6 +5643,68 @@ ipcMain.handle('rednode:tasks:projects-folder', (event, name) => {
     }
   }
   return dir;
+});
+
+// The Mod Editor's calls (ME1, docs/mod-editor.md), for admin packages: every package with its
+// folder, a package's Debug switch and debuggers, and its log lines.
+ipcMain.handle('rednode:tasks:packages', (event) => {
+  fromAdmin(event);
+  return [...apps.values()]
+    .filter((e) => !e.pinned && !e.prompt && !e.pins)
+    .map((e) => {
+      const m = e.manifest;
+      return {
+        id: m.id,
+        name: m.name ?? m.id,
+        version: m.version ?? null,
+        author: m.author ?? null,
+        kind: m.kind ?? null,
+        builtin: !!e.builtin,
+        dev: !!e.dev,
+        dir: e.builtin ? null : e.dir,
+        entry: m.entry ?? null,
+        main: m.main ?? null,
+        service: m.service ?? null,
+        enabled: isEnabled(e),
+        debug: isMod(m) && mods.has(m.id) ? !!mods.info(m.id, []).debug : false,
+      };
+    })
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)) || a.id.localeCompare(b.id));
+});
+
+ipcMain.handle('rednode:tasks:debug', (event, id, on) => {
+  const who = fromAdmin(event);
+  const entry = apps.get(String(id));
+  if (!entry || entry.pinned) throw new Error(`No package "${id}"`);
+  if (entry.builtin) throw new Error(`${entry.manifest.name} is part of REDnode`);
+  if (!isMod(entry.manifest) || !mods.has(entry.manifest.id)) throw new Error(`${entry.manifest.name} has no Node mod to debug`);
+  mods.setDebug(entry.manifest.id, !!on);
+  if (!on) closeApp(nodeDebuggerKey(entry.manifest.id));
+  log(`Debug ${on ? 'on' : 'off'}: ${entry.manifest.id}, by ${who}`);
+  notifyLauncher();
+  return { id: entry.manifest.id, debug: !!on };
+});
+
+// what: 'mod' opens the Node debugger of a mod running with Debug on, 'page' Chromium's DevTools
+// for its window; where: 'overlay' (in the game, default) or 'desktop'.
+ipcMain.handle('rednode:tasks:inspect', (event, id, what, where) => {
+  fromAdmin(event);
+  const entry = apps.get(String(id));
+  if (!entry || entry.pinned) throw new Error(`No package "${id}"`);
+  const place = where === 'desktop' ? 'desktop' : 'overlay';
+  if (what === 'mod') openNodeDebugger(entry.manifest.id, place);
+  else debugPackage(entry.manifest.id, place);
+  return true;
+});
+
+// The newest mod log lines, of one package or all; with watch, this page gets each new line too,
+// as { event: 'mod-log', entries }, as the built-in Mod log does.
+ipcMain.handle('rednode:tasks:log', (event, id, watch) => {
+  fromAdmin(event);
+  const w = windowFor(event.sender);
+  if (w && typeof watch === 'boolean') w.watchLog = watch;
+  const all = mods.recentLog();
+  return id ? all.filter((e) => e.id === id) : all;
 });
 
 // The channel between a package's pages and its own Node mod (channel in the rednode package).
@@ -6311,7 +6422,7 @@ function onModLog(entry) {
   setTimeout(() => {
     const entries = logBatch;
     logBatch = [];
-    for (const w of windows.values()) if (w.app.builtin) toPage(w, { event: 'mod-log', entries });
+    for (const w of windows.values()) if (w.app.builtin || w.watchLog) toPage(w, { event: 'mod-log', entries });
   }, 100);
 }
 
