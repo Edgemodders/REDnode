@@ -10,6 +10,11 @@
 // %LOCALAPPDATA%\Microsoft\dotnet, with no admin rights and no PATH or DOTNET_ROOT
 // change: the host sets DOTNET_ROOT for the REDbridge process alone (a user-level
 // DOTNET_ROOT once broke Vortex's .NET check for EDGEdeck).
+//
+// Under Proton (the host is then a Windows program in the game's Wine prefix) neither .NET's
+// installer nor PowerShell runs, and the prefix has no tar.exe: REDnode takes REDbridge's
+// self-contained build (-win-x64-selfcontained.zip, .NET inside), unpacks it itself, and needs no
+// .NET (Linux and Proton, docs/linux.md).
 
 'use strict';
 
@@ -17,6 +22,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { execFile } = require('node:child_process');
 
 const REPO = 'Edgemodders/REDbridge';
@@ -39,6 +45,22 @@ function hasNet10(root) {
   }
 }
 
+let wine = null;
+/** Whether the host runs under Wine or Proton: Wine's Z: drive is the Linux file system. */
+function underWine() {
+  if (wine === null) {
+    try {
+      wine = fs.readFileSync('Z:\\proc\\version', 'utf8').startsWith('Linux');
+    } catch {
+      wine = false;
+    }
+  }
+  return wine;
+}
+
+/** Whether a REDbridge folder carries its own .NET (REDbridge's self-contained build). */
+const selfContained = (dir) => fs.existsSync(path.join(dir, 'hostfxr.dll')) && fs.existsSync(path.join(dir, 'coreclr.dll'));
+
 /**
  * Where a .NET 10 runtime is: { root, machine } or null. With aOnlyUser (the clean test),
  * a machine-wide install is not counted.
@@ -51,14 +73,23 @@ function dotnet10(aOnlyUser) {
 
 /**
  * The newest REDbridge release with a Windows x64 zip:
- * { tag, version, asset, url, size, sha256, page }. sha256 is null when GitHub gave none.
+ * { tag, version, asset, url, size, sha256, page, own }. sha256 is null when GitHub gave none.
+ * Under Proton, its self-contained zip (own: true): a prefix gets no .NET.
  */
 async function latestRelease() {
   const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: HEADERS });
   if (!res.ok) throw new Error(`GitHub answered ${res.status} when asked for the latest REDbridge release`);
   const rel = await res.json();
-  const asset = (rel.assets ?? []).find((a) => /win-x64\.zip$/i.test(a.name));
-  if (!asset) throw new Error(`REDbridge ${rel.tag_name} has no Windows x64 zip`);
+  const own = underWine();
+  // The usual zip ends in win-x64.zip; the self-contained one in win-x64-selfcontained.zip.
+  const asset = (rel.assets ?? []).find((a) => (own ? /win-x64-selfcontained\.zip$/i : /win-x64\.zip$/i).test(a.name));
+  if (!asset) {
+    throw new Error(
+      own
+        ? `REDbridge ${rel.tag_name} has no self-contained build (a -win-x64-selfcontained.zip), which REDnode needs under Proton, where .NET cannot be installed`
+        : `REDbridge ${rel.tag_name} has no Windows x64 zip`,
+    );
+  }
   const digest = /^sha256:([0-9a-f]{64})$/i.exec(asset.digest ?? '');
   return {
     tag: rel.tag_name,
@@ -68,6 +99,7 @@ async function latestRelease() {
     size: asset.size,
     sha256: digest ? digest[1].toLowerCase() : null,
     page: rel.html_url,
+    own,
   };
 }
 
@@ -100,20 +132,66 @@ function run(file, args) {
   });
 }
 
-// Windows' own tar (bsdtar, in Windows 10 1803 and later) unpacks zips; PowerShell's
-// Expand-Archive is the slower fallback.
+// Windows' own tar (bsdtar, in Windows 10 1803 and later) unpacks zips. Without it (an older
+// Windows, or a Proton prefix, which has neither tar.exe nor a working PowerShell) REDnode unpacks
+// the zip itself.
 async function unzip(zip, dir) {
   const tar = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
-  if (fs.existsSync(tar)) {
+  if (!underWine() && fs.existsSync(tar)) {
     await run(tar, ['-xf', zip, '-C', dir]);
     return;
   }
-  await run('powershell.exe', [
-    '-NoProfile',
-    '-NonInteractive',
-    '-Command',
-    `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${dir.replace(/'/g, "''")}' -Force`,
-  ]);
+  extractZip(zip, dir);
+}
+
+/**
+ * Unpacks a zip (stored or deflated entries, no ZIP64: REDbridge's zips are far below 4 GB and
+ * 65,535 entries) into dir, refusing any entry that would land outside it.
+ */
+function extractZip(zip, dir) {
+  const b = fs.readFileSync(zip);
+  // The end of central directory record: its signature within the last 64 KB plus 22 bytes.
+  let end = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) {
+    if (b.readUInt32LE(i) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) throw new Error('Not a zip file: no end of central directory');
+  const count = b.readUInt16LE(end + 10);
+  let p = b.readUInt32LE(end + 16);
+  if (count === 0xffff || p === 0xffffffff) throw new Error('A ZIP64 file, which REDnode does not unpack');
+  const root = path.resolve(dir);
+  for (let n = 0; n < count; n++) {
+    if (b.readUInt32LE(p) !== 0x02014b50) throw new Error('A broken zip: bad central directory entry');
+    const method = b.readUInt16LE(p + 10);
+    const packed = b.readUInt32LE(p + 20);
+    const size = b.readUInt32LE(p + 24);
+    const nameLen = b.readUInt16LE(p + 28);
+    const extraLen = b.readUInt16LE(p + 30);
+    const commentLen = b.readUInt16LE(p + 32);
+    const local = b.readUInt32LE(p + 42);
+    const name = b.toString('utf8', p + 46, p + 46 + nameLen).replace(/\\/g, '/');
+    p += 46 + nameLen + extraLen + commentLen;
+
+    const target = path.resolve(root, name);
+    if (target !== root && !target.startsWith(root + path.sep)) throw new Error(`A zip entry outside its folder: ${name}`);
+    if (name.endsWith('/')) {
+      fs.mkdirSync(target, { recursive: true });
+      continue;
+    }
+    if (b.readUInt32LE(local) !== 0x04034b50) throw new Error(`A broken zip: bad local header for ${name}`);
+    const start = local + 30 + b.readUInt16LE(local + 26) + b.readUInt16LE(local + 28);
+    const data = b.subarray(start, start + packed);
+    let out;
+    if (method === 0) out = data;
+    else if (method === 8) out = zlib.inflateRawSync(data);
+    else throw new Error(`A zip entry packed in a way REDnode does not unpack (method ${method}): ${name}`);
+    if (out.length !== size) throw new Error(`A broken zip: ${name} unpacked to ${out.length} bytes, not ${size}`);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, out);
+  }
 }
 
 /**
@@ -195,4 +273,4 @@ function removeOlder(keepTag, log) {
   }
 }
 
-module.exports = { bridgeRoot, dotnet10, latestRelease, installRelease, installDotnet, removeOlder };
+module.exports = { bridgeRoot, dotnet10, latestRelease, installRelease, installDotnet, removeOlder, underWine, selfContained, extractZip };

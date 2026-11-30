@@ -21,6 +21,7 @@ How to keep it:
 
 - A click on a package's name in the launcher closes the launcher after it, and clears its filter.
 - A package switched on from the launcher or the Mod Manager takes the keyboard when its window opens, and the Mod Manager's search box has the keyboard when it opens, so typing at once searches. Keys stayed with the launcher before.
+- **Get REDbridge under Proton** (Linux): REDnode fetches REDbridge's self-contained build there (`-win-x64-selfcontained.zip`, .NET inside), unpacks it itself, and starts it with no .NET check, since a Proton prefix has neither PowerShell nor `tar.exe` and cannot get .NET's installer to run. A REDbridge carrying its own .NET starts without one on Windows too. Needs a REDbridge release with that zip. On Windows, unpacking still goes through Windows' `tar.exe`; without it, REDnode unpacks the zip itself instead of through PowerShell.
 
 ### Fixed
 
