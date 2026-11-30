@@ -1463,7 +1463,7 @@ Steps (the Mod Manager switched off first, in the launcher):
 
 | Run | Result |
 |---|---|
-| Not run yet | |
+| In the game, laptop, 2026-11-30, REDnode 0.80.0 | **Pass**: all 5 steps |
 
 ## Hide on a click in the game (0.69.0)
 
