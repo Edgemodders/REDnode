@@ -335,6 +335,23 @@ function writeJson(name, value) {
 }
 let positions = {};
 let settings = { apps: {} }; // apps: { [id]: { open, shared } }, renderPath: 'gpu' | 'cpu', hotReload, theme
+
+// ---------- fewer processes (under Proton) ----------
+// Under Wine every Electron process costs about 600 MB, against about 80 MB on Windows
+// (docs/linux.md, "The overlay's memory under Proton"). With fewer processes on, app pages
+// share one renderer (Chromium's process-per-site: every app page is file://, one site),
+// the network service runs inside the host, and Node mods share one mod process unless the
+// player set one apart or it asks for "isolation": "process". "fewProcesses" in
+// settings.json: "auto" (the default: on under Wine), "on" or "off". Chromium takes its
+// switches only before the app is ready, so the setting is read here, ahead of the rest.
+const FEW_PROCESSES_SETTING = readJson('settings.json', {}).fewProcesses ?? 'auto';
+const fewProcesses = FEW_PROCESSES_SETTING === 'on' || (FEW_PROCESSES_SETTING !== 'off' && bridgeInstall.underWine());
+if (fewProcesses) {
+  app.commandLine.appendSwitch('process-per-site');
+  app.commandLine.appendSwitch('enable-features', 'NetworkServiceInProcess2');
+}
+/** Whether a Node mod runs in the shared mod process: the player's choice, else shared with fewer processes. */
+const modShared = (id) => settings.apps[id]?.shared ?? fewProcesses;
 // UI kit themes the player can pick in the launcher. Every page using the kit follows it.
 const THEMES = ['rednode', 'hud', 'edge'];
 // Renamed on 2026-10-13: "game" is now HUD red ("hud"), "yellow" is EDGE ("edge").
@@ -1505,7 +1522,7 @@ function markSeen(ids) {
 function startPackage(entry) {
   if (hotReload && !entry.builtin) watchPackage(entry);
   if (shouldOpen(entry)) openApp(entry);
-  if (isMod(entry.manifest)) mods.add(entry, { enabled: shouldOpen(entry), shared: settings.apps[entry.manifest.id]?.shared });
+  if (isMod(entry.manifest)) mods.add(entry, { enabled: shouldOpen(entry), shared: modShared(entry.manifest.id) });
 }
 
 function stopPackage(id) {
@@ -6772,6 +6789,24 @@ function openApp(entry) {
     w.console.push({ time: Date.now(), level, message, line: lineNumber, source: sourceId });
     if (w.console.length > 200) w.console.shift();
   });
+  // A page whose renderer ended (a crash, or out of memory) is loaded again, up to 3 times a
+  // minute. With fewer processes on, the pages share a renderer, so one crash ends them all
+  // and each reloads into a new one.
+  const gone = [];
+  win.webContents.on('render-process-gone', (event, details) => {
+    if (details.reason === 'clean-exit' || win.isDestroyed()) return;
+    const now = Date.now();
+    while (gone.length && now - gone[0] > 60_000) gone.shift();
+    gone.push(now);
+    if (gone.length > 3) {
+      log(`[${m.id}] page's renderer ended (${details.reason}) ${gone.length} times in a minute: left as it is`);
+      return;
+    }
+    log(`[${m.id}] page's renderer ended (${details.reason}, exit code ${details.exitCode}): loading it again`);
+    setTimeout(() => {
+      if (!win.isDestroyed()) win.webContents.reload();
+    }, 500);
+  });
   if (entry.debugTarget) attachDevTools(w);
   else if (entry.inspector) {
     dressDebugger(w);
@@ -6841,6 +6876,11 @@ app.whenReady().then(() => {
   if (devFolders().length) log(`Development folders: ${devFolders().join('; ')}`);
   renderPath = ['gpu', 'cpu'].includes(renderArg) ? renderArg : settings.renderPath === 'cpu' ? 'cpu' : 'gpu';
   log(`Render path: ${renderPath}`);
+  log(
+    fewProcesses
+      ? `Fewer processes (${FEW_PROCESSES_SETTING === 'on' ? 'set on' : 'under Wine'}): app pages share one renderer, the network service runs in the host, and Node mods share one process unless set apart`
+      : `A process per app page and per Node mod${FEW_PROCESSES_SETTING === 'off' ? ' (fewer processes set off)' : ''}`,
+  );
   // Never hold a shared texture long: Chromium has only a few.
   setInterval(() => {
     const n = releaseSharedFrames((f) => Date.now() - f.at > 1000);
@@ -6936,7 +6976,7 @@ app.whenReady().then(() => {
   // Node mods start once the JSDoc reader has loaded (a few ms), so the first services are described.
   describerReady.finally(() => {
     for (const entry of apps.values()) {
-      if (isMod(entry.manifest)) mods.add(entry, { enabled: shouldOpen(entry), shared: settings.apps[entry.manifest.id]?.shared });
+      if (isMod(entry.manifest)) mods.add(entry, { enabled: shouldOpen(entry), shared: modShared(entry.manifest.id) });
     }
   });
   setHotReload(hotReloadArg ? hotReloadArg !== 'off' : app.isPackaged ? !!settings.hotReload : true);

@@ -51,6 +51,43 @@ What could bring it down, best first (none tried):
 2. **The executable repacked with 4 KB file alignment** at packaging, so Wine maps it shared: about 230 MB saved in every process. Unverified that Wine then maps it from the file; a copy run as plain Node under Proton shows it (`smaps` file-backed instead of anonymous).
 3. **Find the 330 MB block:** Microsoft's plain `node.exe` under the same Proton, to see whether it comes from Electron's V8 setup or from Wine.
 
+### Fewer processes: built (REDnode 0.81.0, 2026-11-30)
+
+Item 1, asked for by the owner the same day, built a little wider than proposed. A spike on Windows with Electron 44 (scratchpad `procs/main.cjs`, 6 offscreen `file://` pages) found which Chromium switches cut the count; "no renderer for a window that is not open" turned out not to be needed, since the host makes a renderer only for a switched-on app:
+
+| Switches | Processes for 6 pages | Renderers |
+|---|---|---|
+| none (before) | 9 | 6 |
+| `--renderer-process-limit=1` | 9 | 6 (no effect on offscreen windows) |
+| `--process-per-site` | 4 | 1 (every app page is `file://`, one site) |
+| `--enable-features=NetworkServiceInProcess2` | 8 | 6 (no network service process) |
+
+What the host does now, with **fewer processes** on:
+
+| | |
+|---|---|
+| App pages | Share one renderer (`process-per-site`). Debugger pages (`devtools://`) and frames from other addresses (#31) still get their own |
+| The network service | Runs inside the host's main process (`NetworkServiceInProcess2`) |
+| Node mods | Share one mod process, unless the player set a mod apart (the Mod Manager's **Shared process** switch, kept in `settings.apps[id].shared`) or it asks for `"isolation": "process"`. A mod being debugged still runs alone |
+| When on | `"fewProcesses"` in the host's `settings.json`: `"auto"` (the default: on under Wine, off on Windows), `"on"` or `"off"`. Read before the host starts Chromium, so a change applies at the next start. The host log says which at start: `Fewer processes (under Wine): ...` |
+
+The price: pages that share a renderer share its main thread, so one busy page can slow the others, and a renderer crash ends every page at once. The host now loads a page again when its renderer ends (`render-process-gone`, up to 3 times a minute per window, logged as `page's renderer ended (<reason>): loading it again`), on Windows too, where a crashed page used to stay blank.
+
+On the Linux test PC's figures (about 600 MB per process), the 16 processes of the measured run would come down to about 6: the host, the GPU process, one renderer, one shared mod process and Wine's helpers, so about 6 GB less. Unverified until the test below runs under Proton.
+
+Checked on Windows in the mock (scratchpad `fp/check.mjs`, 17 checks, dev host, with the setting forced on and off): on, one renderer for the launcher and three pages, no network service process, two mods shared while the player's own choice and an isolated mod keep their own; a crash of the shared renderer (DevTools' `Page.crash`) reloads all four pages into one new renderer; off, a renderer per page and a process per mod as before; 5 processes against 10.
+
+### Fewer processes: test
+
+On the Linux laptop under Proton, REDnode 0.81.0 (an update zip over the installed one), the game closed first:
+
+1. Start the game. Check the host log, `red4ext/logs/rednode-overlay.log`. Expect near the top: `Fewer processes (under Wine): app pages share one renderer, the network service runs in the host, and Node mods share one process unless set apart`.
+2. F10. Switch on the same Node mods and windows as in the measured run (Hello mod, Quest test, Proton Tools, and the windows you had open). Expect: every window draws and answers clicks as before.
+3. After a minute, the log's `Mod processes:` line. Expect one `shared [...]` entry for the three mods, instead of one line each.
+4. From Linux, the memory as the other session measured it (`/proc/<pid>/smaps`, PSS summed over REDnode's Wine processes), or `free -h` with the game running. Expect: far less than 8.7 GB, about 6 processes instead of 16.
+5. In the Mod Manager, select Hello mod and switch its **Shared process** off. Expect: it restarts in its own process, and stays so after the game restarts (the player's choice wins).
+6. On Windows (the laptop or the dev PC), start the game. Expect: `A process per app page and per Node mod` in the host log, and the overlay as before.
+
 ## The short answer
 
 Probably possible. Most of REDnode runs inside the game's own Windows process, where Proton gives it the same Windows it expects. The unknown is REDnode's overlay host (Electron), which runs beside the game. A two-to-three-day spike on a real Linux machine settles it. WSL cannot run the game, so it cannot stand in.

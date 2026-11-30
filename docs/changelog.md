@@ -24,6 +24,7 @@ How to keep it:
 
 ### Changed
 
+- Under Proton on Linux, REDnode's overlay uses far fewer processes, since each one costs about 600 MB there against about 80 MB on Windows: app pages share one renderer, the network service runs inside the host, and Node mods share one mod process unless you set one apart in the Mod Manager. `"fewProcesses"` in the overlay's `settings.json` sets it: `"auto"` (on under Proton, off on Windows), `"on"` or `"off"`. Details: https://edgemodders.github.io/REDnode/linux.html
 - `admin.restartTask` also reloads the package's page when its window is open, so a saved change to a page app shows with hot reload off.
 - The Mod Manager's **In the game** for a mod's Node debugger brings it to the front when it is open already, behind other windows.
 - The Console is resizable (520 x 300 at the least), and its ✕ asks before closing while TweakDB changes made from it are in place, since closing undoes them: **Close and undo** or **Keep open**.
@@ -33,6 +34,7 @@ How to keep it:
 
 ### Fixed
 
+- An overlay window whose page crashed (or ran out of memory) is loaded again, up to 3 times a minute, instead of staying blank.
 - An `AIPositionSpec` built by `api` (the target of the game's move commands, such as `AIMoveToCommand`'s `movementTarget`) now holds its place: REDnode sets it through the game's own `SetWorldPosition`. Filled by its fields alone it read as empty, and a person sent a move command left the world. An entity target is set through `SetEntity` and refused with a clear error if the game leaves it empty.
 - The UI kit, Perf, Game state, Layers test and Fill test samples have a ✕ close button in their title bars, as every other window has.
 - When solo mode ends, the windows it hid come back above the package that had it (#65). Before, they came back below it, so a full-screen package such as EDGEbuilder in Edit mode took the clicks meant for them.
