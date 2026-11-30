@@ -2,7 +2,7 @@
 
 **REDnode Proton Tools** is an optional app pack for players and modders who run Cyberpunk 2077 under Proton on Linux. Its one app, **Proton Tools**, checks the setup from inside the game, shows every folder in its Windows and Linux form, reads the logs, and gives the Linux fixes with the machine's own paths. It is its own download on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40102) (once released) and the GitHub release, beside REDnode. Its source lives in this repo at [`packs/proton-tools/`](https://github.com/Edgemodders/REDnode/tree/proton/packs/proton-tools); its Nexus page source, with the full Proton setup for REDnode, is in `packs/proton-tools/nexus/`.
 
-> **Not released yet.** Built on 2026-11-29 on the `proton` branch, after [LX0](linux.md#lx0-results-2026-11-29) showed REDnode 0.75.0 running under Proton as it is. It awaits its in-game test (below). It only reads: it changes nothing in the game, the prefix or the system.
+> **Not released yet.** Built on 2026-11-29 on the `proton` branch, after [LX0](linux.md#lx0-results-2026-11-29) showed REDnode 0.75.0 running under Proton as it is. **Its in-game test passed the same day** (below). It only reads: it changes nothing in the game, the prefix or the system.
 
 ## Setting up REDnode under Proton
 
@@ -27,7 +27,9 @@ One window, resizable, four tabs. Its page (`index.html`, `app.js`) draws; its s
 
 The game folder comes from the host's own place (`<game>\red4ext\plugins\REDnode\host`), as the host finds it. On Windows the app says it is not under Proton; Paths and Logs still work there.
 
-## Test (awaiting its run)
+## Test
+
+**Passed in game on 2026-11-29** (Pop!_OS 22.04, Steam Flatpak, Proton Experimental 11.0, game 2.5, REDnode 0.75.0 with the app copied in; the owner: "it all works"). The logs: the host found the app (26 apps) and opened it; the mods log has `Starting service.mjs in its own process`, `Service ready: check, commands, convert, logs, paths, report, tail` and the page connected; no error, warning or refusal in the host, plugin or RED4ext logs; the game near 106 fps with the overlay at 0.08 ms a frame. Step 5's How to fix waits for a setup with a row to fix. Before the run, the service's functions were checked under Proton in the host's own runtime (`ELECTRON_RUN_AS_NODE`), which found the Codeware version fault fixed before the test (Codeware's numeric version cannot hold its build number; the text ProductVersion is read).
 
 On the Linux PC, with the pack's app copied into the game's `red4ext/plugins/REDnode/apps/proton-tools`:
 
