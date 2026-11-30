@@ -135,6 +135,7 @@ Observation: CET windows can be dragged. The REDnode panel cannot, because the p
 | Frame pacing | Uploading a frame costs GPU time on the present path. Only done when the page repaints |
 | Upscalers and frame generation | Unverified. The overlay is drawn on the final back buffer, after them |
 | Scene detection threshold | `SceneTier >= 4` counts as a scene. Unverified; test on a fresh playthrough (see the O4 result) |
+| Pages painting while not shown | Open, noted with the owner on 2026-11-30, to check later. The plugin draws nothing in hidden mode or for hidden windows ([compositor.cpp](https://github.com/Edgemodders/REDnode/blob/main/native/src/overlay/compositor.cpp), `RenderFrame`), but the host never tells Chromium: every offscreen page keeps `setFrameRate(FPS)` and sends `paint` frames for whatever it animates, in hidden mode, behind a space, an app key or solo mode. That costs CPU in the host's processes, not on the game's frame (the 0.10 ms figure counts only frames the overlay drew). To check: count `paint` events per window (`windowStats`) with the overlay hidden; if pages keep painting, call `webContents.stopPainting()` while a window is not shown and `startPainting()` (with a fresh frame) when it shows again |
 
 ## Decision after the test
 
