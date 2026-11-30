@@ -84,3 +84,17 @@ REDnode 0.80.0 and the pack's Mod Editor (copied by hand into the game's apps fo
 9. Make a change, don't save, and press the Mod Editor's ✕. Expect: it asks first; **Keep editing** keeps it open.
 
 After the test, delete `Documents\REDnode\Mods\hello-mod` (or keep it: it runs instead of the installed Hello mod until it is deleted).
+
+## Notes: the Mod Editor with the UI Workbench (not planned)
+
+Raised by the owner on 2026-11-30: is there a preview, and should the Mod Editor and the UI Workbench work together? The owner agrees in principle but wants to use both tools in the game first, so nothing here is planned yet and it may change after that.
+
+- **Preview:** none is needed. A saved change runs at once and the mod's own window, HUD widget or ink panel shows on screen beside the editor, drawn by the game. A simulated preview, like the docs site's, would only copy that worse in the game; it might suit editing outside the game later (REDcode).
+- **Two tools, linked, not merged:** each pack works alone, and the links show only when both are installed.
+  - The UI Workbench keeps what only it does: Inspect, Pick, To source, Try.
+  - It hands writing to the Mod Editor: To source and New project open in it, and each project gets **Open in Mod Editor**, through the `mod-editor` role (a host call for `admin` packages, like the Mod Manager's Edit). Its own Edit tab would retire once the Mod Editor covers it, so no file has two editors.
+- **The Mod Editor learns ink markup:** `ink.check` and `ink.markupTags` for `.ink.html` files, as the Workbench has, and a **Native UI panel** template in New mod (the Workbench's starter project).
+- **Pick to the line:** a widget picked in the game that the player's own mod drew opens its `.ink.html` at the line that made it. Unverified: whether the markup reader can keep line numbers through to the drawn widgets.
+- **Layout helps instead of a preview pane:** **Side by side** (the editor snaps to the left of the screen) and **Peek** (a key hides the editor until pressed again).
+
+If taken up, this would be a phase ME5, before the first release or as an update after it, with small changes to the UI Workbench in the UI Tools pack.
