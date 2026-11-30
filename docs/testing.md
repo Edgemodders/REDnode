@@ -1404,7 +1404,7 @@ Steps in the game, on Windows (REDnode 0.79.0 or later; the Mod Manager's button
 | Run | Result |
 |---|---|
 | Outside the game, 2026-11-29, by Claude | **Pass**: 12 checks (scratchpad `getbridge/check.cjs`, REDnode's own `bridge-install.js` and `redbridge.js` against GitHub, into scratch LOCALAPPDATA and APPDATA folders): not under Wine; the latest release's usual zip (REDbridge 0.21.0, 62 MB) installed by `tar.exe` in 1.3 s; status finds it with .NET for the machine; it starts and answers `bridge.info`; a self-contained copy (a local publish of main, folder `v99.0.0`) is taken as the newest with `dotnet: 'own'` and starts and answers; with `Z:\proc\version` faked to read Linux, `latestRelease` asks for the self-contained zip and names it in words when the release has none. The zip reader matched `tar.exe` on 0.21.0's 104 files earlier the same day (scratchpad `pr66/unzip-check.cjs`) |
-| In the game, Windows | Not run |
+| In the game, Windows (laptop), 2026-11-30, REDnode 0.80.0 | **Pass**: steps 1 and 2. The laptop had no `bridge` folder of REDnode's own; with `"bridgeTest": "clean"`, **Get REDbridge** in V acting test's details fetched REDbridge 0.21.0 (the host log: `REDbridge 0.21.0 installed at ...\REDnode\bridge\v0.21.0\REDbridge.exe`, then `ready, 0.21.0 from REDnode, .NET 10 for this Windows user`). Sound Search is not on the laptop, so its search was not tried. The button is in the details of a package that uses REDbridge (its `bridge` permission or `requires`), not in a row of its own |
 | In the game, Proton | Not run (needs REDbridge 0.22.0) |
 
 ## The Console: resizable, and its question before closing (0.79.0)
