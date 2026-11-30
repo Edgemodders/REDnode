@@ -1,0 +1,12 @@
+{
+  "id": "proton-tools",
+  "name": "REDnode Proton Tools",
+  "version": "0.1.0",
+  "rednode": ">=0.75.0",
+  "unreleased": true,
+  "summary": "An optional app pack for players and modders running Cyberpunk 2077 under Proton on Linux: Check the setup (Proton, the prefix's Visual C++ runtime, RED4ext, redscript, Codeware, REDbridge), every path in its Windows and Linux form, the logs, and the Linux fixes and commands filled in with this machine's paths.",
+  "guide": "https://edgemodders.github.io/REDnode/proton-tools.html",
+  "apps": [
+    "proton-tools"
+  ]
+}

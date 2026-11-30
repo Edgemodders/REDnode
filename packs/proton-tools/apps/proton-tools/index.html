@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Proton Tools</title>
+<script src="rednode://ui/rednode-ui.js"></script>
+<script type="importmap">{ "imports": { "rednode": "rednode://sdk/index.js" } }</script>
+<style>
+  /* The window is resizable: the page follows its size. */
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: transparent; }
+  rn-window { position: absolute; inset: 0; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .bar .grow { flex: 1; }
+  .hint { margin: 0 0 10px; font-size: 13px; color: var(--rn-dim); }
+  .scroll { overflow: auto; max-height: calc(100vh - 190px); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--rn-dim); font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--rn-line); position: sticky; top: 0; background: var(--rn-bg, #111); }
+  td { padding: 5px 8px; border-bottom: 1px solid var(--rn-line); vertical-align: top; }
+  td.path { font: 12px var(--rn-mono); word-break: break-all; }
+  td.copy { width: 1%; white-space: nowrap; }
+  .state { display: inline-block; min-width: 44px; text-align: center; font: 11px var(--rn-mono); padding: 1px 6px; border: 1px solid currentColor; }
+  .ok { color: #4bd37b; } .warn { color: #f0c24b; } .bad { color: #ff5a5a; } .info { color: var(--rn-dim); }
+  .missing { color: var(--rn-dim); }
+  pre.log { margin: 0; font: 12px var(--rn-mono); white-space: pre-wrap; word-break: break-all; }
+  .cmd { margin: 0 0 14px; }
+  .cmd h4 { margin: 0 0 4px; font-size: 14px; }
+  .cmd p { margin: 0 0 6px; font-size: 13px; color: var(--rn-dim); }
+  .cmd pre { margin: 0 0 4px; padding: 6px 8px; font: 12px var(--rn-mono); white-space: pre-wrap; word-break: break-all; border: 1px solid var(--rn-line); }
+  .cmdline { display: flex; gap: 6px; align-items: flex-start; }
+  .cmdline pre { flex: 1; }
+  #convOut { font: 12px var(--rn-mono); word-break: break-all; margin: 6px 0 12px; min-height: 16px; }
+  #status { font-size: 12px; color: var(--rn-dim); }
+</style>
+</head>
+<body>
+<rn-window id="win" title="Proton Tools" draggable closable>
+  <span id="status" slot="status"></span>
+  <rn-tabs id="tabs">
+    <rn-tab label="Check">
+      <div class="bar">
+        <span class="grow hint" id="checkHint">What this game's setup looks like from inside Proton.</span>
+        <rn-button id="recheck" variant="ghost">Check again</rn-button>
+        <rn-button id="copyReport">Copy report</rn-button>
+      </div>
+      <div class="scroll"><table><thead><tr><th></th><th>What</th><th>Found</th><th></th></tr></thead><tbody id="checkRows"></tbody></table></div>
+    </rn-tab>
+    <rn-tab label="Paths">
+      <p class="hint">Every place players and modders look for, as the game sees it (Windows) and as your Linux desktop sees it.</p>
+      <div class="bar">
+        <rn-input id="conv" class="grow" label="Convert a path" placeholder="Paste a Windows path (C:\..., S:\...) or a Linux path (/home/...)" clearable></rn-input>
+        <rn-button id="convGo">Convert</rn-button>
+      </div>
+      <div id="convOut"></div>
+      <div class="scroll"><table><thead><tr><th>Place</th><th>Windows</th><th>Linux</th><th></th></tr></thead><tbody id="pathRows"></tbody></table>
+        <p class="hint" style="margin-top:12px">The prefix's drives: Wine gives each letter a Linux folder. <b>Z:</b> is the whole Linux file system.</p>
+        <table><thead><tr><th>Drive</th><th>Linux</th></tr></thead><tbody id="driveRows"></tbody></table>
+      </div>
+    </rn-tab>
+    <rn-tab label="Logs">
+      <div class="bar">
+        <rn-select id="logPick" label="Log" class="grow"></rn-select>
+        <rn-button id="logReload" variant="ghost">Reload</rn-button>
+        <rn-button id="logCopy">Copy</rn-button>
+      </div>
+      <p class="hint" id="logInfo"></p>
+      <div class="scroll"><pre class="log" id="logText"></pre></div>
+    </rn-tab>
+    <rn-tab label="Modding from Linux">
+      <p class="hint">Fixes and commands for a Linux terminal, filled in with this machine's paths. Nothing here runs by itself: copy a line and run it in a terminal, with the game closed where it says so.</p>
+      <div class="scroll" id="cmds"></div>
+    </rn-tab>
+  </rn-tabs>
+</rn-window>
+<script type="module" src="app.js"></script>
+</body>
+</html>

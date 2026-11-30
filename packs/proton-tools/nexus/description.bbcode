@@ -1,0 +1,113 @@
+[center][img]https://raw.githubusercontent.com/Edgemodders/REDnode/main/packs/proton-tools/nexus/brand/banner.png[/img][/center]
+
+[center][size=5][b][color=#fcee0a]REDnode on Linux. Check your setup, find every file, read the logs.[/color][/b][/size][/center]
+
+[center][size=3]REDnode Proton Tools is an app pack for players and modders who run Cyberpunk 2077 under Proton on Linux (a desktop with Steam, and likely the Steam Deck). REDnode's Windows download runs under Proton as it is, overlay and all. This page has the full setup for Proton, and the pack's one app, [b]Proton Tools[/b], checks that setup from inside the game, shows every folder in its Windows and its Linux form, reads the logs, and gives you the Linux fixes with your own paths filled in.[/size][/center]
+
+[line]
+
+[quote][size=4][b][color=#fcee0a]STATUS: PREVIEW[/color][/b][/size]
+Tested in the game on one Linux PC: Pop!_OS 22.04, Steam as a Flatpak, Proton Experimental 11.0, game version 2.5. Other distributions and Steam installs should work the same way; the Steam Deck is not tested yet. Proton Tools only reads: it changes nothing in your game, your prefix or your system.[/quote][line]
+
+[i][color=#19f3ff]Screenshot 1: the Check tab[/color][/i]
+
+[size=5][b][color=#fcee0a]Set up REDnode under Proton[/color][/b][/size]
+
+Do this once, in this order. Close the game before each step that says so. Steps 2 and 4 are the two that differ from Windows.
+
+[size=4][b][color=#19f3ff]1. Run the game once, unmodded[/color][/b][/size]
+In Steam: Cyberpunk 2077, Properties, Compatibility, and choose [b]Proton Experimental[/b] (or a recent Proton). Start the game once to the main menu and quit. This makes the game's Wine prefix, the Windows folder Proton keeps for it (Steam's [i]steamapps/compatdata/1091500/pfx[/i]).
+
+[size=4][b][color=#19f3ff]2. Visual C++ 2022 in the prefix (the Linux step)[/color][/b][/size]
+Proton's prefix carries an old Visual C++ runtime (14.28, from 2020). RED4ext needs a newer one, and without it the game shows [b]RED4ext (error 998): No access to memory location[/b] and RED4ext's log stays empty. With the game closed, install the runtime into the prefix:
+[list]
+[*][b]With protontricks:[/b] [code]protontricks 1091500 -q vcrun2022[/code] or, for the Flatpak, [code]flatpak run com.github.Matoking.protontricks 1091500 -q vcrun2022[/code][/*]
+[*][b]Without it:[/b] download Microsoft's [url=https://aka.ms/vs/17/release/vc_redist.x64.exe]vc_redist.x64.exe[/url] into the prefix's [i]drive_c[/i] folder and run it with Proton's own wine, as Proton Tools' Modding from Linux tab shows with your paths.[/*]
+[/list]A big Proton update can rebuild the prefix and bring the old runtime back: if error 998 comes back after one, do this step again.
+
+[size=4][b][color=#19f3ff]3. The mod frameworks[/color][/b][/size]
+Extract each into the game folder, as on Windows:
+[list]
+[*][url=https://www.nexusmods.com/cyberpunk2077/mods/2380]RED4ext[/url] 1.31 or later[/*]
+[*][url=https://github.com/jac3km4/redscript/releases/tag/v0.5.32]redscript 0.5.32[/url]: [b]not 1.0.x for now[/b]. redscript 1.0.2 stops on Codeware's scripts (an error about [i]GetInnerNode[/i] in [i]Codeware.Global.reds[/i]), and then no script mod runs. 0.5.32 compiles them[/*]
+[*][url=https://www.nexusmods.com/cyberpunk2077/mods/7780]Codeware[/url], if a REDnode package you want asks for it[/*]
+[*][url=https://www.nexusmods.com/cyberpunk2077/mods/35419]REDnode[/url], and this pack[/*]
+[/list]
+[size=4][b][color=#19f3ff]4. Steam's launch option (the other Linux step)[/color][/b][/size]
+In Steam: Cyberpunk 2077, Properties, General, Launch Options:
+[code]WINEDLLOVERRIDES="winmm,version=n,b" %command%[/code]
+Proton then loads RED4ext's [i]winmm.dll[/i] from the game folder instead of its own.
+
+[size=4][b][color=#19f3ff]5. Start the game, press F10[/color][/b][/size]
+REDnode's launcher opens at the lower left. Switch on [b]Proton Tools[/b] in the Mod Manager and open it from the launcher. Its Check tab should show green rows.
+
+[size=5][b][color=#fcee0a]What is in the pack[/color][/b][/size]
+
+[size=4][b][color=#19f3ff]Check[/color][/b][/size]
+Your setup as the game sees it, one row each, green, yellow or red, with [b]How to fix[/b] on the rows that need it:
+[list]
+[*]Wine and the Linux kernel, and the Proton version that made the prefix[/*]
+[*]The prefix's Visual C++ runtime[/*]
+[*]RED4ext and the plugins it loaded[/*]
+[*]redscript: 0.5 or 1.0, whether the last compile passed, and the redscript 1.0 and Codeware clash by name[/*]
+[*]Codeware, REDnode's version and how its overlay draws[/*]
+[*]REDbridge, and whether it carries its own .NET (it needs to, under Proton)[/*]
+[/list][b]Copy report[/b] puts all of it on the clipboard, for a bug report or a support thread.
+
+[i][color=#19f3ff]Screenshot 2: the Paths tab[/color][/i]
+
+[size=4][b][color=#19f3ff]Paths[/color][/b][/size]
+Every place you look for, in the game's Windows form and your desktop's Linux form, each with Copy: the game folder, REDnode and its apps, REDnode's settings and data, RED4ext's and redscript's logs, mod archives, the shared keys. Then the prefix's drives ([b]C:[/b] the prefix, [b]S:[/b] your Steam library, [b]Z:[/b] the whole Linux file system), and a converter: paste a path in either form and get the other, through Wine's own [i]winepath[/i].
+
+[size=4][b][color=#19f3ff]Logs[/color][/b][/size]
+The newest RED4ext, redscript, REDnode plugin, overlay host, mods and REDswap logs, read in the game, with Reload and Copy. No hunting through the prefix.
+
+[i][color=#19f3ff]Screenshot 3: the Logs tab[/color][/i]
+
+[size=4][b][color=#19f3ff]Modding from Linux[/color][/b][/size]
+The fixes above and the commands for modders, with this PC's paths filled in, each with Copy: Visual C++ in the prefix, the launch option, redscript 0.5.32, and running REDbridge (WolvenKit's engine, which REDcode and EDGEdeck use) from a Linux terminal or editor through Proton's own wine.
+
+[size=5][b][color=#fcee0a]Requirements[/color][/b][/size]
+
+[list]
+[*]Cyberpunk 2077 on PC, [b]game version 2.5[/b], under Proton on Linux[/*]
+[*][url=https://www.nexusmods.com/cyberpunk2077/mods/35419]REDnode[/url] 0.75.0 or later, set up as above[/*]
+[/list]On Windows the pack installs and runs too, but has little to say: it shows that the game is not under Proton, and Paths and Logs still work.
+
+[size=5][b][color=#fcee0a]Install[/color][/b][/size]
+
+[list]
+[*][b]By hand:[/b] extract the zip into the game folder, so that [i]red4ext/plugins/REDnode/apps/proton-tools[/i] is beside REDnode's other apps.[/*]
+[*][b]A mod manager:[/b] the zip is laid out like the game folder, so any manager that deploys into it works.[/*]
+[/list]Then start the game, press [b]F10[/b], switch Proton Tools on in the Mod Manager, and open it from the launcher.
+
+[b]Uninstall:[/b] delete [i]red4ext/plugins/REDnode/apps/proton-tools[/i].
+
+[size=5][b][color=#fcee0a]Questions[/color][/b][/size]
+
+[b]Do I need Wine, .NET or anything else installed on Linux?[/b]
+No. Proton is the Wine that REDnode needs, and Steam installs it. The only extra pieces are the two Linux steps above: Visual C++ in the game's prefix and the launch option.
+
+[b]The game says "RED4ext (error 998)".[/b]
+Step 2: the prefix's Visual C++ runtime is too old. It can come back after a big Proton update.
+
+[b]The game says "REDscript compilation has failed" and names Codeware.Global.reds.[/b]
+redscript 1.0.x and Codeware disagree. Install redscript 0.5.32 over it (step 3). Proton Tools' Check tab names this case once REDnode runs.
+
+[b]Does REDbridge work under Proton?[/b]
+REDbridge itself does: every one of its checks passes under Proton in the game's prefix, textures included. REDnode's [b]Get REDbridge[/b] button needs the next REDnode release to install it inside Proton (it currently unpacks with Windows tools a prefix lacks); until then the Check tab shows REDbridge as not installed.
+
+[b]Does REDnode's overlay work under Proton?[/b]
+Yes: the launcher, the windows, F10, the mouse and the HUD samples all worked in the test, on the overlay's fast GPU path.
+
+[b]Steam Deck?[/b]
+Not tested yet. The steps are the same; the Deck's screen and controller-only input are their own question.
+
+[b][size=5][color=#fcee0a]Links[/color][/size][/b]
+[list]
+[*][url=https://www.nexusmods.com/cyberpunk2077/mods/35419]REDnode[/url][/*]
+[*][url=https://edgemodders.github.io/REDnode/proton-tools.html]Proton Tools guide[/url][/*]
+[*][url=https://github.com/Edgemodders/REDnode]Source on GitHub[/url] (MIT)[/*]
+[/list][size=5][b][color=#fcee0a]Credits[/color][/b][/size]
+
+By Edgemodders. Thanks to the Linux modding community, whose reports pointed to the Visual C++ fix for RED4ext's error 998.

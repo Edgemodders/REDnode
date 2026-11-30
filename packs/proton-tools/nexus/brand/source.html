@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>REDnode Proton Tools brand</title>
+<!-- The source of the pack's brand images, in REDnode's style (as UI Tools' source.html). Drawn at
+     each size: #banner (2560 x 640), #social (1280 x 640), #nexus (1280 x 640), #icon (256 x 256).
+     Its motif is the Paths tab: the prefix's drives, each with its Linux folder. -->
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Rajdhani:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #08090d; --panel: #10131b; --line: #262c3d; --fg: #e3e6ee; --dim: #8a93a8;
+    --yellow: #fcee0a; --cyan: #19f3ff; --green: #5dffa1;
+    --display: "Chakra Petch", sans-serif; --body: "Rajdhani", sans-serif; --mono: "JetBrains Mono", monospace; }
+  html, body { margin: 0; overflow: hidden; background: var(--bg); }
+  .art { position: relative; overflow: hidden; background:
+      radial-gradient(ellipse at 0% 100%, rgba(252, 238, 10, .08), transparent 55%),
+      linear-gradient(rgba(25, 243, 255, .045) 1px, transparent 1px) 0 0 / 40px 40px,
+      linear-gradient(90deg, rgba(25, 243, 255, .045) 1px, transparent 1px) 0 0 / 40px 40px,
+      var(--bg); }
+  .corner { position: absolute; width: 58px; height: 58px; border: 0 solid var(--yellow); }
+  .corner.tl { left: 32px; top: 32px; border-left-width: 3px; border-top-width: 3px; }
+  .corner.br { right: 32px; bottom: 32px; border-right-width: 3px; border-bottom-width: 3px; }
+  .kicker { font: 500 28px var(--mono); letter-spacing: .3em; text-transform: uppercase; color: var(--cyan); white-space: nowrap; }
+  .title { font: 700 160px/0.9 var(--display); text-transform: uppercase; letter-spacing: .01em; color: var(--fg); white-space: nowrap; }
+  .title b { color: var(--yellow); font-weight: 700; margin-left: .2em; }
+  #icon .title b { margin-left: 0; }
+  .tag { font: 500 46px/1.25 var(--body); color: #c9cfdd; }
+  .rule { height: 4px; background: var(--line); position: relative; }
+  .rule::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 18%; background: var(--yellow); }
+  .panel { background: var(--panel); border: 1px solid var(--line);
+    clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 40px; font: 500 22px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+  .row span:first-child { color: var(--dim); }
+  .row + .row { border-top: 2px solid var(--line); }
+  .c { color: var(--cyan); } .y { color: var(--yellow); } .g { color: var(--green); }
+
+  /* The motif: the prefix's drives and their Linux folders, as the Paths tab lists them. */
+  .map { position: absolute; font: 500 24px/1 var(--mono); }
+  .map .m { display: flex; align-items: center; gap: 18px; padding: 16px 0; border-bottom: 1px dashed rgba(25, 243, 255, .25); white-space: nowrap; }
+  .map .d { color: var(--yellow); font-weight: 700; min-width: 2.6em; }
+  .map .a { color: var(--cyan); }
+  .map .u { color: var(--fg); }
+  .map .ok { margin-left: auto; color: var(--green); font-size: 18px; letter-spacing: .14em; }
+
+  /* banner: 2560 x 640 */
+  #banner { width: 2560px; height: 640px; }
+  #banner .text { position: absolute; left: 112px; top: 96px; width: 1300px; }
+  #banner .title { margin: 26px 0 30px; font-size: 144px; }
+  #banner .tag { max-width: 1100px; }
+  #banner .rule { margin-top: 44px; width: 1120px; }
+  #banner .map { left: 1320px; top: 196px; width: 360px; }
+  #banner .panel { position: absolute; right: 112px; top: 196px; width: 560px; padding: 22px 44px; }
+  #banner .row { padding: 22px 0; }
+
+  /* social: 1280 x 640 */
+  #social { width: 1280px; height: 640px; }
+  #social .corner { width: 36px; height: 36px; left: 16px; top: 16px; }
+  #social .corner.br { left: auto; top: auto; right: 16px; bottom: 16px; }
+  #social .text { position: absolute; left: 80px; top: 92px; width: 1120px; }
+  #social .kicker { font-size: 17px; }
+  #social .title { font-size: 112px; margin: 22px 0 22px; }
+  #social .tag { font-size: 30px; max-width: 720px; }
+  #social .rule { margin-top: 26px; width: 560px; }
+  #social .map { right: 80px; top: 250px; width: 340px; font-size: 17px; }
+  #social .map .m { padding: 10px 0; gap: 12px; }
+  #social .map .ok { font-size: 13px; }
+  #social .panel { position: absolute; left: 80px; right: 80px; top: 440px; display: flex; padding: 22px 22px; }
+  #social .row { flex: 1; display: block; padding: 0; font-size: 15px; }
+  #social .row + .row { border-top: 0; }
+  #social .row span { display: block; }
+  #social .row span + span { margin-top: 8px; }
+
+  /* nexus: 1280 x 640, the social layout 55 px lower, leaving the top for the EDGEmodders
+     header the owner adds by hand (after REDnode's own nexus.png) */
+  #nexus { width: 1280px; height: 640px; }
+  #nexus .corner { width: 36px; height: 36px; left: 16px; top: 16px; }
+  #nexus .corner.br { left: auto; top: auto; right: 16px; bottom: 16px; }
+  #nexus .text { position: absolute; left: 74px; top: 147px; width: 1120px; }
+  #nexus .kicker { font-size: 17px; }
+  #nexus .title { font-size: 112px; margin: 22px 0 22px; }
+  #nexus .tag { font-size: 30px; max-width: 720px; }
+  #nexus .rule { margin-top: 26px; width: 560px; }
+  #nexus .map { right: 86px; top: 305px; width: 340px; font-size: 17px; }
+  #nexus .map .m { padding: 10px 0; gap: 12px; }
+  #nexus .map .ok { font-size: 13px; }
+  #nexus .panel { position: absolute; left: 74px; right: 86px; top: 495px; display: flex; padding: 22px 22px; }
+  #nexus .row { flex: 1; display: block; padding: 0; font-size: 15px; }
+  #nexus .row + .row { border-top: 0; }
+  #nexus .row span { display: block; }
+  #nexus .row span + span { margin-top: 8px; }
+
+  /* icon: 256 x 256 */
+  #icon { width: 256px; height: 256px; clip-path: polygon(0 0, 214px 0, 256px 42px, 256px 256px, 42px 256px, 0 214px); }
+  #icon .corner { width: 26px; height: 26px; border-width: 0; }
+  #icon .corner.tl { left: 20px; top: 20px; border-left-width: 5px; border-top-width: 5px; }
+  #icon .corner.br { right: 20px; bottom: 20px; border-right-width: 5px; border-bottom-width: 5px; }
+  #icon .title { position: absolute; left: 0; right: 0; top: 60px; text-align: center; font-size: 92px; }
+  #icon .sub { position: absolute; left: 0; right: 0; top: 168px; text-align: center; font: 700 26px var(--mono); color: var(--cyan); letter-spacing: .06em; }
+</style>
+</head>
+<body>
+<script>
+  // Which image: ?kind=banner, social, nexus or icon (or the same as the URL's hash).
+  const kind = new URLSearchParams(location.search).get('kind') || location.hash.slice(1) || 'banner';
+  const map = `
+    <div class="map">
+      <div class="m"><span class="d">C:</span><span class="a">→</span><span class="u">pfx/drive_c</span></div>
+      <div class="m"><span class="d">S:</span><span class="a">→</span><span class="u">~/.steam</span></div>
+      <div class="m"><span class="d">Z:</span><span class="a">→</span><span class="u">/</span><span class="ok">OK</span></div>
+    </div>`;
+  const rows = `
+    <div class="row"><span>Check</span><span class="g">Proton, runtime, scripts</span></div>
+    <div class="row"><span>Paths</span><span class="c">Windows and Linux</span></div>
+    <div class="row"><span>Logs</span><span class="y">RED4ext to REDnode</span></div>`;
+  const text = (kicker) => `
+    <div class="text">
+      <div class="kicker">${kicker}</div>
+      <div class="title">Proton<b>Tools</b></div>
+      <div class="tag">REDnode on Linux. Check your setup, find every file, read the logs.</div>
+      <div class="rule"></div>
+    </div>`;
+  const art = {
+    banner: `${text('// REDnode app pack · Cyberpunk 2077 on Linux')}${map}<div class="panel">${rows}</div>`,
+    social: `${text('// REDnode app pack · Cyberpunk 2077 on Linux')}${map}<div class="panel">${rows}</div>`,
+    nexus: `${text('// REDnode app pack · Cyberpunk 2077 on Linux')}${map}<div class="panel">${rows}</div>`,
+    icon: `<div class="title">P<b>T</b></div><div class="sub">Z: → /</div>`,
+  }[kind];
+  document.body.innerHTML = `<div id="${kind}" class="art"><div class="corner tl"></div><div class="corner br"></div>${art}</div>`;
+</script>
+</body>
+</html>

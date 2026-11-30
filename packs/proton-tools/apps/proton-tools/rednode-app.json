@@ -1,0 +1,22 @@
+{
+  "id": "proton-tools",
+  "name": "Proton Tools",
+  "version": "0.1.0",
+  "author": "Edgemodders",
+  "description": "For players and modders running the game under Proton on Linux: Check (Proton, the prefix's Visual C++ runtime, RED4ext, redscript and Codeware, REDnode's drawing path, REDbridge, with a report to copy), Paths (every folder in its Windows and Linux form, the prefix's drives, a converter), Logs (RED4ext, redscript and REDnode's logs) and Modding from Linux (the fixes and commands, filled in with this machine's paths). It only reads. Part of REDnode Proton Tools.",
+  "entry": "index.html",
+  "service": "service.mjs",
+  "kind": "window",
+  "width": 960,
+  "height": 640,
+  "anchor": "center",
+  "x": 0,
+  "y": 0,
+  "open": false,
+  "resizable": true,
+  "minWidth": 720,
+  "minHeight": 420,
+  "requires": {
+    "rednode": ">=0.75.0"
+  }
+}

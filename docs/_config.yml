@@ -69,6 +69,8 @@ nav:
     url: /admin-tools.html
   - title: UI Tools
     url: /ui-tools.html
+  - title: Proton Tools
+    url: /proton-tools.html
   - title: Shared keys
     url: /keys.html
   - title: Localization
