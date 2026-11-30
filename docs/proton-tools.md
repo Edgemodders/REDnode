@@ -1,8 +1,8 @@
 # Proton Tools
 
-**REDnode Proton Tools** is an optional app pack for players and modders who run Cyberpunk 2077 under Proton on Linux. Its one app, **Proton Tools**, checks the setup from inside the game, shows every folder in its Windows and Linux form, reads the logs, and gives the Linux fixes with the machine's own paths. It is its own download on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40102) (once released) and the GitHub release, beside REDnode. Its source lives in this repo at [`packs/proton-tools/`](https://github.com/Edgemodders/REDnode/tree/proton/packs/proton-tools); its Nexus page source, with the full Proton setup for REDnode, is in `packs/proton-tools/nexus/`.
+**REDnode Proton Tools** is an optional app pack for players and modders who run Cyberpunk 2077 under Proton on Linux. Its one app, **Proton Tools**, checks the setup from inside the game, shows every folder in its Windows and Linux form, reads the logs, and gives the Linux fixes with the machine's own paths. It is its own download on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40102) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases), beside REDnode. Its source lives in this repo at [`packs/proton-tools/`](https://github.com/Edgemodders/REDnode/tree/main/packs/proton-tools); its Nexus page source, with the full Proton setup for REDnode, is in `packs/proton-tools/nexus/`.
 
-> **Not released yet.** Built on 2026-11-29 on the `proton` branch, after [LX0](linux.md#lx0-results-2026-11-29) showed REDnode 0.75.0 running under Proton as it is. **Its in-game test passed the same day** (below). It only reads: it changes nothing in the game, the prefix or the system.
+> **Released:** Proton Tools 0.1.0 on 2026-11-30, with REDnode 0.81.0 (it needs REDnode 0.75.0 or later). Built on 2026-11-29 on the `proton` branch, after [LX0](linux.md#lx0-results-2026-11-29) showed REDnode 0.75.0 running under Proton as it is; **its in-game test passed the same day** (below). It only reads: it changes nothing in the game, the prefix or the system.
 
 ## Setting up REDnode under Proton
 

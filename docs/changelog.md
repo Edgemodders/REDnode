@@ -14,12 +14,32 @@ How to keep it:
 
 ### New
 
+- Places by name (#63, for EDGEmobile): `world.place({ nodeRef })` or `world.place({ journal })` says where a place is, by its world node reference (`"#name"` as quest files give it, `"$/…"`, or its hash) or a journal entry's path such as `points_of_interest/safehouses/judys_apartment`, even far from V: the running game gives the place while its node is streamed in, the world's cooked map pins (read through REDbridge) otherwise. `game.player.teleport({ journal })` moves V there, and the MCP tools `world_place` (read only) and `game_teleport` with `journal` do the same for assistants.
+- Every game function that takes a `NodeRef` now takes one as a string, `"#name"`, `"$/…"` or its hash, hashed as the game hashes it; before, every such call was refused, `game.player.teleport({ nodeRef })` and MCP `game_teleport` with `nodeRef` included.
+
+## 0.81.0 (2026-11-30)
+
+<!-- nexus
+New: world.bones reads the live pose of a skeleton (bones, parents, transforms); MCP world_bones for assistants
+New: V as an actor: world.useWorkspot("player") plays a workspot on V, written ones too; V is given back at the end
+New: MCP window_places says where each overlay window is on the screen, to crop game_image
+New: Edit in the Mod Manager opens a mod in an editor, such as the new Mod Editor for REDnode pack
+Changed: under Proton, far fewer overlay processes: 2.6 GB instead of 8.7 GB in our test
+Changed: Get REDbridge works under Proton, with REDbridge's self-contained build
+Changed: the Console is resizable, and asks before closing while its TweakDB changes are in place
+Changed: a mod switched on takes the keyboard, and the Mod Manager's search has it as it opens
+Fixed: a crashed overlay page loads again instead of staying blank
+Fixed: when solo mode ends, the windows it hid come back above the full-screen app (#65)
+Fixed: an AIPositionSpec built through api holds its place, so the game's move commands work
+Other: new optional packs: Proton Tools for REDnode and Mod Editor for REDnode
+-->
+
+### New
+
 - `world.bones(entity, { components, bones, space })` reads the live pose of an entity's skeleton: each bone's name, parent and rig, its model-space transform as the game holds it, its transform relative to its parent, and with `bind: true` its rig's bind pose, the deformation helpers included (#62, for REDcode). The MCP tool `world_bones` reads it for assistants.
 - V as an actor (#47, for REDcode's Animation Tools and EDGEdir): `world.useWorkspot("player", { workspot })` plays a workspot on V, the game's own player workspots or one written with `world.writeWorkspot` on V's skeleton, and `world.jumpWorkspot`, `world.stopWorkspot` and `world.workspotState` take `"player"` too. V is given back when the workspot ends, at `stopWorkspot`, and when the package stops. Experimental: `tier` raises V's scene tier while it plays, so the player cannot walk V out of it.
 - The MCP tool `window_places` (#64, for EDGEweb's Screenshot Dossier) says where each open overlay window is on the screen, front to back: its id, title, package, layer, whether it shows and what hides it, and its box in page pixels, in the game's pixels and as a share of the screen, to cut a window out of `game_image`. Every page lists what it draws inside its box, its `rn-window` panels (and the launcher's tab) with their boxes, and `drawn`, the box round the shown ones, which is the box to crop by. Packages with the `mcp` permission read it through `kernel.mcp()`.
 
-- Places by name (#63, for EDGEmobile): `world.place({ nodeRef })` or `world.place({ journal })` says where a place is, by its world node reference (`"#name"` as quest files give it, `"$/…"`, or its hash) or a journal entry's path such as `points_of_interest/safehouses/judys_apartment`, even far from V: the running game gives the place while its node is streamed in, the world's cooked map pins (read through REDbridge) otherwise. `game.player.teleport({ journal })` moves V there, and the MCP tools `world_place` (read only) and `game_teleport` with `journal` do the same for assistants.
-- Every game function that takes a `NodeRef` now takes one as a string, `"#name"`, `"$/…"` or its hash, hashed as the game hashes it; before, every such call was refused, `game.player.teleport({ nodeRef })` and MCP `game_teleport` with `nodeRef` included.
 - `tweakdb.changes()` lists a package's own TweakDB changes still in place, which REDnode undoes when the package stops, so a package can warn the player before it closes.
 - **Edit** in the Mod Manager's details opens a mod in an installed editor: any package that provides the `mod-editor` role and exports `edit` from its service file, such as the new **Mod Editor for REDnode** pack.
 - New `admin` calls, for packages the player allowed `admin` (the Mod Editor): `admin.packages()` lists every package with its folder, `admin.setDebug(id, on)` is a package's Debug switch, `admin.inspect(id, "mod" | "page")` opens its Node debugger or its window's DevTools, and `admin.log(id)` and `admin.onLog(fn)` read the mod log.

@@ -6,7 +6,7 @@ title: Mod Editor
 
 **Mod Editor for REDnode** is an optional app pack (`packs/mod-editor`, released on its own Nexus page) for writing REDnode mods inside the game: a code editor for a mod's page and its Node mod, with save to run, the debugger a button away, and REDnode's and the game's APIs searchable beside it, with completion as you type. Asked for by the owner on 2026-11-30, to release with the Proton Tools pack.
 
-Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). ME2 to ME4 are planned.
+Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). **Released:** Mod Editor 0.1.3 on 2026-11-30, with REDnode 0.81.0, on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40125) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases). ME2 to ME4 are planned.
 
 ## Plan (agreed with the owner on 2026-11-30)
 
@@ -31,7 +31,7 @@ Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor
 | Apps | **Mod Editor** (`mod-editor`) and **API Docs** (`api-docs`) |
 | Permission | `admin`, as the UI Workbench has: it changes other packages' files and restarts them |
 | Needs | REDnode 0.80.0 or later (the host parts below) |
-| Release | `"unreleased": true` until its tests pass; released in the same run as Proton Tools, on its own Nexus page (the owner makes it) |
+| Release | Released on 2026-11-30 (pack 0.1.3) in the same run as Proton Tools and REDnode 0.81.0, on its own Nexus page, mod 40125 |
 
 ### Phases
 

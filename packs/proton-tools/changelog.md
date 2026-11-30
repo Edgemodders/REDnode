@@ -4,6 +4,8 @@ What changed in each release of the Proton Tools pack, for its Nexus page and it
 
 ## Unreleased
 
+## 0.1.0 (2026-11-30)
+
 <!-- nexus
 Needs: REDnode 0.75.0 or later, game 2.5 under Proton
 New: Proton Tools, opened from REDnode's launcher (F10): Check, Paths, Logs and Modding from Linux

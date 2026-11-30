@@ -7,5 +7,11 @@
     "modManager": true,
     "archivePrevious": true,
     "description": "Proton Tools for REDnode {version}: Check, Paths, Logs and Modding from Linux, for Cyberpunk 2077 under Proton. Needs REDnode 0.75.0 or later, on game 2.5."
+  },
+  "mod": "14315126037670",
+  "pulled": {
+    "sha256": "49add62a2bfb2b76b0c51c54ff2cace4e8d802c2826264e5e1655e5284866ccb",
+    "at": "2026-11-30T23:03:27.620Z",
+    "version": "1.0"
   }
 }
