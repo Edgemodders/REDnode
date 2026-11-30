@@ -509,6 +509,18 @@ export const NOTES = {
     tryThis: ['Press Write V\'s workspot, Play on V, then Jump: wave.', 'Press Camera on, then V\'s third-person body on.'],
     preview: 'The preview\'s game has no player or REDbridge, so the buttons log a failure here: the app is meant for the game.',
   },
+  'v-phone-test': {
+    group: 'tests',
+    summary: 'V takes out a phone and looks at it: the game\'s crowd clip with a phone, played on V herself in first person, to see where the camera looks (for EDGEmobile\'s Chooms).',
+    teaches: ['world.writeWorkspot', 'world.useWorkspot', 'world.stopWorkspot', 'world.workspotState', 'game.player.body', 'ui.select', 'ui.toggle'],
+    how: [
+      '**Write the phone workspots** writes the crowd clip `stand__2h_on_sides__01__wait_long__01` twice, on V\'s own skeleton and on the NPC rig. The clip\'s own events put `Items.crowd_cellphone` in the hand at about 4.1 s and take it away at 22 s.',
+      '**Play on V** calls `world.useWorkspot("player", { workspot, camera, tier })` with the chosen version, or one of the game\'s own phone workspots, and a clock counts the seconds to the phone.',
+      '**Stop** gives V back.',
+    ],
+    tryThis: ['Press Write the phone workspots, then Play on V, and watch where the camera looks at about 4 s.'],
+    preview: 'The preview\'s game has no player or REDbridge, so the buttons log a failure here: the app is meant for the game.',
+  },
   'actor-spike': {
     group: 'tests',
     summary: 'Can V act out an animation? Play the game\'s own player workspots on V through a device at V\'s feet, switch V\'s third-person body on, or spawn a photo mode copy of V in V\'s clothes and play it there (#47\'s spike, for EDGEdir).',
