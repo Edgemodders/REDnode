@@ -1391,6 +1391,24 @@ Asked for by the owner on 2026-11-29 ("Please build 47 now"), for REDcode's Anim
 | 2026-11-29, dev PC, 0.78.0 | Partly passed: 1 to 8 and 12 to 14 passed. The spawned camera with V's third-person body gives a third-person view (V whole, with a head, waving; the view moves round V; first person comes back). Steps 9 to 11 could not tell what the tiers do: the tier read said 1 at every tier (it read the blackboard's `SceneTier`, not `HighLevel`); tiers 4 and 5 jiggled the camera slightly. Step 12 gave V back, but the device was removed 2 s first. Step 15 runs in REDcode's hand tests. Both fixed in 0.78.1; retest in [world.md](world.md#v-as-an-actor-retest-0781) |
 | 0.78.1 retest | Not run yet (6 steps) |
 
+## Solo's end and window places (#65, #64; 0.79.0)
+
+Built on 2026-11-29 at EDGEweb's nightly ask on open requests. #65 (EDGEbuilder): when solo mode ends, the package that had it goes to the back of the app layer (the plugin's new `window.back`), so the windows it hid come back above it and take clicks at once. #64 (EDGEweb's Screenshot Dossier): the read-only MCP tool `window_places` gives each window's box on the screen, front to back, with what hides it, and a full-screen page's `rn-window` panels.
+
+Steps (Layers test 0.2.0 fills the screen with a tint while solo is on; Claude drives step 4):
+
+1. F10. In the Mod Manager, select **Layers test** and allow **solo mode** (its permission switch), and switch it on. Open the **UI kit** sample from the launcher, and drag it to the middle of the screen.
+2. Press **Solo on** in Layers test: the UI kit window goes, a tint covers the screen.
+3. Press **End** beside the launcher's tab (the "SOLO" one). Expect: the UI kit window shows again, and a drag on its title bar moves it; buttons in it press. Before 0.79.0 it came back under Layers test's full-screen page.
+4. Leave the UI kit window, Layers test and the launcher open. Claude calls MCP `window_places` and `game_image` with `overlay: true`, and cuts the UI kit window out by its `share` box. Expect: the cut is the UI kit window, edge to edge, with the game showing through; the launcher and Layers test are listed too, front to back, tools first; Layers test is `"fill": "screen"` with its panel's box.
+5. Optional, with EDGEbuilder: Edit on, solo on, open UI Workbench, end solo in the launcher. Expect: a drag on UI Workbench's title bar moves it, not a world object.
+
+Checked outside the game: a mock game (scratchpad `w64/run.sh`, 20 checks; a stand-in plugin keeping the window order as windows.cpp does) on the dev host: one `window.back` with the solo package's window when solo ended, it at the back of the app layer, the tool layer on top; `window_places` through a package's `kernel.mcp()` during solo (a hidden window says `solo mode`) and after (front order, tools first, a plain window's box in all three units, not rolled up, a full-screen page's two panels with their screen boxes, one rolled up). The plugin builds and its unit tests pass.
+
+| Run | Result |
+|---|---|
+| Not run yet | |
+
 ## The launcher closes, the Mod Manager's search (0.77.0)
 
 Asked for by the owner on 2026-11-28. A click on a package's name in the launcher closes the launcher and clears its filter. A package switched on from the launcher or the Mod Manager takes the keyboard when its first window opens (the host sends `window.front`, `takeKeysOnOpen` in main.js; a new window never took it before), and the Mod Manager focuses its search box when it starts.

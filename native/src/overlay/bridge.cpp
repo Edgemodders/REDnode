@@ -205,6 +205,8 @@ std::string Handle(const std::string& aJson, uint64_t aFrame)
         return Reply(id, "\"result\":{\"frame\":" + std::to_string(aFrame) + "}");
     if (method == "player.position")
         return PlayerPosition(id);
+    if (method == "windows.places")
+        return Reply(id, "\"result\":" + WindowPlacesJson());
     if (method == "audio.play")
         return AudioEvent(id, aJson, false);
     if (method == "audio.stopEvent")

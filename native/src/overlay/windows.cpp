@@ -33,6 +33,9 @@
 //                                         instead of leaving interactive mode; F10 still leaves
 //   {"cmd":"window.front","window":1}     to the front of its layer, focused in interactive mode
 //                                         (an app's key showed it)
+//   {"cmd":"window.back","window":1,"windows":[1,2]}   to the back of their layer, in the order they
+//                                         had among themselves, focus unchanged (solo mode ended, #65:
+//                                         the windows it hid come back above its package's)
 //   {"cmd":"window.drag","window":1,"regions":[x,y,w,h, ...]}   page pixels
 //   {"cmd":"window.size","window":1,"width":800,"height":500}   a resizable window's new size; its
 //                                         top-left corner stays, and "moved" answers where it is
@@ -216,6 +219,15 @@ std::string DescribePoint(float aX, float aY)
 void SortLayers()
 {
     std::stable_partition(g_windows.begin(), g_windows.end(), [](const Window& w) { return w.layer == 0; });
+}
+
+// To the back of their own layers, keeping their order among themselves and every other window's.
+void SendToBack(const std::vector<double>& aIds)
+{
+    std::stable_partition(g_windows.begin(), g_windows.end(), [&](const Window& w) {
+        return std::find(aIds.begin(), aIds.end(), double(w.id)) != aIds.end();
+    });
+    SortLayers();
 }
 
 // To the front of its own layer: a package's window never goes above a tool window.
@@ -489,6 +501,14 @@ void HandleWindowCommand(const std::string& aJson)
             if (w && !w->hud && !w->hidden && GetMode() == Mode::Interactive)
                 SetFocus(actions, front);
         }
+        else if (cmd == "window.back" && w)
+        {
+            std::vector<double> ids;
+            if (!json::Numbers(aJson, "windows", ids) || ids.empty())
+                ids.push_back(id);
+            SendToBack(ids);
+            w = Find(uint32_t(id));
+        }
         else if (cmd == "keys.lock" && w)
         {
             const bool escape = json::Bool(aJson, "escape", false);
@@ -759,6 +779,45 @@ std::vector<WindowView> SnapshotWindows()
         if (w.placed && !w.hidden && !(w.hideWith & state) && (w.onHud || !passive))
             out.push_back({w.id, w.x, w.y, w.width, w.height, w.atlas});
     }
+    return out;
+}
+
+std::string WindowPlacesJson()
+{
+    const Screen s = GetScreen();
+    const uint32_t state = GetUiState();
+    const Mode mode = GetMode();
+    const bool passive = mode == Mode::Passive;
+    char buf[320];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"screen\":{\"width\":%.1f,\"height\":%.1f,\"scale\":%.6f,\"backBufferWidth\":%.0f,"
+                  "\"backBufferHeight\":%.0f},\"mode\":\"%s\",",
+                  s.width, s.height, s.scale, s.backBufferWidth, s.backBufferHeight,
+                  mode == Mode::Interactive ? "interactive" : mode == Mode::Hidden ? "hidden" : "passive");
+    std::string out = buf;
+    std::scoped_lock lock(g_mutex);
+    out += "\"focus\":" + std::to_string(g_focus) + ",\"windows\":[";
+    bool first = true;
+    for (const auto& w : g_windows) // back to front
+    {
+        if (w.atlas)
+            continue;
+        // Why it is not drawn now, first reason only; null when it is drawn.
+        const char* why = !w.placed                   ? "\"not placed\""
+                          : w.hidden                  ? "\"hidden\""
+                          : (w.hideWith & state)      ? "\"game screen\""
+                          : (!w.onHud && passive)     ? "\"passive mode\""
+                          : mode == Mode::Hidden      ? "\"hidden mode\""
+                                                      : "null";
+        std::snprintf(buf, sizeof(buf),
+                      "%s{\"id\":%u,\"x\":%.1f,\"y\":%.1f,\"width\":%u,\"height\":%u,\"layer\":\"%s\",\"hud\":%s,"
+                      "\"shown\":%s,\"notShown\":%s}",
+                      first ? "" : ",", w.id, w.x, w.y, w.width, w.height, w.layer == 1 ? "tool" : "app",
+                      w.hud ? "true" : "false", std::strcmp(why, "null") == 0 ? "true" : "false", why);
+        out += buf;
+        first = false;
+    }
+    out += "]}";
     return out;
 }
 

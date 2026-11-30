@@ -16,6 +16,7 @@ How to keep it:
 
 - `world.bones(entity, { components, bones, space })` reads the live pose of an entity's skeleton: each bone's name, parent and rig, its model-space transform as the game holds it, its transform relative to its parent, and with `bind: true` its rig's bind pose, the deformation helpers included (#62, for REDcode). The MCP tool `world_bones` reads it for assistants.
 - V as an actor (#47, for REDcode's Animation Tools and EDGEdir): `world.useWorkspot("player", { workspot })` plays a workspot on V, the game's own player workspots or one written with `world.writeWorkspot` on V's skeleton, and `world.jumpWorkspot`, `world.stopWorkspot` and `world.workspotState` take `"player"` too. V is given back when the workspot ends, at `stopWorkspot`, and when the package stops. Experimental: `tier` raises V's scene tier while it plays, so the player cannot walk V out of it.
+- The MCP tool `window_places` (#64, for EDGEweb's Screenshot Dossier) says where each open overlay window is on the screen, front to back: its id, title, package, layer, whether it shows and what hides it, and its box in page pixels, in the game's pixels and as a share of the screen, to cut a window out of `game_image`. A full-screen page lists its `rn-window` panels with their boxes too. Packages with the `mcp` permission read it through `kernel.mcp()`.
 
 ### Changed
 
@@ -27,6 +28,7 @@ How to keep it:
 
 - An `AIPositionSpec` built by `api` (the target of the game's move commands, such as `AIMoveToCommand`'s `movementTarget`) now holds its place: REDnode sets it through the game's own `SetWorldPosition`. Filled by its fields alone it read as empty, and a person sent a move command left the world. An entity target is set through `SetEntity` and refused with a clear error if the game leaves it empty.
 - The UI kit, Perf, Game state, Layers test and Fill test samples have a ✕ close button in their title bars, as every other window has.
+- When solo mode ends, the windows it hid come back above the package that had it (#65). Before, they came back below it, so a full-screen package such as EDGEbuilder in Edit mode took the clicks meant for them.
 
 ## 0.75.0 (2026-11-26)
 

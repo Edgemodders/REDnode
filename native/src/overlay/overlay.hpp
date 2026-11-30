@@ -129,6 +129,9 @@ void SubmitRect(uint32_t aWindow, uint32_t aFullWidth, uint32_t aFullHeight, uin
                 uint32_t aHeight, const uint8_t* aPixels);
 void CloseAllWindows(); // host disconnected
 std::vector<WindowView> SnapshotWindows();
+// Every window's place, back to front, with the screen's size and scale, as JSON (#64; the bridge
+// method windows.places). Any thread.
+std::string WindowPlacesJson();
 bool TakeFrame(uint32_t aWindow, WindowFrame& aOut);
 // Input, called from the game window's thread. Positions in reference pixels.
 void OnMouseMove(float aX, float aY);

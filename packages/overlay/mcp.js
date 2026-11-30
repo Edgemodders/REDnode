@@ -305,6 +305,25 @@ function createMcp(host) {
     );
 
     mcp.registerTool(
+      'window_places',
+      {
+        title: 'Window places',
+        description:
+          'Where each open overlay window is on the screen, front to back: its id (as window_text and window_image take), title, package, layer, whether it shows now and what hides it (space, solo mode, app key, game screen, passive mode, hidden mode), focus, and its box in reference pixels, in the game\'s pixels and as a share of the screen, to cut it out of game_image with overlay: true. ' +
+          'A full-screen page ("fill": "screen") also lists its rn-window panels with their boxes. Needs the game running.',
+        inputSchema: {},
+        annotations: READ,
+      },
+      async () => {
+        try {
+          return text(await host.windowPlaces());
+        } catch (err) {
+          return fail(err.message);
+        }
+      },
+    );
+
+    mcp.registerTool(
       'window_image',
       {
         title: 'Window image',

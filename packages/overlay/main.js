@@ -876,6 +876,15 @@ function applySolo() {
   for (const w of windows.values()) sendJson({ cmd: 'window.hidden', window: w.id, hidden: windowHidden(w) });
 }
 
+// Solo mode of a package ended: the windows it hid come back above that package's (#65), so a
+// full-screen package's page (EDGEbuilder's Edit layer) does not take the clicks meant for them.
+// Its windows go to the back of the app layer, in their own order; the others keep theirs.
+function soloBehind(id) {
+  if (!connected) return;
+  const ids = windowsOfPackage(id).filter((w) => windowLayer(w) === 'app').map((w) => w.id);
+  if (ids.length) sendJson({ cmd: 'window.back', window: ids[0], windows: ids });
+}
+
 // ---------- spaces (O11) ----------
 //
 // Named sets of windows, like virtual desktops. The player switches the space (the
@@ -990,6 +999,80 @@ function moveToSpace(key, space) {
 }
 
 // What a window's title bar needs: the spaces, its own, and whether its package is on the HUD.
+// ---------- window places (#64) ----------
+//
+// Where each open window is on the screen, front to back, for an assistant or a package with the
+// mcp permission (MCP window_places) to cut one out of game_image with the overlay. The plugin
+// knows the boxes and their order (windows.places); the host adds the titles, packages, why one
+// is hidden, and a page's own rn-window panels (a full-screen page draws its windows itself).
+
+// Read in each page: its rn-window panels (page pixels), rolled up or hidden by an app's key.
+const PAGE_PANELS = `(() => [...document.querySelectorAll('rn-window')].map((e) => {
+  const r = e.getBoundingClientRect();
+  const cs = getComputedStyle(e);
+  return { title: e.getAttribute('title') || '', x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height),
+    rolled: e.hasAttribute('rolled'), shown: cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0 };
+}))()`;
+
+async function panelsOf(w) {
+  if (w.win.isDestroyed()) return [];
+  const wait = new Promise((resolve) => setTimeout(() => resolve(null), 500));
+  try {
+    return (await Promise.race([w.win.webContents.executeJavaScript(PAGE_PANELS, true), wait])) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function hiddenWhy(w, plugin) {
+  if (plugin !== 'hidden') return plugin;
+  if (appKeyHides(w)) return 'app key';
+  return soloOwner && soloHides(w) ? 'solo mode' : 'space';
+}
+
+async function windowPlaces() {
+  const p = await bridgeCall('windows.places', {});
+  const s = p.screen;
+  const box = (x, y, width, height) => ({
+    x, y, width, height,
+    // The same box in the game's own pixels, and as a share of the screen for a scaled picture.
+    pixels: { x: Math.round(x * s.scale), y: Math.round(y * s.scale), width: Math.round(width * s.scale), height: Math.round(height * s.scale) },
+    share: { x: +(x / s.width).toFixed(5), y: +(y / s.height).toFixed(5), width: +(width / s.width).toFixed(5), height: +(height / s.height).toFixed(5) },
+  });
+  const out = [];
+  for (const v of [...p.windows].reverse()) {
+    const w = windows.get(v.id);
+    if (!w || w.app.pins) continue;
+    const owner = ownerOf(w);
+    const panels = await panelsOf(w);
+    const fill = w.app.manifest.fill === 'screen';
+    out.push({
+      id: w.app.manifest.id,
+      title: w.app.manifest.name,
+      package: owner?.manifest.id ?? w.app.manifest.id,
+      front: out.length, // 0 is the top window: a click lands on the first shown one whose box holds it
+      layer: v.layer,
+      shown: v.shown,
+      ...(v.shown ? {} : { hiddenBy: hiddenWhy(w, v.notShown) }),
+      focused: p.focus === v.id,
+      space: spaceOf(w),
+      hud: v.hud,
+      ...box(v.x, v.y, v.width, v.height),
+      // A full-screen page's windows are drawn by the page: their boxes on the screen.
+      ...(fill && panels
+        ? { fill: 'screen', panels: panels.map((q) => ({ title: q.title, shown: q.shown, rolled: q.rolled, ...box(v.x + q.x, v.y + q.y, q.width, q.height) })) }
+        : {}),
+      ...(!fill && panels?.length ? { rolled: panels[0].rolled } : {}),
+    });
+  }
+  return {
+    screen: s,
+    mode: p.mode,
+    note: 'x, y, width, height are reference pixels (the pages\' own); pixels is the game\'s back buffer; share is a fraction of the screen, for a game_image of any width. Windows are listed front to back. A rolled-up window keeps its box, but draws only its title bar.',
+    windows: out,
+  };
+}
+
 function windowInfo(w) {
   const s = spaces();
   const owner = ownerOf(w);
@@ -1037,6 +1120,7 @@ function setSolo(id, on) {
     if (soloOwner !== id) return;
     soloOwner = null;
     log(`Solo mode of ${id} ended by the package`);
+    soloBehind(id);
   }
   applySolo();
   tellSolo(id, on);
@@ -1048,6 +1132,7 @@ function endSolo(why) {
   const id = soloOwner;
   soloOwner = null;
   log(`Solo mode of ${id} ended: ${why}`);
+  soloBehind(id);
   applySolo();
   tellSolo(id, false);
   notifyLauncher();
@@ -5922,6 +6007,7 @@ function mcpHost() {
       return w && !w.win.isDestroyed() ? w.win.webContents : null;
     },
     consoleOf: (id) => windowOfApp(id)?.console ?? null,
+    windowPlaces,
     call: bridgeCall,
     reloadArchives: (files, refresh) => reloadArchives({ mcp: true }, { files, refresh }),
     // H2c-b: the world near V, and spawns made by assistants.
