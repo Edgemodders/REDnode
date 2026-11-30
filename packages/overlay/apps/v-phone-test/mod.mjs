@@ -16,6 +16,14 @@ const SETS = {
   ma: 'base\\animations\\npc\\generic_characters\\male_average\\interactive_scene\\generic_male_average__stand__2h_on_sides__01.anims',
 };
 const PHONE = 'stand__2h_on_sides__01__wait_long__01';
+// V's own clip from the minor quest mq061: V takes a shard and looks at it (5.1 s), made on V's
+// skeleton, so the first person camera follows it. Its event at frame 37 equips Items.crowd_shard_a
+// to AttachmentSlots.WeaponRight, as the crowd's phone clip does with Items.crowd_cellphone.
+const SHARD = {
+  wa: 'base\\animations\\player\\interactive_scene\\mq061_00_take_shard__player_female.anims',
+  ma: 'base\\animations\\player\\interactive_scene\\mq061_00_take_shard__player_male.anims',
+};
+const SHARD_ANIM = 'mq061_00__stand__2h_on_sides__01__take_shard__01';
 const RIGS = {
   player: {
     wa: 'base\\characters\\entities\\player\\player_woman_skeleton.rig',
@@ -33,7 +41,7 @@ const GAME_WORKSPOTS = [
 ];
 
 const written = {}; // 'player' | 'npc' -> what world.writeWorkspot answered
-let choice = 'player';
+let choice = 'shard';
 let tier = 0;
 let follows = true;
 let busy = '';
@@ -87,6 +95,11 @@ const writeIt = () =>
       });
       say(`  ${on === 'player' ? "On V's skeleton" : 'On the NPC rig'}: ${written[on].path}${written[on].swap ? `, swapped in via ${written[on].swap.via}` : ''}`);
     }
+    written.shard = await world.writeWorkspot(`v_phone_shard_${body}`, {
+      rig: RIGS.player[body],
+      clips: [{ set: SHARD[body], anim: SHARD_ANIM, name: 'shard' }],
+    });
+    say(`  V's own shard clip (mq061): ${written.shard.path}${written.shard.swap ? `, swapped in via ${written.shard.swap.via}` : ''}`);
     status.set({ text: `Written for a ${body === 'wa' ? 'feminine' : 'masculine'} V. Choose how, then Play on V.`, tone: 'normal' });
     return `for a ${body} V`;
   });
@@ -121,6 +134,7 @@ ui.window({
     status,
     ui.row(ui.button('Write the phone workspots', writeIt)),
     ui.select('How', [
+      { value: 'shard', label: "V's own: take a shard and look at it (mq061, V's skeleton)" },
       { value: 'player', label: "The crowd's phone clip, written on V's skeleton" },
       { value: 'npc', label: "The crowd's phone clip, written on the NPC rig" },
       ...GAME_WORKSPOTS.map(([value, label]) => ({ value, label })),
@@ -136,4 +150,4 @@ ui.window({
     log,
   ],
 });
-say('V phone test 0.1.0 ready');
+say('V phone test 0.2.0 ready');

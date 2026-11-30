@@ -1,7 +1,7 @@
 {
   "id": "v-phone-test",
   "name": "V phone test",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Edgemodders",
   "description": "For EDGEmobile's Chooms: plays the crowd's clip in which a person takes out a phone and looks at it on V herself, in first person, to see where the camera looks. The clip is written as a workspot on V's own skeleton and on the NPC rig; the game's own phone workspots are offered too. Asks for the bridge and archives permissions, to write its workspots.",
   "main": "mod.mjs",
