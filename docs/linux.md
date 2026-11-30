@@ -105,8 +105,8 @@ On the Linux test PC under Proton Experimental 11, REDnode 0.81.0, the game in a
 | 2. Windows draw and answer | Passed: windows opened and closed, F10 modes, Quest test opened in play |
 | 3. `Mod processes:` | Passed: `shared [hello-mod, proton-tools, quest-test] 692 MB`, one entry |
 | 4. Memory | Passed: 2.6 GB, 4 processes |
-| 5. A mod set apart | Not run |
-| 6. Windows | Not run |
+| 5. A mod set apart | Passed (the player): Hello mod restarted in its own process and stayed so after a restart |
+| 6. Windows | Passed on the dev PC the same day: `A process per app page and per Node mod` (docs/testing.md) |
 
 What is left is the cost of each process, still about 600 MB: the 232 MB copy of the executable and the 330 MB block are as before; the saving is all in the count. A window or a shared mod no longer adds a process; a mod set apart still adds about 600 MB. Items 2 and 3 above are still open: the repacked executable would save about 230 MB in each of the 4 processes, about 0.9 GB more.
 
