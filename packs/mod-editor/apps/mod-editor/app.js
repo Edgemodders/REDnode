@@ -492,15 +492,18 @@ $('debug').addEventListener('click', async () => {
     }
     if (!cur.enabled) await admin.setOpen(cur.id, true);
     await admin.setDebug(cur.id, true);
-    status(`${cur.name} restarts with the debugger...`);
-    for (let i = 0; i < 40; i += 1) {
+    // The mod restarts in a process of its own, with Node's inspector: that can take a while.
+    const began = Date.now();
+    for (;;) {
       try {
         await admin.inspect(cur.id, 'mod');
         status(`${cur.name}'s debugger is open. Its window shows breakpoints, the console and the call stack.`);
         break;
       } catch (err) {
-        if (i === 39) throw err;
-        await wait(250);
+        const waited = Math.round((Date.now() - began) / 1000);
+        if (waited >= 45) throw new Error(`${cur.name}'s inspector did not start within 45 s (${err.message}). Its Debug switch is on: open the debugger from the Mod Manager once it runs.`);
+        status(`${cur.name} restarts with the debugger... ${waited} s`);
+        await wait(500);
       }
     }
     await readPackages();

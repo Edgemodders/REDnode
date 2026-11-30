@@ -25,6 +25,7 @@ How to keep it:
 ### Changed
 
 - `admin.restartTask` also reloads the package's page when its window is open, so a saved change to a page app shows with hot reload off.
+- The Mod Manager's **In the game** for a mod's Node debugger brings it to the front when it is open already, behind other windows.
 - The Console is resizable (520 x 300 at the least), and its ✕ asks before closing while TweakDB changes made from it are in place, since closing undoes them: **Close and undo** or **Keep open**.
 - A click on a package's name in the launcher closes the launcher after it, and clears its filter.
 - A package switched on from the launcher or the Mod Manager takes the keyboard when its window opens, and the Mod Manager's search box has the keyboard when it opens, so typing at once searches. Keys stayed with the launcher before.

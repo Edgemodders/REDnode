@@ -80,7 +80,7 @@ REDnode 0.80.0 and the pack's Mod Editor (copied by hand into the game's apps fo
 5. Type `const = ;` on a new line. Expect: a red wavy line there, and "mod.mjs line N: Unexpected token" under the log's head. Delete it again and save.
 6. Press **New mod**, choose **Page app**, name it `My first mod`, press **Make it**. Expect: a "My first mod" window opens in the game, the editor shows its `index.html`, and **Run** and **Stop** switch it on and off.
 7. Open `app.js` of My first mod, change "Where is V?" handling or any text in `index.html`, press Ctrl+S. Expect: its window reloads with the change.
-8. Open Hello mod again from the list and press **Debug**. Expect: the Node debugger opens in the game. Press **Debug off**: it closes and the mod runs as before.
+8. In the Mod Editor, open Hello mod again from its list and press the Mod Editor's own **Debug** button, at the top right of its toolbar (not the Mod Manager's Debug switch, which only turns Debug on). Expect: the status line counts while the mod restarts, then the Node debugger opens in the game by itself. Press **Debug off** in the Mod Editor: the debugger closes and the mod runs as before.
 9. Make a change, don't save, and press the Mod Editor's ✕. Expect: it asks first; **Keep editing** keeps it open.
 
 After the test, delete `Documents\REDnode\Mods\hello-mod` (or keep it: it runs instead of the installed Hello mod until it is deleted).

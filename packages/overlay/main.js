@@ -4369,7 +4369,11 @@ function openNodeDebugger(id, where) {
   }
   const key = nodeDebuggerKey(id);
   const open = windowOfApp(key);
-  if (open && open.app.inspector === info.inspector) return;
+  if (open && open.app.inspector === info.inspector) {
+    // Already open: to the front, where the player is looking (the Mod Editor's Debug, the Mod Manager's In the game).
+    if (connected) sendJson({ cmd: 'window.front', window: open.id });
+    return;
+  }
   if (open) closeApp(key); // the mod restarted: its inspector has a new address
   openApp({
     manifest: {
