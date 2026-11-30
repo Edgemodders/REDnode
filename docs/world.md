@@ -2724,6 +2724,23 @@ Steps 3 to 5, 7, 8 and 15 walk a person and wait for 0.76.2; steps 10 to 14, 16 
 
 For EDGEdir (#50): a walk to a mark works; give the mark as an entity to stop short of it; a "face V at the end" needs a turn after the walk, not the facing target.
 
+**Fourth run, 2026-11-30** (dev PC, REDnode 0.80.0, Scene spike 0.1.2, a feminine V), steps 7 to 16; read with the mods log:
+
+| Step | Result |
+|---|---|
+| 7 | Ran (the owner gave no note on it): out of the workspot in 2911 ms with the fast exit, first step 680 ms after the walk, 7.15 m in 6.8 s (Pace was still Run; top 2.0 m/s), back in the workspot 251 ms after the walk, 0.00 m from where it ended. Whether there was a T pose or a pause is not yet said |
+| 8 | Passed as a finding: he stays in the workspot. The move command sat `Enqueued` for the whole 60 s and never ran; he never stepped. A walk sent during a workspot waits, so a scene must stop the workspot first (step 7's order) |
+| 9b | **Not run**: step 8's walk held the app for its 60 s, so **Stop, move, play again** was refused ("Walk while in the workspot is still running"), as were the presses before it. What the owner saw was the workspot from step 8 going on. Retest: press **Stop the walk** after step 8, or wait for its last line |
+| 10 | Passed: a plain person spawned with no workspot played `stand` and `crossed` through a bare device at his feet (`PlayInDeviceSimple` answers null; in the workspot after 200 ms), and the stop took him out and removed the device. **A brief T pose before each clip change** (the owner's later note); unverified whether only at a clip's first play, as in #46's runs, or at every jump |
+| 11 | Partly passed: the hold stops the game's people (an `outcast__wa_default_05` woman, then an `outcast__ma__ow__follower_03` man) at once and the device's workspot reads as running on them (176 to 214 ms), but the owner saw them only stand: no arms crossed on **Directed: crossed** (unverified: crowd people may animate through the crowd system and not the workspot). **Directed: stop** was not pressed for them (no log line); they were let go by **Remove everything** |
+| 12 | **Passed: no crash.** The cutscene copy (`Character.TPP_Player_Cutscene_Female`) looks exactly like V: face, hair and body. So a copy of V works by record; #47's crash belonged to the photo mode puppet's route |
+| 13 | The copy already wore V's outfit before **Dress the copy**: the cutscene copy takes V's clothes as well as V's look. The six preview items went on with no change to see, so dressing is not needed |
+| 14 | Passed: the copy plays the clips through a device (`stand`, `crossed`, the stop) |
+| 15 | **Not run on the copy**: the log shows **Walk to the target** for the walker, who was still in step 8's workspot (so `Enqueued` for 60 s again, 2.64 m to go), not **Walk the copy to the target**. Retest |
+| 16 | The `No_Impostor` copy spawned as a naked body with no arms and no head: it lacks the parts the plain record has. Use `TPP_Player_Cutscene_Female`/`_Male` |
+
+What it settles: a copy of V for scenes is the cutscene record, spawned plain, with no dressing; a directed person needs no workspot of their own, though clip changes show a T pose; a walk needs the workspot stopped first. Left: 9b, 15 (does the copy walk), step 7's look, and whether the game's crowd people can be directed at all.
+
 ## Scene format 3 read (#51 step 1; 0.74.0)
 
 EDGEbuilder writes scene format 3 for a scene that changes the game's own world: format 2's objects, unchanged, plus a `worldEdits` list (its [scene format](https://edgemodders.github.io/EDGEbuilder/scene.html#format-3-draft-world-edits), a draft until EDGEbuilder pins it). REDnode's reader refused format 3 before (`scene format 3 is newer than REDnode reads (1 and 2)`). Built on 2026-11-25 in REDnode 0.74.0, step 1 of #51 as asked:
