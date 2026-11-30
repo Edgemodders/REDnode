@@ -1,6 +1,30 @@
 # Linux and Proton
 
-Status: **a plan, not scheduled.** Asked for by the owner on 2026-11-13: REDnode and EDGEkit working on Linux, with the game under Proton. Nothing here has been tried in the game. The only Linux work so far is REDbridge's spike of 2026-11-06, under WSL with no game (REDbridge's [Linux page](https://github.com/Edgemodders/REDbridge/blob/main/docs/linux.md)). Every "likely" below is unverified.
+Status: **LX0 passed in game on 2026-11-29** (below): REDnode 0.75.0's Windows player zip runs under Proton as it is, overlay host included (route A). Work goes on the `proton` branch until in-game tests pass. Asked for by the owner on 2026-11-13: REDnode and EDGEkit working on Linux, with the game under Proton. REDbridge's part: its [Linux page](https://github.com/Edgemodders/REDbridge/blob/proton/docs/linux.md) on its `proton` branch (the whole probe passes under Proton in the game's prefix, textures included). The tables after LX0's results are the plan as written before it; LX0 answers several of their "likely"s.
+
+## LX0: results (2026-11-29)
+
+| | |
+|---|---|
+| Machine | Pop!_OS 22.04 (glibc 2.35), 1920 x 1200, Steam as a Flatpak |
+| Game | 2.5 (Steam build 26161058), Proton Experimental 11.0 (20261123b) |
+| Installed | RED4ext 1.31.1, redscript 0.5.32, Codeware 1.21.6, REDnode 0.75.0 player zip with REDswap 1.0.3, unchanged |
+| Launch option | `WINEDLLOVERRIDES="winmm,version=n,b" %command%` |
+
+| Step | Result |
+|---|---|
+| RED4ext | First failed with **error 998** ("No access to memory location") and an empty log: Proton's prefix carries Visual C++ runtime 14.28 (2020), too old. Fixed by Microsoft's `vc_redist.x64.exe` (14.44) run in the game's prefix with Proton's own wine. A known Proton issue, not REDnode's |
+| redscript | redscript **1.0.2 failed** on Codeware 1.21.6's `Codeware.Global.reds` (`OVERRIDE_RETURN_TYPE_MISMATCH` on `GetInnerNode`); **0.5.32**, the version REDnode was tested with on 2.5, compiles everything. Likely the same on Windows (unverified) |
+| Plugins | Codeware, REDnode and REDswap load; RTTI ready (12,132 types) |
+| Overlay host (Electron) | **Starts inside Proton**: started by the plugin, connected on `\\.\pipe\rednode-overlay`, launcher and Welcome opened. Route A works with no change |
+| Drawing | **The GPU path works** (textures shared and reused), which the plan below expected to fail; no `render=cpu` needed. The overlay costs about 0.1 ms CPU a frame, the game ran near 100 fps |
+| Input | F10 cycles passive, interactive and hidden; presses reach windows (themes, Mod Manager, Welcome closed); the arrow drawn every frame |
+| In a save | The overlay over gameplay, F10, passive mode giving the mouse back, and the HUD samples reading the game all worked (the owner: "it all works") |
+| Not tried | A sound (no sample with one was switched on), REDbridge from the Mod Manager (its install needs `tar.exe` or PowerShell, which the prefix lacks, and .NET by PowerShell; see REDbridge's Linux page) |
+
+Paths seen: the host's files land in the prefix (`C:\users\steamuser\AppData\Local\REDnode\editor.json`), and Proton names the Steam library `S:` (the game at `S:\steamapps\common\Cyberpunk 2077`).
+
+What a Proton player needs beyond the Windows steps: the launch option, Visual C++ 2022 in the prefix, and redscript 0.5.32 while redscript 1.0 rejects Codeware.
 
 ## The short answer
 
