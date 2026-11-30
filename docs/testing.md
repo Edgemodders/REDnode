@@ -1420,7 +1420,7 @@ Order item 5, built on 2026-11-30 (docs/overlay.md, "Console: resizable, and a q
 | Run | Result |
 |---|---|
 | Mock game, 2026-11-30, by Claude | **Pass**: 11 checks (scratchpad `con/run.sh`) |
-| In the game | Not run |
+| In the game, laptop, 2026-11-30, REDnode 0.80.0 | **Pass**: all 5 steps |
 
 ## Solo's end and window places (#65, #64; 0.79.0)
 
