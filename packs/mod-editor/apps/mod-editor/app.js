@@ -21,10 +21,18 @@ const status = (text, bad = false) => {
   $('status').classList.toggle('bad', bad);
   if (text) console.log(`[mod-editor] ${text}`);
 };
-const needsAdmin = (err) =>
-  /admin permission/.test(err?.message ?? '')
-    ? 'The Mod Editor needs the admin permission: allow it in the Mod Manager (Mod Editor, Permissions), then open it again.'
-    : err?.message ?? String(err);
+const ADMIN_NOTE =
+  'The Mod Editor needs the admin permission: allow it in the Mod Manager (Mod Editor, Permissions), then open it again.';
+const needsAdmin = (err) => {
+  if (!/admin permission/.test(err?.message ?? '')) return err?.message ?? String(err);
+  // Said in the middle too, where the player looks, since without it the mod list stays empty.
+  const empty = $('empty')?.firstElementChild;
+  if (empty) {
+    empty.textContent = ADMIN_NOTE;
+    empty.classList.add('bad');
+  }
+  return ADMIN_NOTE;
+};
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- state ----------

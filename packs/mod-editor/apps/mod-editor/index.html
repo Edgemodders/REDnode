@@ -53,6 +53,8 @@
   #log .warn { color: var(--rn-accent); }
   #status { font: 11px var(--rn-mono); color: var(--rn-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #status.bad { color: var(--rn-danger); }
+  #empty p { margin: 0; max-width: 640px; }
+  #empty p.bad { color: var(--rn-danger); }
   #error { font: 11px var(--rn-mono); color: var(--rn-danger); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* New mod */
   #newBox { display: none; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--rn-accent);
@@ -109,7 +111,7 @@
       <div class="work">
         <div id="tabs"></div>
         <div class="split" id="split">
-          <div id="editor"><div id="empty">Open a mod from the list above, press <b>New mod</b>, or press <b>Edit</b> on a mod in the Mod Manager.</div></div>
+          <div id="editor"><div id="empty"><p>Open a mod from the list above, press <b>New mod</b>, or press <b>Edit</b> on a mod in the Mod Manager.</p></div></div>
           <div id="splitter" title="Drag to size the log"></div>
           <div class="logbox">
             <div class="head"><span>LOG</span><span class="grow" id="error"></span><button class="mini" id="clearLog" title="Empty the log here (REDnode's Mod log keeps it)">Clear</button></div>
