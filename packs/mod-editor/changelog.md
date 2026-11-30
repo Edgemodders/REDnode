@@ -4,6 +4,19 @@ What changed in each release of the Mod Editor pack, for its Nexus page and its 
 
 ## Unreleased
 
+## 0.1.3 (2026-11-30)
+
+<!-- nexus
+Needs: REDnode 0.80.0 or later, game 2.5
+New: Mod Editor, from REDnode's launcher (F10) or Edit in the Mod Manager: edit a REDnode mod's files in the game
+New: errors as you type in JavaScript and JSON, underlined where they go wrong
+New: Save runs the change: a running mod restarts and its window reloads; Run and Stop switch it on and off
+New: Debug opens a Node mod's debugger in the game; Inspect page opens DevTools for its window
+New: the mod's own log, live, under the editor
+New: New mod makes a working page app, Node mod, HUD widget or service from a template
+New: an installed mod is copied to Documents\REDnode\Mods before editing, so its own files stay as they are
+-->
+
 ### New
 
 - **Mod Editor**, opened from REDnode's launcher (F10) or with **Edit** on a mod in the Mod Manager: a code editor for a REDnode mod's files (JavaScript, HTML, CSS, JSON), with each mod's files in a tree and open files in tabs.
