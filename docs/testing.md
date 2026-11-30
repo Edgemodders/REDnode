@@ -1391,6 +1391,22 @@ Asked for by the owner on 2026-11-29 ("Please build 47 now"), for REDcode's Anim
 | 2026-11-29, dev PC, 0.78.0 | Partly passed: 1 to 8 and 12 to 14 passed. The spawned camera with V's third-person body gives a third-person view (V whole, with a head, waving; the view moves round V; first person comes back). Steps 9 to 11 could not tell what the tiers do: the tier read said 1 at every tier (it read the blackboard's `SceneTier`, not `HighLevel`); tiers 4 and 5 jiggled the camera slightly. Step 12 gave V back, but the device was removed 2 s first. Step 15 runs in REDcode's hand tests. Both fixed in 0.78.1; retest in [world.md](world.md#v-as-an-actor-retest-0781) |
 | 0.78.1 retest | Not run yet (6 steps) |
 
+## Get REDbridge after the Proton merge (#66)
+
+Another session's `proton` branch, merged on 2026-11-29 at the owner's word: under Proton, Get REDbridge takes REDbridge's self-contained zip and unpacks it with REDnode's own zip reader; a REDbridge carrying its own .NET starts with no .NET check, on Windows too. On Windows, `tar.exe` still unpacks the usual zip.
+
+Steps in the game, on Windows (REDnode 0.79.0 or later; the Mod Manager's button):
+
+1. Rename `%LOCALAPPDATA%\REDnode\bridge` to `bridge.old` with the game closed, so REDnode has no copy of its own (EDGEdeck's and REDcode's copies still count: add `"bridgeTest": "clean"` to `%APPDATA%\@rednode\overlay\settings.json` to ignore them, and remove it after).
+2. Start the game, F10, Mod Manager, a package that needs REDbridge (Sound Search), **Get REDbridge**. Expect: it downloads, unpacks and says ready; the host log says `.NET 10 for the machine` or `for this Windows user`; Sound Search finds sounds.
+3. Under Proton (the Linux PC), once REDbridge 0.22.0 is released: the same button. Expect: the host log says `.NET 10 inside it (the self-contained build)`.
+
+| Run | Result |
+|---|---|
+| Outside the game, 2026-11-29, by Claude | **Pass**: 12 checks (scratchpad `getbridge/check.cjs`, REDnode's own `bridge-install.js` and `redbridge.js` against GitHub, into scratch LOCALAPPDATA and APPDATA folders): not under Wine; the latest release's usual zip (REDbridge 0.21.0, 62 MB) installed by `tar.exe` in 1.3 s; status finds it with .NET for the machine; it starts and answers `bridge.info`; a self-contained copy (a local publish of main, folder `v99.0.0`) is taken as the newest with `dotnet: 'own'` and starts and answers; with `Z:\proc\version` faked to read Linux, `latestRelease` asks for the self-contained zip and names it in words when the release has none. The zip reader matched `tar.exe` on 0.21.0's 104 files earlier the same day (scratchpad `pr66/unzip-check.cjs`) |
+| In the game, Windows | Not run |
+| In the game, Proton | Not run (needs REDbridge 0.22.0) |
+
 ## Solo's end and window places (#65, #64; 0.79.0)
 
 Built on 2026-11-29 at EDGEweb's nightly ask on open requests. #65 (EDGEbuilder): when solo mode ends, the package that had it goes to the back of the app layer (the plugin's new `window.back`), so the windows it hid come back above it and take clicks at once. #64 (EDGEweb's Screenshot Dossier): the read-only MCP tool `window_places` gives each window's box on the screen, front to back, with what hides it, and a full-screen page's `rn-window` panels.
