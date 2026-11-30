@@ -1,6 +1,6 @@
 {
   "id": "proton-tools",
-  "name": "REDnode Proton Tools",
+  "name": "Proton Tools for REDnode",
   "version": "0.1.0",
   "rednode": ">=0.75.0",
   "unreleased": true,

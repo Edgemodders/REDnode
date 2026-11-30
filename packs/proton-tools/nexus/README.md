@@ -1,4 +1,4 @@
-# REDnode Proton Tools on Nexus Mods
+# Proton Tools for REDnode on Nexus Mods
 
 The source of the Proton Tools pack's own Nexus Mods page, beside REDnode's (`nexus/` at the repo root). **The page is [mod 40102](https://www.nexusmods.com/cyberpunk2077/mods/40102)**, made by the owner on 2026-11-29, with no file yet. Still to do, on a machine with EDGErepo checked out: `node ../EDGErepo/tools/nexus/nexus.mjs pull packs/proton-tools/nexus` adds the ids the tool keeps (`mod`, `pulled`) and the page's live description; merge it with `description.bbcode` here, check the diff, commit. REDnode's Release zip workflow then keeps the page through `nexus.json`, like Sound Tools' and UI Tools' pages: the pack's first release uploads its zip as the main file and pushes `description.bbcode`.
 

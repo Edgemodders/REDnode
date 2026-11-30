@@ -1,11 +1,11 @@
 {
   "page": 40102,
   "upload": {
-    "name": "REDnode Proton Tools",
+    "name": "Proton Tools for REDnode",
     "category": "main",
     "primary": true,
     "modManager": true,
     "archivePrevious": true,
-    "description": "REDnode Proton Tools {version}: Check, Paths, Logs and Modding from Linux, for Cyberpunk 2077 under Proton. Needs REDnode 0.75.0 or later, on game 2.5."
+    "description": "Proton Tools for REDnode {version}: Check, Paths, Logs and Modding from Linux, for Cyberpunk 2077 under Proton. Needs REDnode 0.75.0 or later, on game 2.5."
   }
 }
