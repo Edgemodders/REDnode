@@ -2574,6 +2574,20 @@ On the dev PC, game 2.5 with Codeware, REDnode 0.78.1. Load a save outdoors on f
 
 **Retest passed on 2026-11-30** (laptop, REDnode 0.80.0, all 6 steps; docs/testing.md has the details): the tier read follows each tier, tier 3 keeps V from moving and drawing a weapon while the player can look round, tiers 4 and 5 only shift the view slightly in first person, and V is given back before the device goes. Next for #47: the spawned camera as a call, then answers to REDcode and EDGEdir.
 
+### V's first person view in a clip (2026-11-30)
+
+Asked by the owner for a phone clip in EDGEmobile's Chooms, with the **V phone test** app (`apps/v-phone-test`, not in the player zip): what moves V's first person view when V plays a workspot.
+
+| Tried on V | What happened |
+|---|---|
+| The crowd's phone clip (`stand__2h_on_sides__01__wait_long__01`, NPC skeleton) written on V's skeleton | The body tore into stray polygons: the NPC clip's bones laid on V's skeleton |
+| The same clip written on the NPC rig | V entered the workspot (the view shifted), but the view never looked down |
+| V's own `mq061_00__stand__2h_on_sides__01__take_shard__01` (minor quest mq061, `player_female`/`player_male`), on V's skeleton | **The view looked down at the hand, and the shard showed in it** |
+
+The shard clip, exported to glTF and read track by track: `Head`, `Neck` and `Neck1` are not animated. The view comes from **`Torso_fppCamera_Aim_JNT`** (turns up to 47°, moves 36 cm) and **`Torso_fppCamera_Target_JNT`** (moves up to 81 cm). `Torso_fppCamera_Control_GRP` and the camera's up bones are constant. `WeaponRight`, where the shard hangs, is animated (up to 107 cm), and the arm and leg IK controls (`Torso_*_IK_JNT`, `arm_*_ik`, `arm_right_ik_weapon`, `arms_*_space`) are keyed beside the plain bones. 129 of 304 tracks move.
+
+A prop in the hand is an event in the clip, the same in the crowd's phone clip and V's shard clip: `animAnimEvent_WorkspotItem` with `workEquipItemToSlotAction` (`Items.crowd_cellphone` or `Items.crowd_shard_a` into `AttachmentSlots.WeaponRight`), and `workUnequipFromSlotAction` to take it away. So a clip for V needs its camera aim and target joints keyed for the view, `WeaponRight` kept on the hand, and the item events; whether the IK controls must be keyed too is unverified.
+
 ## A person on the ground, a ray, and pick groups (#59, #60; 0.71.0)
 
 Asked for on 2026-11-24 by REDcode ([#59](https://github.com/Edgemodders/REDnode/issues/59), from its Animation Tools pack's AT3 test) and EDGEbuilder ([#60](https://github.com/Edgemodders/REDnode/issues/60), from its Pick in a baked scene); the owner chose on 2026-11-25 to build the new requests now, ahead of the scene spike.
