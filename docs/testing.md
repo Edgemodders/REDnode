@@ -1407,6 +1407,21 @@ Steps in the game, on Windows (REDnode 0.79.0 or later; the Mod Manager's button
 | In the game, Windows | Not run |
 | In the game, Proton | Not run (needs REDbridge 0.22.0) |
 
+## The Console: resizable, and its question before closing (0.79.0)
+
+Order item 5, built on 2026-11-30 (docs/overlay.md, "Console: resizable, and a question before it undoes TweakDB changes"). In a loaded save:
+
+1. F10. Open the **Console** from the launcher. Drag its bottom-right grip: it grows and shrinks, and stops at 520 x 300. Close it with ✕ (no question: nothing changed yet) and open it again: it keeps the size.
+2. Type `await tweakdb.set("Items.Preset_Lexington_Default.friendlyName", "Console test")` and press Enter: `true`.
+3. Press ✕. Expect: the Console stays open, with the line "1 TweakDB change made here is undone when the Console closes." and **Close and undo**, **Keep open**.
+4. Press **Keep open**: the line goes, the Console stays.
+5. Press ✕, then **Close and undo**. Expect: the Console closes; the host log says `Undid 1 TweakDB change(s) of console`.
+
+| Run | Result |
+|---|---|
+| Mock game, 2026-11-30, by Claude | **Pass**: 11 checks (scratchpad `con/run.sh`) |
+| In the game | Not run |
+
 ## Solo's end and window places (#65, #64; 0.79.0)
 
 Built on 2026-11-29 at EDGEweb's nightly ask on open requests. #65 (EDGEbuilder): when solo mode ends, the package that had it goes to the back of the app layer (the plugin's new `window.back`), so the windows it hid come back above it and take clicks at once. #64 (EDGEweb's Screenshot Dossier): the read-only MCP tool `window_places` gives each window's box on the screen, front to back, with what hides it, and a full-screen page's `rn-window` panels.

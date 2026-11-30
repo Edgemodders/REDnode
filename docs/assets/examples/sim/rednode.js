@@ -570,6 +570,11 @@ export const tweakdb = {
   async update() {
     return true;
   },
+  async changes() {
+    const flats = tweakUndo.filter(([, before]) => before !== null).map(([p, before]) => [p, before]);
+    const paths = [...new Set(flats.map(([p]) => p))];
+    return { paths, restorable: flats.filter(([, before]) => before).length, added: flats.filter(([, before]) => !before).length };
+  },
 };
 
 /** Undoes the package's TweakDB changes, as REDnode does when a package stops. */

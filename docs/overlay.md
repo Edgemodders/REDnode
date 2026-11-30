@@ -703,6 +703,18 @@ REDnode 0.42.0, on game 2.5.
 
 **Retest, 2026-10-27: passed** (dev PC, game 2.5, REDnode 0.42.1). The retest's steps (the welcome line's item id, three entries, `addItem("Items.Pants_01_basic_01")` with the trousers in the inventory, `while (true) {}` and **Stop**, Up through the four entries, then close and reopen with the history kept) all passed. With the first run's steps 1 to 7, the O12 test has passed.
 
+### Console: resizable, and a question before it undoes TweakDB changes (REDnode 0.79.0)
+
+Asked for by the owner on 2026-11-07 (order item 5, agreed on 2026-11-23). Closing the Console stops its package, and REDnode undoes the TweakDB changes made from it, which caught the owner out in EDGEhack's H3.5 spike. Built on 2026-11-30.
+
+| Part | What it does |
+|---|---|
+| Resizable | `"resizable": true` with a minimum of 520 x 300 in its manifest; the page fills its window (`100vw`, `100vh`), and the size is kept as other resizable windows keep it |
+| The question | The ✕ asks `tweakdb.changes()` first. With none, the Console closes as before. With some, a line above the buttons says how many are undone (and how many new flats stay until the game closes), with **Close and undo** and **Keep open**. Only the ✕ asks: switching the Console off in the launcher or the Mod Manager closes it at once |
+| `tweakdb.changes()` | New in the `rednode` package: the package's own TweakDB changes still in place (`paths`, `restorable`, `added`), from the host's undo journal. Any package can use it to warn before it closes |
+
+Mock check: scratchpad `con/run.sh` (11; DevTools on port 9241 drives the page): resizable, no changes at first, a `tweakdb.set` run in the Console reaches the game and is listed, ✕ asks and says what is undone, Keep open keeps it, Close and undo closes it and REDnode puts the flat back. Test: docs/testing.md, "The Console: resizable, and its question before closing (0.79.0)".
+
 ### Pointer lock: built
 
 Asked for by EDGEbuilder ([#11](https://github.com/Edgemodders/REDnode/issues/11)) for its editor camera, which turns while the right mouse button is held: the cursor must stay put and the mouse keep turning the view. REDnode 0.22.0.

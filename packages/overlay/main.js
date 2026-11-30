@@ -2391,6 +2391,12 @@ async function packageCallNow(id, method, params) {
     if (!params?.name) throw new Error('world.pinSet.show needs the set\'s name');
     return pinsHost.showSet(id ?? null, String(params.name), params.on !== false);
   }
+  // The package's own TweakDB changes still in place, undone when it stops (the Console asks before closing).
+  if (method === 'tweakdb.changes') {
+    const journal = id ? tweakJournal.get(id) : null;
+    const paths = journal ? [...journal.keys()] : [];
+    return { paths, restorable: paths.filter((p) => journal.get(p)).length, added: paths.filter((p) => !journal.get(p)).length };
+  }
   if (method === 'tweakdb.set' && id && params?.path) {
     const path = String(params.path);
     if (!tweakJournal.has(id)) tweakJournal.set(id, new Map());

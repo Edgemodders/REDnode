@@ -249,6 +249,38 @@ $('copy').addEventListener('click', () => {
   window.rednode.logs.copy(text);
 });
 
+// ---------- closing with TweakDB changes in place ----------
+//
+// Closing the Console stops its package, and REDnode undoes the TweakDB changes it made
+// (tweakdb.set from here). That caught a modder out, so ✕ asks first while any are in place.
+
+const ask = $('closeAsk');
+const closeNow = () => {
+  ask.classList.remove('on');
+  window.rednode.close();
+};
+document.querySelector('rn-window').addEventListener('close', async (ev) => {
+  ev.preventDefault();
+  let changes = null;
+  try {
+    changes = await window.rednode.call('tweakdb.changes', {});
+  } catch {
+    // Not answered (an older host): close as before.
+  }
+  const n = changes?.paths?.length ?? 0;
+  if (!n) return closeNow();
+  const kept = changes.added ? ` ${changes.added} new flat${changes.added === 1 ? '' : 's'} stay until the game closes.` : '';
+  $('closeWhat').textContent =
+    `${n} TweakDB change${n === 1 ? '' : 's'} made here ${n === 1 ? 'is' : 'are'} undone when the Console closes.${kept}`;
+  ask.classList.add('on');
+  $('closeKeep').focus?.();
+});
+$('closeUndo').addEventListener('click', closeNow);
+$('closeKeep').addEventListener('click', () => {
+  ask.classList.remove('on');
+  code.focus();
+});
+
 // ---------- the mod ----------
 
 window.rednode.on((m) => {

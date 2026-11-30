@@ -270,6 +270,23 @@ export const tweakdb = {
   async update(path: TweakId): Promise<boolean> {
     return (await call("tweakdb.update", { path })) === true;
   },
+
+  /**
+   * This package's own changes still in place: the flats it set, which REDnode undoes
+   * when the package stops (no window and no mod running). `restorable` counts those
+   * REDnode can put back; `added` counts flats that did not exist before, which stay
+   * until the game closes. A package can warn the player before it closes, as the
+   * Console does.
+   *
+   * @example
+   * ```ts
+   * const { paths } = await tweakdb.changes();
+   * if (paths.length) console.log(`${paths.length} TweakDB change(s) are undone when this closes`);
+   * ```
+   */
+  async changes(): Promise<{ paths: string[]; restorable: number; added: number }> {
+    return (await call("tweakdb.changes", {})) as { paths: string[]; restorable: number; added: number };
+  },
 };
 
 export type { gamedataTweakDBRecord };
