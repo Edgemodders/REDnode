@@ -2572,6 +2572,8 @@ On the dev PC, game 2.5 with Codeware, REDnode 0.78.1. Load a save outdoors on f
 | 5 | Scene tier **2**, **Play on V**, **Stop** | The log says tier 2 |
 | 6 | Scene tier **3**, **Play on V**. In the launcher, switch **V acting test** off | In the host log (`rednode-overlay.log`), `V given back from v-acting-test's workspot, scene tier back to 1` comes **before** `Removed 1 entity v-acting-test spawned`. V walks |
 
+**Retest passed on 2026-11-30** (laptop, REDnode 0.80.0, all 6 steps; docs/testing.md has the details): the tier read follows each tier, tier 3 keeps V from moving and drawing a weapon while the player can look round, tiers 4 and 5 only shift the view slightly in first person, and V is given back before the device goes. Next for #47: the spawned camera as a call, then answers to REDcode and EDGEdir.
+
 ## A person on the ground, a ray, and pick groups (#59, #60; 0.71.0)
 
 Asked for on 2026-11-24 by REDcode ([#59](https://github.com/Edgemodders/REDnode/issues/59), from its Animation Tools pack's AT3 test) and EDGEbuilder ([#60](https://github.com/Edgemodders/REDnode/issues/60), from its Pick in a baked scene); the owner chose on 2026-11-25 to build the new requests now, ahead of the scene spike.

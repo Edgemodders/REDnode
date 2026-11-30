@@ -1389,7 +1389,7 @@ Asked for by the owner on 2026-11-29 ("Please build 47 now"), for REDcode's Anim
 | Run | Result |
 |---|---|
 | 2026-11-29, dev PC, 0.78.0 | Partly passed: 1 to 8 and 12 to 14 passed. The spawned camera with V's third-person body gives a third-person view (V whole, with a head, waving; the view moves round V; first person comes back). Steps 9 to 11 could not tell what the tiers do: the tier read said 1 at every tier (it read the blackboard's `SceneTier`, not `HighLevel`); tiers 4 and 5 jiggled the camera slightly. Step 12 gave V back, but the device was removed 2 s first. Step 15 runs in REDcode's hand tests. Both fixed in 0.78.1; retest in [world.md](world.md#v-as-an-actor-retest-0781) |
-| 0.78.1 retest | Not run yet (6 steps) |
+| 2026-11-30, laptop, 0.80.0 (0.78.1's fixes), retest | **Pass**: all 6 steps. The host logged each Play at its tier (3, 4, 5, 2). At tier 3 V could look round but not move or draw a weapon; Stop gave both back. Tiers 4 and 5 shifted the view slightly as the workspot started; nothing else seen (V's body is not visible in first person). In step 6, `V given back from v-acting-test's workspot, scene tier back to 1` came before `Removed 1 entity v-acting-test spawned` (both 07:17:15) and the view came back to normal |
 
 ## Get REDbridge after the Proton merge (#66)
 
