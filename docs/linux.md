@@ -26,6 +26,31 @@ Paths seen: the host's files land in the prefix (`C:\users\steamuser\AppData\Loc
 
 What a Proton player needs beyond the Windows steps: the launch option, Visual C++ 2022 in the prefix, and redscript 0.5.32 while redscript 1.0 rejects Codeware.
 
+## The overlay's memory under Proton (2026-11-30)
+
+Raised by another session: the overlay host looked large. **It is: about 600 MB per Electron process under Proton, against about 80 MB on Windows** (the O6 figure in [overlay.md](overlay.md)). Measured from Linux (`/proc/<pid>/smaps`) with the game running, REDnode 0.75.0, 3 Node mods (Hello mod, Quest test, Proton Tools) and 9 windows open:
+
+| | |
+|---|---|
+| REDnode's Wine processes | 16: the main host, the GPU and network helpers, a renderer per window, a process per Node mod, Wine's own helpers |
+| Each Electron process | 620 to 660 MB of private memory (the network helper 256 MB, the GPU process 398 MB) |
+| Together | **8.7 GB** (PSS). Harmless on the 62 GB test PC; a real cost on a 16 GB PC or a Steam Deck |
+| The host log's `Mod processes:` line | Shows the same (673 MB each): Electron's working set agrees with Linux |
+
+**Not REDnode's code.** The host's executable run as plain Node (`ELECTRON_RUN_AS_NODE`) with no script work under Proton: V8 reports a 4 MB heap with 2 MB used, Linux counts 608 MB private. It is a fixed cost of starting this executable under Wine.
+
+| Part of each process | Size | Why |
+|---|---|---|
+| A private copy of `REDnode-overlay.exe` | 232 MB (code 188 MB, read-only data 44 MB) | **Confirmed.** Electron's executable stores its sections at 512-byte steps in the file (`FileAlignment 0x200`, `SectionAlignment 0x1000`, 236 MB image). Wine maps a program's sections from the file, shared by every process, only when they sit at page (4 KB) boundaries; otherwise it reads them into each process's own memory. Windows maps the same file shared |
+| One large block in each process that runs JavaScript | about 330 MB | **Unexplained.** Not in the network helper; the GPU process has 166 MB there instead. Not REDnode's JavaScript (the bare Node run has it). The test PC's `ptrace_scope` is 1, so another process's memory cannot be read to see what it holds |
+| The rest | 30 to 160 MB | Ordinary per-process data |
+
+What could bring it down, best first (none tried):
+
+1. **Fewer processes under Proton:** Node mods in the shared mod process by default under Wine (a choice players already have), and no renderer for a window that is not open. About 600 MB saved per process, with no unknowns.
+2. **The executable repacked with 4 KB file alignment** at packaging, so Wine maps it shared: about 230 MB saved in every process. Unverified that Wine then maps it from the file; a copy run as plain Node under Proton shows it (`smaps` file-backed instead of anonymous).
+3. **Find the 330 MB block:** Microsoft's plain `node.exe` under the same Proton, to see whether it comes from Electron's V8 setup or from Wine.
+
 ## The short answer
 
 Probably possible. Most of REDnode runs inside the game's own Windows process, where Proton gives it the same Windows it expects. The unknown is REDnode's overlay host (Electron), which runs beside the game. A two-to-three-day spike on a real Linux machine settles it. WSL cannot run the game, so it cannot stand in.
