@@ -45,7 +45,7 @@ Raised by another session: the overlay host looked large. **It is: about 600 MB 
 | One large block in each process that runs JavaScript | about 330 MB | **Unexplained.** Not in the network helper; the GPU process has 166 MB there instead. Not REDnode's JavaScript (the bare Node run has it). The test PC's `ptrace_scope` is 1, so another process's memory cannot be read to see what it holds |
 | The rest | 30 to 160 MB | Ordinary per-process data |
 
-What could bring it down, best first (none tried):
+What could bring it down, best first (item 1 built in 0.81.0, below):
 
 1. **Fewer processes under Proton:** Node mods in the shared mod process by default under Wine (a choice players already have), and no renderer for a window that is not open. About 600 MB saved per process, with no unknowns.
 2. **The executable repacked with 4 KB file alignment** at packaging, so Wine maps it shared: about 230 MB saved in every process. Unverified that Wine then maps it from the file; a copy run as plain Node under Proton shows it (`smaps` file-backed instead of anonymous).
@@ -73,7 +73,7 @@ What the host does now, with **fewer processes** on:
 
 The price: pages that share a renderer share its main thread, so one busy page can slow the others, and a renderer crash ends every page at once. The host now loads a page again when its renderer ends (`render-process-gone`, up to 3 times a minute per window, logged as `page's renderer ended (<reason>): loading it again`), on Windows too, where a crashed page used to stay blank.
 
-On the Linux test PC's figures (about 600 MB per process), the 16 processes of the measured run would come down to about 6: the host, the GPU process, one renderer, one shared mod process and Wine's helpers, so about 6 GB less. Unverified until the test below runs under Proton.
+On the Linux test PC's figures (about 600 MB per process), the 16 processes of the measured run would come down to about 6: the host, the GPU process, one renderer, one shared mod process and Wine's helpers, so about 6 GB less. Measured under Proton: 4 Electron processes and 2.6 GB (results below the test).
 
 Checked on Windows in the mock (scratchpad `fp/check.mjs`, 17 checks, dev host, with the setting forced on and off): on, one renderer for the launcher and three pages, no network service process, two mods shared while the player's own choice and an isolated mod keep their own; a crash of the shared renderer (DevTools' `Page.crash`) reloads all four pages into one new renderer; off, a renderer per page and a process per mod as before; 5 processes against 10.
 
@@ -87,6 +87,28 @@ On the Linux laptop under Proton, REDnode 0.81.0 (an update zip over the install
 4. From Linux, the memory as the other session measured it (`/proc/<pid>/smaps`, PSS summed over REDnode's Wine processes), or `free -h` with the game running. Expect: far less than 8.7 GB, about 6 processes instead of 16.
 5. In the Mod Manager, select Hello mod and switch its **Shared process** off. Expect: it restarts in its own process, and stays so after the game restarts (the player's choice wins).
 6. On Windows (the laptop or the dev PC), start the game. Expect: `A process per app page and per Node mod` in the host log, and the overlay as before.
+
+### Fewer processes: results (2026-11-30)
+
+On the Linux test PC under Proton Experimental 11, REDnode 0.81.0, the game in a save, measured as before (`/proc/<pid>/smaps_rollup`, PSS). The same 3 Node mods; 8 windows open against 9 (launcher, Mod Manager, coords, kit, Proton Tools, vitals, Hello mod, Quest test):
+
+| | 0.75.0 (2026-11-30, above) | 0.81.0 |
+|---|---|---|
+| REDnode's processes | 16 | **4 Electron processes**: the host, the GPU process, one renderer, one shared mod process |
+| Each | 620 to 660 MB (network helper 256, GPU 398) | host 691, renderer 699, mods 665, GPU 553 MB |
+| Together | 8.7 GB | **2.6 GB** (about 70% less) |
+| Overlay cost | 0.1 ms CPU a frame, game near 100 fps | 0.10 ms (worst 0.98), game 92 to 109 fps |
+
+| Step | Result |
+|---|---|
+| 1. The log line | Passed: `Fewer processes (under Wine): ...` after `Render path: gpu` |
+| 2. Windows draw and answer | Passed: windows opened and closed, F10 modes, Quest test opened in play |
+| 3. `Mod processes:` | Passed: `shared [hello-mod, proton-tools, quest-test] 692 MB`, one entry |
+| 4. Memory | Passed: 2.6 GB, 4 processes |
+| 5. A mod set apart | Not run |
+| 6. Windows | Not run |
+
+What is left is the cost of each process, still about 600 MB: the 232 MB copy of the executable and the 330 MB block are as before; the saving is all in the count. A window or a shared mod no longer adds a process; a mod set apart still adds about 600 MB. Items 2 and 3 above are still open: the repacked executable would save about 230 MB in each of the 4 processes, about 0.9 GB more.
 
 ## The short answer
 
