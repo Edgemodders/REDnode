@@ -700,6 +700,11 @@ async function getRedbridge() {
       });
     }
     if (!redbridge.status().dotnet) {
+      // Under Proton REDnode gets the self-contained build, which needs none; a copy without .NET
+      // there (one put in by hand) cannot be helped: .NET's installer needs PowerShell.
+      if (bridgeInstall.underWine()) {
+        throw new Error('The REDbridge found needs the .NET 10 runtime, which cannot be installed under Proton. Remove it from REDnode\'s bridge folder and press Get REDbridge again for the build with .NET inside.');
+      }
       bridgeProgress({ step: 'Installing the .NET 10 runtime for this Windows user', received: 0, total: 0 });
       await bridgeInstall.installDotnet({ log });
     }
@@ -711,7 +716,8 @@ async function getRedbridge() {
     bridgeJob = null;
     installed = null; // "requires": { "redbridge": ... } is checked again
     const now = redbridge.status();
-    log(`REDbridge: ready, ${now.version} from ${now.source}, .NET 10 ${now.dotnet === 'machine' ? 'for the machine' : 'for this Windows user'}`);
+    const dotnetText = { machine: 'for the machine', user: 'for this Windows user', own: 'inside it (the self-contained build)' }[now.dotnet] ?? 'unknown';
+    log(`REDbridge: ready, ${now.version} from ${now.source}, .NET 10 ${dotnetText}`);
   } catch (err) {
     bridgeJob = { error: err.message };
     log(`REDbridge: could not get it: ${err.message}`);

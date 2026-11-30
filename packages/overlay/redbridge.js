@@ -15,7 +15,7 @@ const os = require('node:os');
 const path = require('node:path');
 const readline = require('node:readline');
 const { spawn } = require('node:child_process');
-const { bridgeRoot, dotnet10 } = require('./bridge-install');
+const { bridgeRoot, dotnet10, selfContained, underWine } = require('./bridge-install');
 
 const IDLE_MS = 10 * 60 * 1000;
 // Editors whose storage folders may hold a fetched REDbridge, and the extensions that fetch it.
@@ -116,15 +116,21 @@ function createRedbridge(host) {
   function start() {
     if (child) return;
     if (!locate()) throw new Error(NOT_INSTALLED);
-    // REDbridge needs .NET 10. A machine-wide one it finds by itself; a per-user one is
+    // REDbridge needs .NET 10, unless it is the self-contained build, which carries its own (the
+    // one REDnode gets under Proton). A machine-wide one it finds by itself; a per-user one is
     // given to the bridge process only (a user-level DOTNET_ROOT once broke other programs).
-    const runtime = dotnet10(host.clean());
-    if (!runtime) {
-      throw new Error('REDbridge needs the .NET 10 runtime. Press Get REDbridge on this package in the Mod Manager to install it for this Windows user.');
+    const own = selfContained(path.dirname(found.exe));
+    const runtime = own ? null : dotnet10(host.clean());
+    if (!own && !runtime) {
+      throw new Error(
+        underWine()
+          ? 'This REDbridge needs the .NET 10 runtime, which cannot be installed under Proton. Press Get REDbridge on this package in the Mod Manager: under Proton it gets the build with .NET inside.'
+          : 'REDbridge needs the .NET 10 runtime. Press Get REDbridge on this package in the Mod Manager to install it for this Windows user.',
+      );
     }
     const args = host.gameDir() ? ['--game', host.gameDir()] : [];
     const env = { ...process.env };
-    if (!runtime.machine) env.DOTNET_ROOT = runtime.root;
+    if (runtime && !runtime.machine) env.DOTNET_ROOT = runtime.root;
     host.log(`REDbridge ${found.version ?? ''} starting from ${found.source}: ${found.exe}`.replace('  ', ' '));
     const proc = spawn(found.exe, args, { env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     child = proc;
@@ -227,7 +233,8 @@ function createRedbridge(host) {
     const f = child ? found : locate();
     // While one runs, the newest copy on disk can be a newer one (an update just fetched).
     const disk = child ? findRedbridge(host.configured(), host.clean()) : f;
-    const runtime = dotnet10(host.clean());
+    const own = f ? selfContained(path.dirname(f.exe)) : false;
+    const runtime = own ? null : dotnet10(host.clean());
     return {
       found: !!f,
       exe: f?.exe ?? null,
@@ -238,7 +245,8 @@ function createRedbridge(host) {
       newest: disk ? { version: disk.version, source: disk.source } : null,
       // Stopping once no call waits, so that newer copy takes over.
       handingOver: !!child && handOver,
-      dotnet: runtime ? (runtime.machine ? 'machine' : 'user') : null,
+      // 'own' for the self-contained build, which carries its .NET inside.
+      dotnet: own ? 'own' : runtime ? (runtime.machine ? 'machine' : 'user') : null,
     };
   }
 
