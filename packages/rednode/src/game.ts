@@ -210,16 +210,20 @@ export interface Player {
   setHealth(value: number): Promise<void>;
 
   /**
-   * Moves V: to a position (`yaw` in degrees, 0 by default), or to a world node by its
-   * reference (`"$/…"`, or its hash as a string; unverified which forms the game takes).
+   * Moves V: to a position (`yaw` in degrees, 0 by default), to a world node by its
+   * reference (`"#name"` as quest files give it, `"$/…"`, or its hash as a string; through the
+   * game's TeleportToNode, which needs the node streamed in), or to a journal entry's map pin by
+   * its path, found even when far away (see `world.place`; needs REDbridge). Journal paths since
+   * REDnode 0.82.0.
    *
    * @example
    * ```ts
    * const here = await game.player.position();
    * await game.player.teleport({ ...here, z: here.z + 20 }); // a drop from 20 m
+   * await game.player.teleport({ journal: "points_of_interest/safehouses/judys_apartment" });
    * ```
    */
-  teleport(to: { x: number; y: number; z: number; yaw?: number } | { nodeRef: string }): Promise<void>;
+  teleport(to: { x: number; y: number; z: number; yaw?: number } | { nodeRef: string } | { journal: string }): Promise<void>;
 
   /**
    * V's body, as chosen in character creation: `"wa"` (the feminine body) or `"ma"` (the
@@ -502,6 +506,10 @@ export const game: Game = {
       throw new Error(`body: the game answered "${name}", not Female or Male: load a save first`);
     },
     async teleport(to) {
+      if ("journal" in to) {
+        await transport().call("player.teleportTo", { journal: to.journal });
+        return;
+      }
       const facility = (await api.GameInstance.GetTeleportationFacility(instance)) as unknown as Record<
         string,
         (...args: unknown[]) => Promise<unknown>

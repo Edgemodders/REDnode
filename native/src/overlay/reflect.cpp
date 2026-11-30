@@ -64,6 +64,7 @@
 #include "pins.hpp"
 
 #include <RED4ext/CNamePool.hpp>
+#include <RED4ext/NodeRef.hpp>
 #include <RED4ext/ResourcePath.hpp>
 #include <RED4ext/TweakDB.hpp>
 #include <RED4ext/ResourceReference.hpp>
@@ -721,6 +722,29 @@ bool FromJson(const rtti::IType* aType, void* aMem, const Value& aValue, std::st
             }
             const bool digits = text.find_first_not_of("0123456789") == std::string::npos && text.size() <= 20;
             key->primaryKey = digits ? std::strtoull(text.c_str(), nullptr, 10) : FNV1a64(text.c_str());
+            return true;
+        }
+        if (name == "NodeRef")
+        {
+            // A place or object by its node reference (#63, EDGEmobile): a name from quest files such
+            // as "#sq026_tr_judys_apartment", a path such as "$/03_night_city/...", or the 64-bit hash
+            // as a string. Names are hashed as the SDK's NodeRef(const char*) does (FNV-1a 64 without
+            // '#' and ';' segments), which gave the same NodeRef as Codeware's CreateNodeRef in the
+            // running game (2026-11-30).
+            int64_t s = 0;
+            uint64_t u = 0;
+            bool negative = false;
+            if (json::Integer(aValue, s, u, negative) && !negative)
+            {
+                *static_cast<NodeRef*>(aMem) = NodeRef(u);
+                return true;
+            }
+            if (!Expect(aValue.kind == Value::Kind::String && !aValue.text.empty(), aType,
+                        "a node reference such as \"#sq026_tr_judys_apartment\" or \"$/...\", or its hash as a "
+                        "string",
+                        aError))
+                return false;
+            *static_cast<NodeRef*>(aMem) = NodeRef(aValue.text.c_str());
             return true;
         }
         if (name == "Variant")

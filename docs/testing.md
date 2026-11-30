@@ -1409,6 +1409,15 @@ Steps in the game, on Windows (REDnode 0.79.0 or later; the Mod Manager's button
 | In the game, Proton (Linux laptop), 2026-11-30, REDnode 0.80.0, REDbridge 0.21.0 latest | **Partly run**: **Get REDbridge** in V acting test's details refused with the "has no self-contained zip" message, so REDnode saw it was under Proton and asked for the self-contained zip. The install itself waits for REDbridge 0.22.0 |
 | In the game, Proton (Linux laptop), 2026-11-30, REDnode 0.80.0, REDbridge 0.22.0 released the same day | **Pass**: step 3. **Get REDbridge** in V acting test's details took `REDbridge-0.22.0-win-x64-selfcontained.zip` (79 MB, 2 s), matched GitHub's SHA-256, unpacked it with REDnode's own zip reader in 2 s, and the host log said `REDbridge 0.22.0 installed at C:\users\steamuser\AppData\Local\REDnode\bridge\v0.22.0\REDbridge.exe`, then `ready, 0.22.0 from REDnode, .NET 10 inside it (the self-contained build)`. Noticed in the same log: the host read 9.4 GB in 14 processes and about 675 MB for each mod process under Proton. Real, not counted twice: about 600 MB per Electron process under Proton against about 80 MB on Windows, a fixed cost of the executable under Wine (docs/linux.md, "The overlay's memory under Proton") |
 
+## Places by name (#63, 0.82.0)
+
+A `NodeRef` from a string in every game call, `world.place({ nodeRef } | { journal })`, `game.player.teleport({ journal })`, MCP `world_place` and `game_teleport` with `journal`. Steps: [docs/world.md, "#63 test"](world.md#63-test) (7 steps; Claude drives 1 to 5 through MCP).
+
+| Run | Result |
+|---|---|
+| Outside the game, 2026-11-30, by Claude | **Pass**: 13 checks (scratchpad `n63/check.cjs`): the journal hash of two real paths, Judy's apartment and the q004 objective found in the real pin files with their places, a point of interest by its node, unknown paths and nodes null, the files read once, a lookup without REDbridge refused and the next one working |
+| In the game | Not run |
+
 ## Fewer processes under Proton (0.81.0)
 
 Built on 2026-11-30 after the other session's memory findings (docs/linux.md, "The overlay's memory under Proton"): with `"fewProcesses"` on (the default under Wine), app pages share one renderer, the network service runs in the host, and Node mods share one mod process unless the player set one apart. A page whose renderer ended reloads, on Windows too. The steps are in docs/linux.md, "Fewer processes: test" (6 steps: 1 to 5 on the Linux laptop under Proton, 6 on Windows).

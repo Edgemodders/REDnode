@@ -40,6 +40,7 @@ const { createAttached } = require('./attached');
 const { createBridgeShare } = require('./bridge-share');
 const { hasRemoteFrames, createRouter } = require('./frames');
 const { createLookup } = require('./gameapi-lookup');
+const { createMapPins } = require('./mappins');
 const { soundPaksIn, hotToolsLookupMisses, archiveHashes } = require('./archive-index');
 const { gameSoundWav, eventSounds, soundIndex: gameSoundIndex } = require('./game-sounds');
 const crypto = require('node:crypto');
@@ -538,6 +539,8 @@ const redbridge = createRedbridge({
 // The same REDbridge for the MCP servers the host runs (#40, bridge-share.js), on a port and
 // token of its own, given to each in its environment.
 const bridgeShare = createBridgeShare({ call: (method, params) => redbridge.call(method, params), log });
+// #63: the world's cooked map pins, read through REDbridge at the first lookup by name.
+const mapPins = createMapPins({ call: (method, params) => redbridge.call(method, params), log });
 
 // EDGEmat's MCP server (E1, attached.js), shipped in resources/edgemat: its tools for
 // in-game assistants, such as REDagent, as edgemat__<tool>. "edgematTools": "all" in
@@ -2404,6 +2407,9 @@ async function packageCallNow(id, method, params) {
   }
   if (method === 'archives.soundState') return bridgeCall('opus.state', { sounds: Array.isArray(params?.sounds) ? params.sounds : [] });
   if (method === 'world.scene') return readSceneFile(id ? apps.get(id) : null, params?.file);
+  // #63: a place by its node reference or journal path, and V moved there.
+  if (method === 'world.place') return findPlace(params);
+  if (method === 'player.teleportTo') return teleportToPlace(params);
   // #24: the world node registry. Hidden and outlined nodes are kept per package, shown again and
   // cleared when it stops (worldNodesGone).
   if (typeof method === 'string' && method.startsWith('nodes.')) return nodesCall(id, method, params);
@@ -3994,6 +4000,79 @@ async function goToPin(id) {
     await call({ self: { $ref: facility.$ref }, fn: 'Teleport', args: [{ $ref: v.$ref }, { X: stand.x, Y: stand.y, Z: stand.z, W: 1 }, { Roll: 0, Pitch: 0, Yaw: yaw }] });
     log(`Pins: V went to "${pin.title}" (pin ${pin.id})`);
     return { x: stand.x, y: stand.y, z: stand.z, yaw };
+  });
+}
+
+// #63: a place by name. A node reference ("#name" from quest files, "$/..." paths, or a hash) is
+// resolved by the game and read with GetNodeTransform while it is streamed in; when it is not,
+// a point of interest's cooked pin gives its place. A journal path (such as
+// "points_of_interest/safehouses/judys_apartment") is found in the cooked pins, and the game's own
+// place is read when its world node is streamed in. Null when neither knows it.
+const NODE_ROOT = '12638113533276551859'; // NodeRef("$"), the global root, as RED4ext's SDK hashes it
+
+function placeOf(transform) {
+  const p = transform?.position;
+  if (!p || typeof p.X !== 'number') return null;
+  const q = transform.orientation ?? {};
+  const [i, j, k, r] = [q.i ?? 0, q.j ?? 0, q.k ?? 0, q.r ?? 1];
+  // The game's yaw: degrees about Z, 0 facing +Y.
+  const yaw = (Math.atan2(2 * (r * k + i * j), 1 - 2 * (j * j + k * k)) * 180) / Math.PI;
+  return { position: { x: p.X, y: p.Y, z: p.Z }, yaw };
+}
+
+async function nodeTransform(hash) {
+  const r = await bridgeCall('rtti.call', { class: 'GameInstance', fn: 'GetNodeTransform', args: [{}, { hash: String(hash) }] }).catch(() => null);
+  return r?.result ? placeOf(r.out?.transform) : null;
+}
+
+async function findPlace(params) {
+  const nodeRef = params?.nodeRef != null && params.nodeRef !== '' ? String(params.nodeRef) : null;
+  const journal = params?.journal != null && params.journal !== '' ? String(params.journal) : null;
+  if (!nodeRef === !journal) throw new Error('world.place takes { nodeRef } or { journal }');
+  if (journal) {
+    const pin = await mapPins.byJournal(journal).catch((err) => {
+      throw new Error(`The map pins could not be read (${err.message}): they need REDbridge, which the Mod Manager's Get REDbridge installs`);
+    });
+    if (!pin) return null;
+    const live = pin.entity ? await nodeTransform(pin.entity) : null;
+    return {
+      ...(live ?? { position: pin.position, yaw: null }),
+      loaded: !!live,
+      from: live ? 'game' : 'map pins',
+      journalHash: pin.journalHash,
+      node: pin.entity,
+    };
+  }
+  const resolved = await bridgeCall('rtti.call', { fn: 'ResolveNodeRef', args: [nodeRef, { hash: NODE_ROOT }] }).catch(() => null);
+  const node = resolved?.hash && resolved.hash !== '0' ? String(resolved.hash) : /^\d+$/.test(nodeRef) ? nodeRef : null;
+  if (!node) return null;
+  const live = await nodeTransform(node);
+  if (live) return { ...live, loaded: true, from: 'game', node };
+  const pin = await mapPins.byEntity(node).catch(() => null);
+  if (pin) return { position: pin.position, yaw: null, loaded: false, from: 'map pins', node, journalHash: pin.journalHash };
+  return null;
+}
+
+// game.player.teleport({ journal }) and MCP game_teleport's journal: V to a place found by
+// findPlace, 0.3 m above it (a pin's place is on the floor), keeping V's facing unless the node
+// gives one.
+async function teleportToPlace(params) {
+  const place = await findPlace(params);
+  if (!place) throw new Error(`No place found for ${params.journal ? `journal "${params.journal}"` : `node "${params.nodeRef}"`}`);
+  return withGameRefs(async (call) => {
+    const v = await call({ fn: 'GetPlayer', args: [{}] });
+    if (!v?.$ref) throw new Error('No player: load a save first');
+    const facility = await call({ class: 'GameInstance', fn: 'GetTeleportationFacility', args: [{}] });
+    if (!facility?.$ref) throw new Error('No teleportation facility: load a save first');
+    let yaw = place.yaw;
+    if (typeof yaw !== 'number') {
+      const f = await call({ self: { $ref: v.$ref }, fn: 'GetWorldYaw' }).catch(() => null);
+      yaw = typeof f === 'number' ? f : 0;
+    }
+    const { x, y, z } = place.position;
+    await call({ self: { $ref: facility.$ref }, fn: 'Teleport', args: [{ $ref: v.$ref }, { X: x, Y: y, Z: z + 0.3, W: 1 }, { Roll: 0, Pitch: 0, Yaw: yaw }] });
+    log(`Teleport: V went to ${params.journal ? `journal "${params.journal}"` : `node "${params.nodeRef}"`} (${place.from})`);
+    return { moved: true, ...place };
   });
 }
 
@@ -6174,6 +6253,9 @@ function mcpHost() {
     weather: (method, params) => weatherCall(null, method, params),
     worldLoad: loadSceneForAgent,
     worldUnload: unloadSceneForAgent,
+    // #63: places by node reference or journal path.
+    findPlace,
+    teleportToPlace,
     // #43: world pins dropped by assistants belong to no package.
     pins: pinsHost,
     // #19: OAuth sign-in for MCP clients.

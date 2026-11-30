@@ -304,6 +304,22 @@ export interface WorldNode {
 }
 
 /** Options for {@link world.pick}. */
+/** A place found by {@link world.place}. */
+export interface Place {
+  /** Where it is. A map pin's place is on the floor. */
+  position: WorldPoint;
+  /** Its facing in degrees (0 facing +Y), when the game gave it; null from a map pin. */
+  yaw: number | null;
+  /** Whether its node is streamed in, so the game itself gave the place. */
+  loaded: boolean;
+  /** Where the place came from: the running game, or the world's cooked map pins. */
+  from: "game" | "map pins";
+  /** Its world node's global hash, as a string, when known (a point of interest names one). */
+  node?: string | null;
+  /** The journal path's hash, as the game's journal gives it, for a place from a map pin. */
+  journalHash?: number;
+}
+
 export interface PickOptions {
   /** Where the ray starts. Default: the camera. */
   from?: WorldPoint;
@@ -1238,6 +1254,26 @@ export const world = {
     })) as { hit: boolean; point?: [number, number, number]; distance?: number; group?: string };
     if (!r?.hit || !r.point) return null;
     return { point: { x: r.point[0], y: r.point[1], z: r.point[2] }, distance: r.distance ?? 0, group: r.group ?? "" };
+  },
+
+  /**
+   * Where a place is, by its world node reference or by a journal entry's path, even when it is
+   * far from V (#63). A node reference is `"#name"` as quest files give it (EDGEquest's
+   * `quest_find`), a `"$/…"` path, or its hash as a string; the game resolves it and gives its
+   * place while the node is streamed in. Otherwise, and for a journal path such as
+   * `"points_of_interest/safehouses/judys_apartment"`, the world's cooked map pins give it (read
+   * through REDbridge the first time; a point of interest also names its node, so the game's own
+   * place wins when it is loaded). Null when neither knows it: some pins follow a person and are
+   * never cooked. Since REDnode 0.82.0.
+   *
+   * @example
+   * ```ts
+   * const place = await world.place({ journal: "points_of_interest/safehouses/judys_apartment" });
+   * if (place) await world.pin({ at: place.position, title: "Judy's apartment" });
+   * ```
+   */
+  async place(where: { nodeRef: string } | { journal: string }): Promise<Place | null> {
+    return (await transport().call("world.place", where)) as Place | null;
   },
 
   /** One node again by its id, or null when its sector is not loaded. Experimental (#24). */

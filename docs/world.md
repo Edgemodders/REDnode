@@ -2844,3 +2844,42 @@ On 2026-11-26 on the dev PC, by the owner, Bones test 0.2.0. Every step passed: 
 | 6 | The paramedic removed |
 
 REDcode compared reads 1 to 4 with its own run of `man_base_deformations.animgraph` on the game's 71 body bones: 116 helpers at a median 1.6 mm and 0.01°, all 16 twist helpers exact, curves, points and set-transforms within 2 mm; left for REDcode: one wrist helper (4.3 cm) and the elbow and thumb bulges (up to 3 cm). A read of about 70 ms holds the game thread: checking the rigs once a session, not at every read, would cut it (later).
+
+## Places by name (#63; 0.82.0)
+
+EDGEmobile's request of 2026-11-29: every game function taking a `NodeRef` refused one, so V could not be sent to a place a quest file names, and a far place had no position at all. Built on 2026-11-30 while the owner was away from the dev PC.
+
+### #63: what the running game said
+
+Probed on the dev PC (game 2.5) before building:
+
+| Question | Answer |
+|---|---|
+| How does the game hash a node reference? | As RED4ext's SDK does (`NodeRef(const char*)`: FNV-1a 64 without `#` and `;` segments). Codeware's `CreateNodeRef("#sq026_tr_judys_apartment")` printed back the same name as `HashToNodeRef("4637533893598725295")`, the SDK's hash. EDGEmobile's try hashed the `#` too, so it missed |
+| How does the journal hash a path? | Murmur3 (32-bit) of the path with the seed `0x5EEDBA5E`: it gives 2482429015 for `points_of_interest/safehouses/judys_apartment` (the game's `GetEntryHash` answered -1812538281, the same number signed) and 866294763 for the q004 objective EDGEmobile used. So a journal path needs no game call |
+| Does `GetEntryByString` need the entry's class? | It needs one: `""` answers null, the base class `gameJournalEntry` finds any entry |
+| What do the cooked pin files hold? | `03_night_city.mappins`: 5,184 journal hashes with a position (no node). `03_night_city.poimappins`: points of interest with a position and `entityID`, the world node's global hash (713 of them). Phantom Liberty's archive holds the current copies; there are no others |
+
+### #63: build
+
+| Part | Where |
+|---|---|
+| A `NodeRef` from JSON: a name (`"#…"`, `"$/…"`) hashed as above, or the hash as a string | `FromJson` in `native/src/overlay/reflect.cpp` |
+| The pin files read once through REDbridge (`cr2w.toJson`), the journal hash, lookups by journal path and by node | `packages/overlay/mappins.js` (in package-host.mjs's list) |
+| `findPlace`: a node reference through the game's `ResolveNodeRef` (context the global root) and `GetNodeTransform` while it is streamed in, else a point of interest's pin; a journal path through the pins, the game's own place winning when its node is loaded. `teleportToPlace`: V 0.3 m above it, facing as the node faces or as before | `main.js`, host ops `world.place` and `player.teleportTo` |
+| `world.place({ nodeRef } \| { journal })`, `game.player.teleport({ journal })` | `packages/rednode/src/world.ts`, `game.ts` |
+| MCP `world_place` (read only), `game_teleport` with `journal` | `packages/overlay/mcp.js` |
+
+Checked outside the game: scratchpad `n63/check.cjs` (13 checks against the real pin files, exported with REDcode, through a stand-in REDbridge). Unverified: whether `ResolveNodeRef` resolves a `#name` alias the way quests do, and whether `GetNodeTransform` finds a node that is not streamed in (EDGEmobile saw it answer false from across the city).
+
+### #63 test
+
+On the dev PC, REDnode 0.82.0 deployed, REDbridge installed (Get REDbridge in the Mod Manager). Claude drives steps 1 to 5 through MCP while the owner plays; steps 6 and 7 are typed in REDnode's Console.
+
+1. Load a save with V away from Japantown (Judy's apartment is at about -895, 1860). Claude calls `world_place` with `journal: "points_of_interest/safehouses/judys_apartment"`. Expect: about (-895.13, 1859.91, 43.12), `from: "map pins"`, `loaded: false`, `node: "15490548877727168824"`.
+2. Claude calls `world_place` with `nodeRef: "#sq026_tr_judys_apartment"`. Record the answer: a place, or null (the alias may resolve only near it).
+3. Claude calls `game_teleport` with the same `journal` (the player is asked first). Expect: V stands in Judy's apartment.
+4. Claude calls `world_place` with the `journal` again. Expect: `from: "game"`, `loaded: true`, within a metre of step 1's place, with a `yaw`.
+5. Claude calls `world_place` with `nodeRef: "#sq026_tr_judys_apartment"` again, now near it. Record the answer.
+6. In the Console: `await api.IsNodeRefDefined("#sq026_tr_judys_apartment")`. Expect `true` (before 0.82.0 the call was refused).
+7. In the Console: `await world.place({ journal: "quests/main_quest/prologue/q004_braindance/evelyn/use_editor/editor" })`. Expect about (-1165.30, 1578.28, 19.81) from the map pins. Then `await game.player.teleport({ journal: "points_of_interest/safehouses/judys_apartment" })` from somewhere else: V goes back to Judy's apartment.

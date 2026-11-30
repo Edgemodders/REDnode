@@ -32,7 +32,7 @@ REDnode runs overlay apps (web pages drawn on top of the game) and Node mods (No
 - game_image: the game's screen as the player sees it, with or without the overlay.
 - tweakdb: TweakDB flats and records, read from the running game.
 - archives_reload: swaps changed archives into the running game (through REDswap, installed with REDnode), for seeing an asset change without a restart. Afterwards what V wears, REDnode's spawns and the game's entities within 30 m of V that use a swapped file show the new version. Archives that change the game's sound paks are swapped with the game paused and its sound index loaded again; a sound that just played may keep its old version until the game loads it again (for a weapon, equip it again).
-- world_near, world_spawned: the entities near V (with the files they use), and what REDnode spawned. world_spawn, world_remove and world_load (EDGEbuilder scene files) place things in the world, and world_animate plays a workspot on a spawned person; they ask first. world_weather reads the weather and its states; world_weather_set sets and holds one, or gives it back to the game's cycle, and asks first. world_bones reads the live pose of an entity's animated components (bone names, parents, local and model-space transforms), read only.
+- world_near, world_spawned: the entities near V (with the files they use), and what REDnode spawned. world_spawn, world_remove and world_load (EDGEbuilder scene files) place things in the world, and world_animate plays a workspot on a spawned person; they ask first. world_weather reads the weather and its states; world_weather_set sets and holds one, or gives it back to the game's cycle, and asks first. world_bones reads the live pose of an entity's animated components (bone names, parents, local and model-space transforms), read only. world_place finds a place by its node reference or a journal entry's path, even far away (the world's map pins), read only; game_teleport takes the same.
 - world_pin, world_unpin, world_pins: glowing pins with a label, drawn by the overlay (they change nothing in the game, so they do not ask), at a place or following an entity, seen from far away and through walls.
 - api_read, api_call, api_get: live calls into the game. Game objects come back as {"$ref": n, "$type": "..."}; pass {"$ref": n} back as self. Most functions take the game instance first: pass {}. 64-bit numbers are strings. References die when a save loads.
 For a quest: game_facts and game_journal read facts and journal entries; game_facts_set, game_journal_set and game_teleport change the player's save or move V, and ask first.
@@ -1016,23 +1016,51 @@ function createMcp(host) {
     );
 
     mcp.registerTool(
+      'world_place',
+      {
+        title: 'Find a place by name',
+        description:
+          'Where a place is, by its world node reference ("#name" as quest files give it, "$/…", or its hash as a string) or by a journal ' +
+          'entry\'s path (such as "points_of_interest/safehouses/judys_apartment"): position, yaw when the game knows it, and whether its node ' +
+          'is streamed in (loaded) or the place came from the world\'s cooked map pins (from). Null when neither knows it. Map pins need REDbridge. Read only.',
+        inputSchema: {
+          nodeRef: z.string().optional().describe('A node reference'),
+          journal: z.string().optional().describe("Or a journal entry's path"),
+        },
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      async ({ nodeRef, journal }) => {
+        try {
+          return text(await host.findPlace({ nodeRef, journal }));
+        } catch (err) {
+          return fail(err.message);
+        }
+      },
+    );
+
+    mcp.registerTool(
       'game_teleport',
       {
         title: 'Move V',
-        description: 'Moves V to a position (yaw in degrees) or to a world node by its reference ("$/…", or its hash; unverified which the game takes). The player is asked before every call.',
+        description:
+          'Moves V to a position (yaw in degrees), to a world node by its reference ("#name" as quest files give it, "$/…", or its hash as a string), ' +
+          'or to a journal entry\'s map pin by its path (such as "points_of_interest/safehouses/judys_apartment"), found even when far away ' +
+          '(world_place finds the place without moving V). The player is asked before every call.',
         inputSchema: {
           x: z.number().optional(),
           y: z.number().optional(),
           z: z.number().optional(),
           yaw: z.number().optional(),
           nodeRef: z.string().optional().describe('A node reference instead of a position'),
+          journal: z.string().optional().describe("A journal entry's path, to go to its map pin"),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
         _meta: ASK_FIRST,
       },
-      async ({ x, y, z: zz, yaw, nodeRef }) => {
+      async ({ x, y, z: zz, yaw, nodeRef, journal }) => {
         try {
-          if (!nodeRef && [x, y, zz].some((v) => typeof v !== 'number')) return fail('Give x, y and z, or nodeRef');
+          if (journal) return text(await host.teleportToPlace({ journal }));
+          if (!nodeRef && [x, y, zz].some((v) => typeof v !== 'number')) return fail('Give x, y and z, nodeRef or journal');
           return text(
             await withRefs(async (call) => {
               const facility = await system(call, 'GetTeleportationFacility');
