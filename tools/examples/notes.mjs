@@ -573,15 +573,15 @@ export const NOTES = {
   },
   'saves-spike': {
     group: 'tests',
-    summary: 'List the game\'s saves and load one, or the last checkpoint, from the main menu or a loaded game: the spike for tests an assistant runs by itself (#57, for REDcode).',
-    teaches: ['api.$new', 'inkISystemRequestsHandler', 'game.on', 'game.onState', 'ui.select'],
+    summary: 'List the game\'s saves and load one, or the last save, from the main menu or a loaded game: for tests an assistant runs by itself (#57, for REDcode).',
+    teaches: ['game.saves', 'game.load', 'ui.select'],
     how: [
-      '**Handler** reaches the game\'s system requests handler through a fresh `inkMenuScenario`, as REDnode\'s own main-menu check does, and reads `IsPreGame`, `HasLastCheckpoint` and `GetLatestSaveMetadata`.',
-      '**List saves** registers REDnode\'s `REDnodeSavesListener` script object for the game\'s `OnSavesForLoadReady` and `OnSaveMetadataReady` callbacks and calls `RequestSavesForLoad`; the listener sends them back as the `saves.list` and `saves.meta` game events.',
-      '**Load the picked save** calls `LoadSavedGame` with the save\'s place in the game\'s list; **Continue** calls `LoadLastCheckpoint`. `game.onState` times each change of state until V is in the world.',
+      '**List saves** calls `game.saves()`: the game\'s own list, newest first, each save with its type, time, location and tracked quest in the game\'s language, level and play time.',
+      '**Load the picked save** calls `game.load({ save })` with the save\'s name; **Continue** calls `game.load({ last: true })`, the game\'s Continue at the main menu and its quick load in a game. Each waits until V is in the world and logs how long that took.',
+      'Loading needs the `saves` permission, asked for in `rednode-app.json` and allowed by the player in the Mod Manager.',
     ],
-    tryThis: ['At the main menu, press Handler, then List saves, pick a save and press Load the picked save.'],
-    preview: 'The preview\'s game has no saves or system requests handler, so the buttons log a failure here: the app is meant for the game. Needs REDnode 0.74.0, whose script sends the saves.',
+    tryThis: ['At the main menu, press List saves, pick a save and press Load the picked save.'],
+    preview: 'The preview\'s game has no saves, so the buttons log a failure here: the app is meant for the game. Needs REDnode 0.83.0.',
   },
   'nodes-test': {
     group: 'tests',

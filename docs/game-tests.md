@@ -76,6 +76,47 @@ From what the spike found:
 - `game.load({ save })` by name or index through `LoadSavedGame`, or `game.load({ last: true })`: at the main menu `LoadSavedGame(0)` (the game's Continue for a modded save), in a game `LoadLastCheckpoint(true)`. It waits until V is in the world (or a time limit) and answers how long it took. A list is asked again before each load by name, since a new save shifts every index.
 - MCP: `game_saves` (a read, no ask) and `game_load` (asks first), usable from the main menu.
 
+### 57b: built
+
+Built on 2026-11-30 in REDnode 0.83.0 (with 0.82.0's places by name, #63, in the same build), while the owner was away: the next item of the order agreed on 2026-11-23 that needed no answer from the owner.
+
+| Part | Where | What |
+|---|---|---|
+| The host's saves | `packages/overlay/saves.js` (in `package-host.mjs`'s list) | `list({ limit })`: the handler through a fresh `inkMenuScenario`, a fresh `REDnodeSavesListener` registered for `OnSavesForLoadReady` (unregistered after), `RequestSavesForLoad`, the `saves.list` game event awaited (10 s); each save's `metadata.9.json` from `%USERPROFILE%\Saved Games\CD Projekt Red\Cyberpunk 2077` (`REDNODE_SAVES_DIR` for checks); location and quest words in one `loc.text` call. `load(target)`: by name or index (`LoadSavedGame`, the list asked again first), or `last` (`LoadSavedGame(0)` at the main menu, `LoadLastCheckpoint(true)` in a game, after `HasLastCheckpoint`); refused while the game is between screens; waits on the plugin's `ui-state` until the world was left (when in it) and came back, 120 s by default |
+| The host | `main.js` | `saves` (`createSaves`), the `saves.list` and `saves.load` methods, `loadSaveFor` (the `saves` permission), `ui-state` and the `saves.list` game event passed to it, `listSaves`/`loadSave` for the MCP server |
+| The package | `packages/rednode/src/game.ts` | `game.saves({ limit })` answering `{ count, saves: SaveInfo[] }`; `game.load({ save } \| { last: true }, wait, timeout)` answering `SaveLoadResult` |
+| MCP | `mcp.js` | `game_saves` (read only, 20 newest by default) and `game_load` (the ask flag) |
+| Permission | `PERMISSIONS` in main.js | `saves`: "loading a save: the game you are in is left, and what you have not saved is lost". Listing needs none |
+| Sample | `apps/saves-spike` 0.2.0, now **Saves test (#57)** | List saves, Load the picked save, Continue, through the package's calls; asks for `saves` |
+
+A save's details:
+
+| Field | From |
+|---|---|
+| `index`, `name` | The game's list (its order, newest first) |
+| `type` | The name's prefix: `auto`, `manual`, `quick`, `point of no return`, `end game` |
+| `time` | `timestampString` ("14:40:12, 30.11.2026" on 2.5 in English; another language's format unverified), else the file's time |
+| `location`, `quest` | `locationName`, `trackedQuest` (text keys, kept as `locationKey`, `questKey`) in the game's language |
+| `questEntry`, `level`, `streetCred`, `playTime` (s), `lifePath`, `body` (`wa`/`ma`), `difficulty`, `version` (`buildPatch`), `modded`, `pointOfNoReturn`, `endGame`, `playthrough`, `position` | The same file |
+
+A save whose folder has no readable metadata (the dev PC has an empty `AutoSave-12`) comes as `{ index, name, type, details: false }`.
+
+Checks: scratchpad `s57b/run.sh`, 24 checks with a stand-in plugin, on the dev host and the packaged host: the list with its details and words, a save with no folder, `limit`, the listener unregistered, a load by name from the main menu, `last` at the main menu (`LoadSavedGame(0)`) and in a game (`LoadLastCheckpoint(true)`), `wait: false`, a wrong name with near names, an index past the list, no target, a load while loading refused, a package without the permission refused but listing, MCP `game_saves` and `game_load`, the ask flag on `game_load` only.
+
+Unverified until the test: the save folders under Proton (the host reads `%USERPROFILE%` inside the prefix), and whether every name in the game's list has a folder of that name (all 940 did in the spike).
+
+### 57b test
+
+REDnode 0.83.0 deployed, with the **Saves test** sample (in the apps folder; not in the player zip). Start at the main menu. Claude drives steps 6 and 7 from VS Code, in a Claude Code session started after the deploy (so it sees the new tools).
+
+1. In the Mod Manager, select **Saves test (#57)**, switch on its **saves** permission, and switch it on. Press **List saves**. Expect: "N saves" and up to 8 lines, newest first, each with its time, the location in words (such as Watson), the tracked quest, level and play time. The first lines are the Load menu's newest saves.
+2. Pick the second save in the list and press **Load the picked save**. Expect: that save loads with no mod check, and the log says "from the main menu: V in the world N s after the call".
+3. In the game, press **Continue (the last save)**. Expect: the game's quick load of the playthrough's last save; the log says "the last save (index none) from the game".
+4. Quit to the main menu (pause menu, Exit to Main Menu) and press **Continue** again. Expect: the newest save loads, as the game's own Continue would, and the log says "index 0 ... from the main menu".
+5. In the Mod Manager, switch the **saves** permission off and press **Load the picked save**. Expect: "Load failed: Allow "Saves test (#57)" to load saves in the Mod Manager first". **List saves** still works.
+6. Claude calls MCP `game_saves`. Expect: the same newest saves as step 1, with no ask.
+7. Claude calls MCP `game_load` with the second save's name. Expect: Claude Code asks first; after **Allow** the save loads and the answer gives the seconds.
+
 ## Step 2: a test session (proposed)
 
 The ask before each changing call is Claude Code's own: REDnode marks those tools with `anthropic/requiresUserInteraction`, and Claude Code asks in VS Code before every one, in every mode. A test session would leave that mark off for one assistant, for a while, after the player said yes **in the game**, so no assistant can start one for itself.

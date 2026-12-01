@@ -1418,6 +1418,15 @@ A `NodeRef` from a string in every game call, `world.place({ nodeRef } | { journ
 | Outside the game, 2026-11-30, by Claude | **Pass**: 13 checks (scratchpad `n63/check.cjs`): the journal hash of two real paths, Judy's apartment and the q004 objective found in the real pin files with their places, a point of interest by its node, unknown paths and nodes null, the files read once, a lookup without REDbridge refused and the next one working |
 | In the game | Not run |
 
+## Saves and loading (#57, 57b, 0.83.0)
+
+`game.saves()` and `game.load()` in the package, the `saves` permission, MCP `game_saves` and `game_load`, and the Saves test sample 0.2.0. Steps: [docs/game-tests.md, "57b test"](game-tests.md#57b-test) (7 steps; Claude drives 6 and 7 through MCP).
+
+| Run | Result |
+|---|---|
+| Mock game, 2026-11-30, by Claude | **Pass**: 24 checks (scratchpad `s57b/run.sh`), on the dev host and on the packaged host: the list with details and words, a save with no folder, `limit`, a load by name from the main menu, `last` at the main menu and in a game, `wait: false`, the refusals (a wrong name with near names, an index past the list, no target, while loading, a package without the permission), MCP `game_saves` and `game_load` with the ask flag on `game_load` only |
+| In the game | Not run |
+
 ## Fewer processes under Proton (0.81.0)
 
 Built on 2026-11-30 after the other session's memory findings (docs/linux.md, "The overlay's memory under Proton"): with `"fewProcesses"` on (the default under Wine), app pages share one renderer, the network service runs in the host, and Node mods share one mod process unless the player set one apart. A page whose renderer ended reloads, on Windows too. The steps are in docs/linux.md, "Fewer processes: test" (6 steps: 1 to 5 on the Linux laptop under Proton, 6 on Windows).

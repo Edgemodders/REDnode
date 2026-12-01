@@ -287,6 +287,90 @@ export interface Audio {
   play(name: string): Promise<void>;
 }
 
+/**
+ * One of the player's saves, as {@link Game.saves} lists it. The name and index come from the
+ * game; the rest is read from the save's folder (`metadata.9.json`). A save whose folder has no
+ * readable details has only `index`, `name`, `type` and `details: false`.
+ */
+export interface SaveInfo {
+  /** Its place in the game's list, newest first: what {@link Game.load} takes. A new save shifts every index. */
+  index: number;
+  /** The save's name and folder, such as `ManualSave-3`. */
+  name: string;
+  /** `auto`, `manual`, `quick`, `point of no return` or `end game`. */
+  type: string;
+  /** When it was saved, as local time (`2026-11-30T14:40:12`). */
+  time?: string;
+  /** Where V was, in the game's language, such as `Watson`. */
+  location?: string | null;
+  /** The location's text key, such as `LocKey#94156`. */
+  locationKey?: string | null;
+  /** The tracked quest, in the game's language. */
+  quest?: string | null;
+  /** The tracked quest's text key. */
+  questKey?: string | null;
+  /** The tracked journal entry's path, such as `quests/meta/02_sickness/q115/02_meet_hanako`. */
+  questEntry?: string | null;
+  /** V's level. */
+  level?: number;
+  /** V's street cred. */
+  streetCred?: number;
+  /** Play time in seconds. */
+  playTime?: number;
+  /** `Corporate`, `Nomad` or `StreetKid`. */
+  lifePath?: string | null;
+  /** V's body, `wa` or `ma`, as {@link Player.body} says it. */
+  body?: "wa" | "ma" | null;
+  /** The difficulty, such as `VeryHard`. */
+  difficulty?: string | null;
+  /** The game version it was saved with, such as `2.5`. */
+  version?: string | null;
+  /** True when the game marks it modded. */
+  modded?: boolean;
+  /** The point of no return's save. */
+  pointOfNoReturn?: boolean;
+  /** A save after the game's ending. */
+  endGame?: boolean;
+  /** The playthrough it belongs to. */
+  playthrough?: string | null;
+  /** Where V stood. */
+  position?: Vector3 | null;
+  /** False when the save's folder had no readable details. */
+  details?: false;
+}
+
+/** What {@link Game.saves} answers. */
+export interface SaveList {
+  /** How many saves the game has. */
+  count: number;
+  /** The saves asked for, newest first. */
+  saves: SaveInfo[];
+}
+
+/** Which save {@link Game.load} loads, and how long it waits. */
+export type SaveTarget = ({ save: string | number } | { last: true }) & {
+  /** Wait until V is in the world (true by default). */
+  wait?: boolean;
+  /** Seconds to wait, 5 to 600 (120 by default). */
+  timeout?: number;
+};
+
+/** What {@link Game.load} answers. */
+export interface SaveLoadResult {
+  /** The save's name, or null for the quick load in a game, which the game does not name. */
+  save: string | null;
+  /** Its index, or null for the quick load in a game. */
+  index: number | null;
+  /** Where the load was called from. */
+  from: "main menu" | "game";
+  /** True once V is in the world. */
+  loaded?: true;
+  /** Seconds from the call until V was in the world. */
+  seconds?: number;
+  /** True when called with `wait: false`: the load has started. */
+  loading?: true;
+}
+
 /** Entry point for Tier 2 mods and overlay apps. Use the {@link game} instance. */
 export interface Game {
   /**
@@ -356,6 +440,39 @@ export interface Game {
    * ```
    */
   onState(handler: EventHandler<GameState>): Unsubscribe;
+
+  /**
+   * The player's saves, newest first, at the main menu or in a game. Names and order come from
+   * the game's own list (as its Load menu has them), the details from each save's folder, with
+   * the location and quest in the game's language. Needs no permission.
+   *
+   * @param options - `limit`: how many, from the newest (all when left out).
+   *
+   * @example
+   * ```ts
+   * const { count, saves } = await game.saves({ limit: 5 });
+   * for (const s of saves) console.log(s.name, s.location, `level ${s.level}`);
+   * ```
+   */
+  saves(options?: { limit?: number }): Promise<SaveList>;
+
+  /**
+   * Loads a save: by its name or index from {@link Game.saves}, or the last save with
+   * `{ last: true }` (the game's Continue at the main menu, its quick load in a game). Works from
+   * the main menu and from a game, modded saves included, with no mod check. The game the player
+   * is in is left, and what was not saved is lost, so the package needs the **saves** permission,
+   * allowed in the Mod Manager. Waits until V is in the world unless `wait` is false. Game objects
+   * a package holds die with the load.
+   *
+   * @example
+   * ```ts
+   * const r = await game.load({ save: "ManualSave-3" });
+   * console.log(`In the world ${r.seconds} s after the call`);
+   *
+   * await game.load({ last: true }); // the game's Continue
+   * ```
+   */
+  load(target: SaveTarget): Promise<SaveLoadResult>;
 
   /**
    * Calls a bridge method by name. The typed calls such as
@@ -483,6 +600,12 @@ export const game: Game = {
       stopped = true;
       stop();
     };
+  },
+  saves(options) {
+    return call<SaveList>("saves.list", options?.limit ? { limit: options.limit } : {});
+  },
+  load(target) {
+    return call<SaveLoadResult>("saves.load", { ...target });
   },
   call,
   instance,

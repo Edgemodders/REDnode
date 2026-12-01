@@ -36,6 +36,7 @@ REDnode runs overlay apps (web pages drawn on top of the game) and Node mods (No
 - world_pin, world_unpin, world_pins: glowing pins with a label, drawn by the overlay (they change nothing in the game, so they do not ask), at a place or following an entity, seen from far away and through walls.
 - api_read, api_call, api_get: live calls into the game. Game objects come back as {"$ref": n, "$type": "..."}; pass {"$ref": n} back as self. Most functions take the game instance first: pass {}. 64-bit numbers are strings. References die when a save loads.
 For a quest: game_facts and game_journal read facts and journal entries; game_facts_set, game_journal_set and game_teleport change the player's save or move V, and ask first.
+For tests: game_saves lists the player's saves (read only, from the main menu too); game_load loads one by name or index, or the last save, waits until V is in the world, and asks first.
 Use api_read for reads: it runs functions named like reads (Get, Is, Has, Can, Find) and a TweakDB record's methods, and refuses the rest. api_call runs any function and can change the player's game, such as their money or health; archives_reload replaces files in the game's mod folder. Both ask the player before every call.
 Installed mods offer tools of their own, named <package>__<function>, described by the mod's author: those marked read-only run without asking, the rest ask the player first. mod_services lists every mod's tools, including ones started after this list was read; mod_read and mod_call call them by package and function.
 For in-game assistants, REDnode also runs EDGEmat's tools, named edgemat__mat_*: find a garment's materials by its in-game name, describe and recolor its layers, and make new materials, saving into the player's WolvenKit project. Its searches and descriptions run without asking; edits, new materials and library builds ask the player first.
@@ -1076,6 +1077,55 @@ function createMcp(host) {
               return { moved: true };
             }),
           );
+        } catch (err) {
+          return fail(err.message);
+        }
+      },
+    );
+
+    mcp.registerTool(
+      'game_saves',
+      {
+        title: "The game's saves",
+        description:
+          "The player's saves in the game's own order, newest first: index (what game_load takes), name (such as ManualSave-3), type, " +
+          'time, location and tracked quest in the game\'s language, level, play time in seconds, life path, body (wa or ma), difficulty, ' +
+          'game version, modded, and V\'s position. Works at the main menu and in a game. Read only.',
+        inputSchema: {
+          limit: z.number().int().positive().optional().describe('How many, from the newest (20 when left out)'),
+        },
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      async ({ limit }) => {
+        try {
+          return text(await host.listSaves({ limit: limit ?? 20 }));
+        } catch (err) {
+          return fail(err.message);
+        }
+      },
+    );
+
+    mcp.registerTool(
+      'game_load',
+      {
+        title: 'Load a save',
+        description:
+          'Loads one of the player\'s saves, by its name (such as "ManualSave-3", from game_saves) or its index, or the last save with ' +
+          'last: true (the game\'s Continue at the main menu, its quick load in a game). Works from the main menu and from a game; the game ' +
+          'the player is in is left, and anything not saved is lost. Waits until V is in the world (up to timeout seconds, 120 by default) ' +
+          'and answers how long it took, unless wait is false. The player is asked before every call.',
+        inputSchema: {
+          save: z.union([z.string(), z.number().int().nonnegative()]).optional().describe('A save\'s name, or its index from game_saves'),
+          last: z.boolean().optional().describe('Load the last save instead'),
+          wait: z.boolean().optional().describe('Wait until V is in the world (true by default)'),
+          timeout: z.number().positive().optional().describe('Seconds to wait, 5 to 600 (120 by default)'),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+        _meta: ASK_FIRST,
+      },
+      async ({ save, last, wait, timeout }) => {
+        try {
+          return text(await host.loadSave({ save, last, wait, timeout }));
         } catch (err) {
           return fail(err.message);
         }

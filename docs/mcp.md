@@ -48,6 +48,8 @@ How the sign-in works, for other MCP clients: standard OAuth 2.1 with dynamic cl
 | `game_journal` | Journal entries by path (`paths`, `kind`): each one's state and whether it is tracked, or `null`. With no paths, the tracked entry and its path. REDnode 0.32.0 or later | No |
 | `game_journal_set` | Changes a journal entry's state (`state`, with the game's notification) or tracks it (`track`). REDnode 0.32.0 or later | **Yes**: it changes the player's save |
 | `game_teleport` | Moves V to `x`, `y`, `z` (and `yaw` in degrees) or to a world node (`nodeRef`). REDnode 0.32.0 or later | **Yes**: it moves V |
+| `game_saves` | The player's saves, newest first (`limit`, 20 by default): index, name, type, time, location and quest in the game's language, level, play time and more. Works at the main menu. See [Tests run by an assistant](game-tests.html). REDnode 0.83.0 or later | No |
+| `game_load` | Loads a save by name or index (`save`), or the last save (`last: true`), and waits until V is in the world (`wait`, `timeout`). REDnode 0.83.0 or later | **Yes**: the game the player is in is left |
 | `api_call` | A live game call, as `api` makes it: a global function, a static function (`class`), or a method (`self`). Game objects come back as `{ "$ref": n, "$type": "..." }` | **Yes**: it can change the player's game, such as money or health |
 | `api_get` | A property of a game object | No |
 | `<package>__<function>` | A mod's own tool: each function a package's service file marks `@tool` in its JSDoc, with the author's description and parameters, named by the package id and the function (dashes become `_`). See [Mod services](services.html). REDnode 0.36.0 or later | Only those not marked `@readonly`, which ask the player first |

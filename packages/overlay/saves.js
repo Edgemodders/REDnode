@@ -1,0 +1,276 @@
+// Saves and loading (#57 step 1, 57b; docs/game-tests.md): the game's list of saves with their
+// details, and loading one. Used by the package's game.saves() and game.load() and by the MCP
+// tools game_saves and game_load.
+//
+// What the Saves spike found (2026-11-26, game 2.5):
+// - The game's system requests handler, reached through a fresh inkMenuScenario, answers
+//   RequestSavesForLoad with every save's name in OnSavesForLoadReady, without the load menu
+//   open. REDnode's REDnodeSavesListener script sends that as the game event "saves.list". A
+//   save's place in the list is the index LoadSavedGame takes.
+// - The details come only as the game's menu asks for them, so they are read from each save
+//   folder's metadata.9.json (941 files parse in about 70 ms).
+// - LoadSavedGame(index) loads from the main menu and from a game, modded saves included.
+//   LoadLastCheckpoint(true) is the game's quick load in a game; at the main menu it does nothing
+//   for a modded save, so "the last save" there is LoadSavedGame(0), as the game's Continue does.
+'use strict';
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const TYPES = {
+  AutoSave: 'auto',
+  ManualSave: 'manual',
+  QuickSave: 'quick',
+  PointOfNoReturnSave: 'point of no return',
+  EndGameSave: 'end game',
+};
+
+// "14:40:12, 30.11.2026" (the game's timestampString) as a local ISO time, or null. The format
+// is the one seen on game 2.5 in English; another language may write it otherwise (unverified).
+function timeOf(text) {
+  const m = /^(\d{1,2}):(\d{2}):(\d{2}),\s*(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(text ?? '').trim());
+  if (!m) return null;
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${m[6]}-${pad(m[5])}-${pad(m[4])}T${pad(m[1])}:${m[2]}:${m[3]}`;
+}
+
+function typeOf(name) {
+  const prefix = /^([A-Za-z]+)-\d+$/.exec(name)?.[1];
+  return TYPES[prefix] ?? (prefix ? prefix.toLowerCase() : 'unknown');
+}
+
+function savesDir() {
+  if (process.env.REDNODE_SAVES_DIR) return process.env.REDNODE_SAVES_DIR;
+  return path.join(process.env.USERPROFILE || os.homedir(), 'Saved Games', 'CD Projekt Red', 'Cyberpunk 2077');
+}
+
+// One save's details from its folder, or null when the folder has no readable metadata.
+function readMetadata(dir, name) {
+  const folder = path.join(dir, name);
+  let file;
+  try {
+    file = fs.readdirSync(folder).filter((f) => /^metadata\.\d+\.json$/.test(f)).sort().at(-1);
+  } catch {
+    return null;
+  }
+  if (!file) return null;
+  try {
+    const m = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'));
+    const d = m?.Data?.metadata ?? m?.metadata ?? m;
+    let time = timeOf(d.timestampString);
+    if (!time) {
+      const t = fs.statSync(path.join(folder, file)).mtime;
+      time = new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+    }
+    const p = d.playerPosition;
+    return {
+      time,
+      locationKey: d.locationName || null,
+      questKey: d.trackedQuest || null,
+      questEntry: d.trackedQuestEntry || null,
+      level: Number(d.level) || 0,
+      streetCred: Number(d.streetCred) || 0,
+      playTime: Math.round(Number(d.playTime) || 0),
+      lifePath: d.lifePath || null,
+      body: d.bodyGender === 'Female' ? 'wa' : d.bodyGender === 'Male' ? 'ma' : null,
+      difficulty: d.difficulty || null,
+      version: d.buildPatch || null,
+      modded: d.isModded === true,
+      pointOfNoReturn: d.isPointOfNoReturn === true,
+      endGame: d.isEndGameSave === true,
+      playthrough: d.playthroughID || null,
+      position: p && Number.isFinite(p.X) ? { x: p.X, y: p.Y, z: p.Z } : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function createSaves({ bridgeCall, uiState, connected, log }) {
+  const listWaiters = new Set();
+  const stateWaiters = new Set();
+  let chain = Promise.resolve();
+  const serial = (fn) => {
+    const run = chain.then(fn, fn);
+    chain = run.catch(() => {});
+    return run;
+  };
+
+  // Game calls with the references they hand out let go after (rtti.new and rtti.call both).
+  async function withRefs(fn) {
+    const refs = [];
+    const call = async (method, params) => {
+      const r = await bridgeCall(method, params);
+      if (r && typeof r === 'object' && typeof r.$ref === 'number') refs.push(r.$ref);
+      return r;
+    };
+    try {
+      return await fn(call);
+    } finally {
+      if (refs.length) bridgeCall('rtti.release', { refs }).catch(() => {});
+    }
+  }
+
+  async function handlerOf(call) {
+    const scenario = await call('rtti.new', { class: 'inkMenuScenario', props: {} });
+    if (!scenario?.$ref) throw new Error("The game's menu handler is not there: wait for the main menu or a loaded game");
+    const h = await call('rtti.call', { self: { $ref: scenario.$ref }, fn: 'GetSystemRequestsHandler' });
+    if (!h?.$ref) throw new Error("The game's system requests handler is not there: wait for the main menu or a loaded game");
+    return (fn, args = []) => call('rtti.call', { self: { $ref: h.$ref }, fn, args });
+  }
+
+  // The game's list of save names, in its order (a name's place is its index). A fresh listener
+  // each time: a load drops the game objects REDnode holds.
+  function names() {
+    if (!connected()) return Promise.reject(new Error('The game is not connected'));
+    return serial(() =>
+      withRefs(async (call) => {
+        const on = await handlerOf(call);
+        const listener = await call('rtti.new', { class: 'REDnodeSavesListener', props: {} });
+        if (!listener?.$ref) throw new Error("REDnode's saves listener script is not loaded (REDnodeSaves.reds, REDnode 0.74.0 or later)");
+        const got = new Promise((resolve, reject) => {
+          const w = { resolve, reject };
+          listWaiters.add(w);
+          setTimeout(() => {
+            if (listWaiters.delete(w)) reject(new Error('The game sent no list of saves within 10 s'));
+          }, 10000);
+        });
+        got.catch(() => {});
+        await on('RegisterToCallback', ['OnSavesForLoadReady', { $ref: listener.$ref }, 'OnSavesForLoadReady']);
+        try {
+          await on('RequestSavesForLoad');
+          return await got;
+        } finally {
+          await on('UnregisterFromCallback', ['OnSavesForLoadReady', { $ref: listener.$ref }, 'OnSavesForLoadReady']).catch(() => {});
+        }
+      }),
+    );
+  }
+
+  // Location and quest names in the game's language, one bridge call for every key.
+  async function words(keys) {
+    const list = [...new Set(keys.filter((k) => typeof k === 'string' && k))];
+    if (!list.length) return new Map();
+    const texts = await bridgeCall('loc.text', { keys: list }).catch(() => null);
+    return new Map(list.map((k, i) => [k, Array.isArray(texts) && typeof texts[i] === 'string' ? texts[i] : null]));
+  }
+
+  // game.saves() and MCP game_saves: { index, name, type, ...details } in the game's order.
+  async function list(params = {}) {
+    const all = await names();
+    const dir = savesDir();
+    const limit = Number.isInteger(params.limit) && params.limit > 0 ? params.limit : all.length;
+    const shown = all.slice(0, limit).map((name, index) => ({ index, name, type: typeOf(name), ...(readMetadata(dir, name) ?? { details: false }) }));
+    const text = await words(shown.flatMap((s) => [s.locationKey, s.questKey]));
+    for (const s of shown) {
+      if ('locationKey' in s) {
+        s.location = text.get(s.locationKey) ?? null;
+        s.quest = text.get(s.questKey) ?? null;
+      }
+    }
+    return { count: all.length, saves: shown };
+  }
+
+  // The host passes each change of the game's state on; a load waits on it.
+  function onState(next) {
+    for (const w of stateWaiters) w(next);
+  }
+
+  // Waits until the game has left the world (when it was in it) and come back to it.
+  function backInWorld(startedInWorld, ms) {
+    return new Promise((resolve, reject) => {
+      let left = !startedInWorld;
+      const w = (s) => {
+        if (!s.world) left = true;
+        if (left && s.world) {
+          stateWaiters.delete(w);
+          clearTimeout(timer);
+          resolve();
+        }
+      };
+      const timer = setTimeout(() => {
+        stateWaiters.delete(w);
+        reject(new Error(`V was not in the world ${Math.round(ms / 1000)} s after the load call (it may still be loading)`));
+      }, ms);
+      stateWaiters.add(w);
+    });
+  }
+
+  // game.load() and MCP game_load: { save: name or index } or { last: true }; waits for the world
+  // unless wait is false. who names the caller in the log.
+  async function load(params = {}, who = 'a package') {
+    if (!connected()) throw new Error('The game is not connected');
+    const state = uiState();
+    if (!state.mainMenu && !state.world) throw new Error('The game is loading or between screens: wait for the main menu or a loaded game');
+    const ms = Math.min(Math.max(Number(params.timeout) || 120, 5), 600) * 1000;
+    const startedInWorld = !!state.world;
+    let index = null;
+    let name = null;
+    let how;
+    if (params.last === true) {
+      if (state.mainMenu) {
+        const all = await names();
+        if (!all.length) throw new Error('The game has no saves');
+        index = 0;
+        name = all[0];
+        how = 'LoadSavedGame(0), the game\'s Continue';
+      } else {
+        how = 'LoadLastCheckpoint, the game\'s quick load';
+      }
+    } else if (typeof params.save === 'number' || typeof params.save === 'string') {
+      const all = await names();
+      if (typeof params.save === 'number') {
+        if (!Number.isInteger(params.save) || params.save < 0 || params.save >= all.length) throw new Error(`No save at index ${params.save}: the game has ${all.length}`);
+        index = params.save;
+      } else {
+        index = all.indexOf(params.save);
+        if (index < 0) {
+          const near = all.filter((n) => n.toLowerCase().includes(String(params.save).toLowerCase())).slice(0, 5);
+          throw new Error(`No save named "${params.save}"${near.length ? `: did you mean ${near.join(', ')}?` : ''}`);
+        }
+      }
+      name = all[index];
+      how = `LoadSavedGame(${index})`;
+    } else {
+      throw new Error('Give save (a name such as "ManualSave-3", or an index from game.saves()) or last: true');
+    }
+    const arrived = params.wait === false ? null : backInWorld(startedInWorld, ms);
+    arrived?.catch(() => {});
+    const started = Date.now();
+    await withRefs(async (call) => {
+      const on = await handlerOf(call);
+      if (index === null) {
+        if ((await on('HasLastCheckpoint')) !== true) throw new Error('The game has no last save to load');
+        await on('LoadLastCheckpoint', [true]);
+      } else {
+        await on('LoadSavedGame', [index]);
+      }
+    });
+    log(`Saves: ${who} loads ${name ?? 'the last save'} (${how}) from the ${startedInWorld ? 'game' : 'main menu'}`);
+    const answer = { save: name, index, from: startedInWorld ? 'game' : 'main menu' };
+    if (!arrived) return { ...answer, loading: true };
+    await arrived;
+    const seconds = +((Date.now() - started) / 1000).toFixed(1);
+    log(`Saves: V is in the world ${seconds} s after the load call`);
+    return { ...answer, loaded: true, seconds };
+  }
+
+  // The plugin's game events: the listener's list.
+  function onGameEvent(m) {
+    if (m.name !== 'saves.list') return;
+    let saves;
+    try {
+      saves = JSON.parse(m.text);
+    } catch (err) {
+      log(`Saves: the game's list was unreadable (${err.message})`);
+      return;
+    }
+    for (const w of listWaiters) w.resolve(Array.isArray(saves) ? saves.map(String) : []);
+    listWaiters.clear();
+  }
+
+  return { list, load, names, onGameEvent, onState, savesDir };
+}
+
+module.exports = { createSaves, timeOf, typeOf, readMetadata };

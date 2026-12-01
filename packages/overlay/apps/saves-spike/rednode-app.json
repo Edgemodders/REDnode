@@ -1,12 +1,13 @@
 {
   "id": "saves-spike",
-  "name": "Saves spike (#57)",
-  "version": "0.1.1",
+  "name": "Saves test (#57)",
+  "version": "0.2.0",
   "author": "Edgemodders",
-  "description": "The spike for REDcode's tests run by an assistant (#57 step 1): reaches the game's system requests handler, lists the game's saves with REDnode's saves listener, and loads one, or the last checkpoint, from the main menu or a loaded game, logging the time until V is in the world.",
+  "description": "Saves and loading for REDcode's tests run by an assistant (#57 step 1): lists the game's saves with game.saves() and loads one, or the last save, with game.load(), from the main menu or a loaded game, logging the time until V is in the world.",
   "main": "mod.mjs",
   "open": false,
+  "permissions": ["saves"],
   "requires": {
-    "rednode": ">=0.74.0"
+    "rednode": ">=0.83.0"
   }
 }

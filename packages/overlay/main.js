@@ -41,6 +41,7 @@ const { createBridgeShare } = require('./bridge-share');
 const { hasRemoteFrames, createRouter } = require('./frames');
 const { createLookup } = require('./gameapi-lookup');
 const { createMapPins } = require('./mappins');
+const { createSaves } = require('./saves');
 const { soundPaksIn, hotToolsLookupMisses, archiveHashes } = require('./archive-index');
 const { gameSoundWav, eventSounds, soundIndex: gameSoundIndex } = require('./game-sounds');
 const crypto = require('node:crypto');
@@ -186,6 +187,7 @@ const PERMISSIONS = {
   front: "staying above other packages' windows, with REDnode's own tools",
   solo: "hiding every other package's windows while it asks (solo mode)",
   archives: "swapping archives in the game's mod folder while the game runs (hot-loading)",
+  saves: 'loading a save: the game you are in is left, and what you have not saved is lost',
   // The Admin Tools pack (Task Manager, Tools Manager) and other admin packages: the
   // host's tasks and tools calls (fromAdmin). The Mod Manager and launcher show a warning under it.
   admin: "managing REDnode: what every package costs, ending or restarting any package, and switching AI assistants' tools on and off",
@@ -2145,6 +2147,7 @@ function onGameMessage(m) {
       if (next.world && !uiState.world) weatherAfterLoad();
       if (next.pauseMenu !== uiState.pauseMenu) onPauseMenu(next.pauseMenu);
       uiState = next;
+      saves.onState(next);
       // A window hidden with the game's UI loses its texture in the game. Repaint every
       // window, so one that is shown again gets a frame even if its page is idle.
       if (changed) for (const w of windows.values()) if (!w.win.isDestroyed()) repaint(w.win.webContents);
@@ -2161,6 +2164,7 @@ function onGameMessage(m) {
         if (inCombat === lastInCombat) return;
         lastInCombat = inCombat;
       }
+      if (m.name === 'saves.list') saves.onGameEvent(m);
       toAllPages(m);
       mods?.broadcast(m);
       return;
@@ -2410,6 +2414,9 @@ async function packageCallNow(id, method, params) {
   // #63: a place by its node reference or journal path, and V moved there.
   if (method === 'world.place') return findPlace(params);
   if (method === 'player.teleportTo') return teleportToPlace(params);
+  // #57 (57b): the game's saves for anyone; loading one only with the saves permission.
+  if (method === 'saves.list') return saves.list(params ?? {});
+  if (method === 'saves.load') return loadSaveFor(id, params ?? {});
   // #24: the world node registry. Hidden and outlined nodes are kept per package, shown again and
   // cleared when it stops (worldNodesGone).
   if (typeof method === 'string' && method.startsWith('nodes.')) return nodesCall(id, method, params);
@@ -3949,6 +3956,24 @@ const pinSets = createPinSets({
   save: () => writeJson('settings.json', settings),
   log: (t) => log(t),
 });
+
+// #57 (57b): the game's saves and loading one (saves.js).
+const saves = createSaves({ bridgeCall, uiState: () => uiState, connected: () => connected, log });
+
+// game.load() from a package: only with the saves permission, since a load leaves the game the
+// player is in.
+function loadSaveFor(id, params) {
+  const entry = id ? apps.get(id) : null;
+  if (!entry) throw new Error('Only a package can load a save');
+  if (!isGranted(id, 'saves')) {
+    throw new Error(
+      entry.manifest.permissions.includes('saves')
+        ? `Allow "${entry.manifest.name}" to load saves in the Mod Manager first`
+        : 'This package does not ask for the "saves" permission in its rednode-app.json',
+    );
+  }
+  return saves.load(params, id);
+}
 
 // Game calls with the references they hand out let go after.
 async function withGameRefs(fn) {
@@ -6256,6 +6281,9 @@ function mcpHost() {
     // #63: places by node reference or journal path.
     findPlace,
     teleportToPlace,
+    // #57 (57b): the game's saves, and loading one.
+    listSaves: (params) => saves.list(params),
+    loadSave: (params) => saves.load(params, 'an agent (MCP)'),
     // #43: world pins dropped by assistants belong to no package.
     pins: pinsHost,
     // #19: OAuth sign-in for MCP clients.
