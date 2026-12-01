@@ -12,6 +12,18 @@ How to keep it:
 
 ## Unreleased
 
+## 0.84.0 (2026-12-01)
+
+<!-- nexus
+New: game.save() and game.deleteSave() make and delete saves; game.saves() gives each save's picture and size
+New: game.saves() and game.load() list and load saves at the main menu or in a game; MCP game_saves, game_load
+New: world.place() and teleports by a journal path or node name, even far from V; MCP world_place
+New: game functions take a NodeRef as a string, such as "#name"; before, every such call was refused
+Changed: the Console shows a Running… line with the seconds while an entry runs
+Fixed: a load at the main menu shows the game's loading screen and reaches the world
+Other: new optional pack Save Manager for REDnode; Mod Editor for REDnode 0.3.0 adds API Docs and completion
+-->
+
 ### New
 
 - Saving and deleting saves, for Save Manager for REDnode: `game.save()` saves the game V is in as a new manual save, as the game's Save menu does, and answers with its name once the game has written it (refused while the game does not allow saving, with the reason, at the main menu, and with no free manual slot); `game.deleteSave({ save })` deletes a save from the game as its Load menu does, then reads the list again and throws if the save is still there or another went too. Both need the **saves** permission, whose description now says it covers making and deleting saves. `game.saves()` gives each save's `size` (its data, in bytes) and `screenshot` (the game's own picture of it).

@@ -4,6 +4,18 @@ What changed in each release of the Save Manager pack, for its Nexus page and it
 
 ## Unreleased
 
+## 0.1.2 (2026-12-01)
+
+<!-- nexus
+Needs: REDnode 0.84.0 or later, game 2.5
+New: the game's saves like files in File Explorer: All saves, Unfiled, and folders of your own
+New: Large icons with the game's own pictures, or Details with sortable columns
+New: Save here saves the game you are in into a folder, with a name of your own
+New: Load (it asks first in a game), Rename, Move to, drag and drop, Remove from folder
+New: Delete removes a save from the game after a confirmation; your saves are never moved or changed
+New: Library… keeps your folders and names in a folder you pick, on any drive
+-->
+
 ### New
 
 - **Save Manager**, opened from REDnode's launcher (F10): the game's saves like files in File Explorer. **All saves** lists every save the game has, newest first; **Unfiled** the ones in none of your folders; under **Folders**, folders of your own, as deep as you like.

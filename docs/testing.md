@@ -1498,8 +1498,8 @@ The Save Manager for REDnode pack's first phase (docs/save-manager.md, "SM1: bui
 
 | Run | Result |
 |---|---|
-| Mock game, dev host and packaged 0.84.0 host, 2026-12-01, by Claude | **Pass**: 34 checks of saving and deleting (scratchpad `s57b/run.sh`) and 23 of the Save Manager page (scratchpad `sm1/run.sh`), on both hosts |
-| In the game | Not run |
+| Mock game, dev host and packaged 0.84.0 host, 2026-12-01, by Claude | **Pass**: 34 checks of saving and deleting (scratchpad `s57b/run.sh`) and 23 of the Save Manager page (scratchpad `sm1/run.sh`, 32 with 0.1.2's drag and picker checks), on both hosts |
+| In the game, dev PC, 2026-12-01, REDnode 0.84.0, Save Manager 0.1.0 to 0.1.2 | **Pass**: all 11 steps. Fixed during the run: dragging (0.1.1, pointer events) and the library picker (0.1.2). Step 9's wait before a load is the game's list of 941 saves asked for first (not measured yet) |
 
 ## Mod Editor: ME3 Completion (pack 0.3.0)
 

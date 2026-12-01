@@ -6,7 +6,24 @@ title: Save Manager
 
 **Save Manager for REDnode** is an optional app pack (`packs/save-manager`, released on its own Nexus page, [mod 39757](https://www.nexusmods.com/cyberpunk2077/mods/39757)) that shows the game's saves like files in Windows File Explorer: your own folders, the game's screenshot of each save as a large icon, a details list with sortable columns, and saving the current game into a folder with a name of your choosing. Asked for by the owner on 2026-12-01, to release with REDnode's next release, on the saves and loading of #57 (57b).
 
-Status: **SM1 built** on 2026-12-01 in REDnode 0.84.0 with Save Manager 0.1.0 (pack 0.1.0, unreleased), awaiting its in-game test ([SM1 test](#sm1-test)).
+Status: **SM1 passed in game** on 2026-12-01 (dev PC, REDnode 0.84.0, Save Manager 0.1.0 to 0.1.2, all 11 steps; [results](#sm1-test-results)). Pack 0.1.2 is ready to release with REDnode 0.84.0 and Mod Editor 0.3.0.
+
+## Using it
+
+Needs REDnode 0.84.0 or later. Install the pack (its zip goes into the game folder), start the game, press **F10**, switch **Save Manager** on in the Mod Manager and allow its **saves** permission.
+
+| To | Do |
+|---|---|
+| See every save | **All saves**, newest first; **Details** at the top right for a sortable list |
+| Make a folder | Open **Folders** or a folder, press **New folder** |
+| File saves | Drag them onto a folder (in the tree, a folder tile or a folder row), or **Move to…**; **Remove from folder** puts them back in **Unfiled** |
+| Name a save | **Rename** (F2): Save Manager's own name; the game's name for the save does not change |
+| Save the game you are in | In a game, open a folder and press **Save here**; give it a name |
+| Load | Double-click, or **Load**: in a game it asks first |
+| Delete | **Del** or **Delete**: a save is deleted from the game after a confirmation, and cannot be brought back; a folder only from Save Manager, its saves back in Unfiled |
+| Keep your folders elsewhere | **Library…**: a drive or a folder (a synced one backs it up); **Back to the default** returns to REDnode's data folder |
+
+Keys: Enter opens or loads, F2 renames, Del deletes, Backspace goes up, Alt+Left goes back, Ctrl+A selects all.
 
 ## What it is, and what it is not
 
@@ -81,3 +98,7 @@ REDnode 0.84.0 and the pack's `save-manager` app copied into the game's apps fol
 9. Select a save and press **Load** (or double-click). Expect: a dialog asking first; **Load** loads it with the game's loading screen.
 10. Press **Library…**, go to another drive or folder in the picker (only folders show), press **Keep it here**. Expect: the status line names the new place, and the folders are unchanged. Open the picker again and press **Back to the default**.
 11. Select **Playthrough A** in Folders and press **Delete**, then **Delete**. Expect: the folder goes, and its saves are in **Unfiled** again, not deleted.
+
+### SM1 test: results
+
+**Passed** on 2026-12-01 on the dev PC (REDnode 0.84.0), all 11 steps, with two fixes during the run: Save Manager 0.1.1 (step 4: dragging never started, since the web's drag and drop hands a drag to Windows, which never sees an overlay window; now the page drags with pointer events) and 0.1.2 (step 10: the library picker could not leave Save Manager's data folder; now drives, shortcuts, a path to type, Up and New folder). Step 6 saved in 1.1 s; step 8's delete (12:34:28, index 0) was checked against the list after; step 9's load reached the world 5.1 s after the game's call, with a wait before it that the player noticed (the game's list of 941 saves asked for first; 0.1.2's status line now gives both times, not yet measured). Whether a save made from Save Manager pictures the overlay: not reported.

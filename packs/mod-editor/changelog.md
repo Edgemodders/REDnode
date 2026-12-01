@@ -4,6 +4,16 @@ What changed in each release of the Mod Editor pack, for its Nexus page and its 
 
 ## Unreleased
 
+## 0.3.0 (2026-12-01)
+
+<!-- nexus
+Needs: REDnode 0.80.0 or later, game 2.5
+New: API Docs: search REDnode's calls and the game's API, with signatures, examples and REDnode's notes
+New: F1 or the API Docs button looks up the word at the cursor
+New: completion as you type: REDnode's calls after a dot, the game's after api., rednode-app.json's fields
+New: hover help: rest the pointer on a name for its signature and description
+-->
+
 ### New
 
 - **API Docs**, a window of its own: search the `rednode` package (every call with its description, parameters and example) and the game's API (its classes, structs, enums and functions, with the signatures `api` uses, how to call each, and REDnode's notes). Type part of a name, or a name with a dot to look inside it (`world.sp`, `PlayerPuppet.Get`). Type names in a signature open their entry; **Back** (Alt+Left) goes back; **Copy link** copies the entry's page on the docs site.
