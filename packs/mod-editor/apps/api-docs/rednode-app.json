@@ -1,7 +1,7 @@
 {
   "id": "api-docs",
   "name": "API Docs",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "author": "Edgemodders",
   "description": "Search REDnode's rednode package and the game's API in the game: classes, functions and enums as api calls them, every rednode call with its description and example, REDnode's notes, and a link to the full page on the docs site. F1 on a word in the Mod Editor looks it up here. Part of Mod Editor for REDnode.",
   "entry": "index.html",

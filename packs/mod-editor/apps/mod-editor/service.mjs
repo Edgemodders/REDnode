@@ -270,3 +270,41 @@ export function copyToMods(root, dir, id) {
   fs.renameSync(temp, to);
   return { dir: to, existed: false };
 }
+
+// ---------- completion and hover help (ME3) ----------
+
+// API Docs' data (apidata.mjs, beside this app in the same pack), loaded at the first ask. Without
+// it the editor works as before, with no completion or hover help.
+let apiData = null;
+async function api() {
+  if (!apiData) {
+    apiData = import(new URL('../api-docs/apidata.mjs', import.meta.url).href).catch((err) => {
+      console.warn(`Completion is off: API Docs' data was not found beside the Mod Editor (${err.message})`);
+      return null;
+    });
+  }
+  return apiData;
+}
+
+/**
+ * Completions at the cursor: the rednode package's names after a dot, the game's after api.,
+ * and in rednode-app.json its fields and their values.
+ * @param {object} request { text: what comes before the cursor, file: the file's name, explicit: Ctrl+Space }
+ * @returns {object | null} { prefix, options: [{ label, type, detail, info }] }, or null for none.
+ */
+export async function complete(request) {
+  allowed();
+  const d = await api();
+  return d ? d.complete(request) : null;
+}
+
+/**
+ * Help for the name under the pointer: its signature and the first part of its doc.
+ * @param {string} word The name with what leads to it through dots: "world.spawn", "api.GetPlayer".
+ * @returns {object | null} { id, name, kind, sigs, call, doc, source }, or null.
+ */
+export async function hover(word) {
+  allowed();
+  const d = await api();
+  return d ? d.hover(word) : null;
+}

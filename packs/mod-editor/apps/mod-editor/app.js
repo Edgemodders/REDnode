@@ -59,6 +59,16 @@ const theme = E.EditorView.theme(
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: 'rgba(25, 243, 255, .22)' },
     '.cm-tooltip': { backgroundColor: 'var(--rn-panel)', border: '1px solid var(--rn-line)', color: 'var(--rn-fg)' },
     '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--rn-accent)', color: 'var(--rn-on-accent)' },
+    '.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--rn-mono)', maxHeight: '16em' },
+    '.cm-completionDetail': { color: 'var(--rn-dim)', fontStyle: 'normal', marginLeft: '1em' },
+    '.cm-completionInfo': { maxWidth: '420px', padding: '6px 8px', fontFamily: 'var(--rn-sans, var(--rn-mono))', lineHeight: '1.45', whiteSpace: 'pre-wrap' },
+    '.rn-hover': { maxWidth: '600px', padding: '6px 9px', fontFamily: 'var(--rn-mono)', fontSize: '12px', lineHeight: '1.45' },
+    '.rn-hover .h': { fontWeight: '600', marginBottom: '3px' },
+    '.rn-hover .src': { fontSize: '9px', letterSpacing: '.08em', textTransform: 'uppercase', padding: '0 4px', marginRight: '6px', border: '1px solid var(--rn-line)', color: 'var(--rn-accent)' },
+    '.rn-hover .src.game': { color: 'var(--rn-accent-2, var(--rn-ok))' },
+    '.rn-hover pre.sig': { margin: '3px 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: 'var(--rn-fg)', font: 'inherit' },
+    '.rn-hover .doc': { margin: '4px 0', whiteSpace: 'pre-wrap', fontFamily: 'var(--rn-sans, var(--rn-mono))', color: 'var(--rn-fg)' },
+    '.rn-hover .more': { color: 'var(--rn-dim)', fontSize: '10px', marginTop: '4px' },
     '.cm-diagnostic-error': { borderLeftColor: 'var(--rn-danger)' },
     '.cm-lintRange-error': { backgroundImage: 'none', textDecoration: 'underline wavy var(--rn-danger)' },
   },
@@ -140,6 +150,103 @@ function languageFor(path) {
   }
 }
 
+// ---------- completion and hover help (ME3) ----------
+//
+// From API Docs' data, through this package's service (complete, hover): the rednode package's
+// names after a dot (world.sp, game.player.), the game's after api. (api.GetPlayer,
+// api.GameInstance.), the package's own names as a word starts, and in rednode-app.json its
+// fields and their values. Hover on a name shows its signature and doc; F1 opens API Docs.
+
+const isManifest = (p) => /(^|\/)rednode-app\.json$/i.test(p);
+const isScript = (p) => ['js', 'mjs', 'cjs', 'ts'].includes(ext(p));
+const isPage = (p) => ['html', 'htm'].includes(ext(p));
+
+// JavaScript code at a place: inside a JavaScript tree (a script file, or a page's script, whose
+// top node is "Script"), and not in a string or comment.
+function inCode(state, pos, side) {
+  let node = E.syntaxTree(state).resolveInner(pos, side);
+  if (/String|Comment|Template/.test(node.name)) return false;
+  for (; node; node = node.parent) if (node.name === 'Script') return true;
+  return false;
+}
+
+function completionSource(path) {
+  return async (ctx) => {
+    if (!files) return null;
+    const manifest = isManifest(path);
+    let text;
+    if (manifest) {
+      text = ctx.state.sliceDoc(Math.max(0, ctx.pos - 4000), ctx.pos);
+    } else {
+      // In code: not in a string or a comment, and in a page only inside its scripts.
+      if (!inCode(ctx.state, ctx.pos, -1)) return null;
+      const line = ctx.state.doc.lineAt(ctx.pos);
+      text = line.text.slice(0, ctx.pos - line.from);
+      if (!ctx.explicit && !/[\w$.]$/.test(text)) return null;
+    }
+    let r = null;
+    try {
+      r = await files.complete({ text, file: path, explicit: ctx.explicit });
+    } catch {
+      return null;
+    }
+    if (!r || !r.options?.length || ctx.aborted) return null;
+    return { from: ctx.pos - r.prefix.length, options: r.options, validFor: /^[\w$:-]*$/ };
+  };
+}
+
+// The name at a place with what leads to it through dots: "world.spawn" for a pointer on spawn.
+function nameAt(state, pos) {
+  const line = state.doc.lineAt(pos);
+  const at = pos - line.from;
+  let s = at;
+  let e = at;
+  while (s > 0 && /[\w$.]/.test(line.text[s - 1])) s -= 1;
+  while (e < line.text.length && /[\w$]/.test(line.text[e])) e += 1;
+  const word = line.text.slice(s, e).replace(/^\.+|\.+$/g, '');
+  if (!word || !/[A-Za-z_$]/.test(word)) return null;
+  return { word, from: line.from + s, to: line.from + e };
+}
+
+const hoverHelp = E.hoverTooltip(async (v, pos) => {
+  if (!files || !inCode(v.state, pos, 1)) return null;
+  const at = nameAt(v.state, pos);
+  if (!at) return null;
+  let h = null;
+  try {
+    h = await files.hover(at.word);
+  } catch {
+    return null;
+  }
+  if (!h) return null;
+  return {
+    pos: at.from,
+    end: at.to,
+    above: true,
+    create() {
+      const dom = el('div', 'rn-hover');
+      const head = el('div', 'h');
+      head.append(el('span', `src ${h.source}`, h.source === 'game' ? 'game' : 'rednode'), h.name);
+      dom.append(head);
+      for (const s of h.sigs) dom.append(el('pre', 'sig', s));
+      if (h.call) dom.append(el('pre', 'sig', h.call));
+      if (h.doc) dom.append(el('div', 'doc', h.doc.replace(/`([^`]+)`/g, '$1')));
+      dom.append(el('div', 'more', 'F1: the full entry in API Docs'));
+      return { dom };
+    },
+  };
+}, { hoverTime: 450 });
+
+function assistFor(path) {
+  if (!isManifest(path) && !isScript(path) && !isPage(path)) return [];
+  // One source per file, made once: CodeMirror matches results to sources by identity, so a new
+  // function at each ask threw every result away and asked again, for ever.
+  const source = completionSource(path);
+  const out = [E.EditorState.languageData.of(() => [{ autocomplete: source }])];
+  if (isScript(path) || isPage(path)) out.push(hoverHelp);
+  return out;
+}
+
 let view = null;
 function makeState(path, text, readOnly) {
   return E.EditorState.create({
@@ -154,6 +261,7 @@ function makeState(path, text, readOnly) {
       ]),
       languageFor(path),
       lintFor(path),
+      assistFor(path),
       theme,
       highlight,
       E.EditorState.readOnly.of(!!readOnly),

@@ -1,7 +1,7 @@
 {
   "id": "mod-editor",
   "name": "Mod Editor for REDnode",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "rednode": ">=0.80.0",
   "summary": "An optional app pack for writing REDnode mods inside the game: a code editor for a mod's page and its Node mod, with errors shown as you type, Save to run, the mod's log beside it, its debuggers a button away, and New mod from templates; API Docs searches the rednode package and the game's API, with F1 from the editor. The Mod Manager's Edit opens any mod in it.",
   "guide": "https://edgemodders.github.io/REDnode/mod-editor.html",

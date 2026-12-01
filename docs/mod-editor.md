@@ -6,7 +6,7 @@ title: Mod Editor
 
 **Mod Editor for REDnode** is an optional app pack (`packs/mod-editor`, released on its own Nexus page) for writing REDnode mods inside the game: a code editor for a mod's page and its Node mod, with save to run, the debugger a button away, and REDnode's and the game's APIs searchable beside it, with completion as you type. Asked for by the owner on 2026-11-30, to release with the Proton Tools pack.
 
-Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). **Released:** Mod Editor 0.1.3 on 2026-11-30, with REDnode 0.81.0, on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40125) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases). **ME2 passed in game** on 2026-12-01 (Windows laptop, REDnode 0.83.0, Mod Editor 0.2.1, all 8 steps; [results](#me2-test-results)); pack 0.2.1 is unreleased and still needs REDnode 0.80.0 or later. ME3 and ME4 are planned.
+Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). **Released:** Mod Editor 0.1.3 on 2026-11-30, with REDnode 0.81.0, on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40125) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases). **ME2 passed in game** on 2026-12-01 (Windows laptop, REDnode 0.83.0, Mod Editor 0.2.1, all 8 steps; [results](#me2-test-results)); **ME3 built** on 2026-12-01 in Mod Editor 0.3.0 (pack 0.3.0, unreleased, still REDnode 0.80.0 or later), awaiting its in-game test ([ME3 test](#me3-test)). ME4 is planned.
 
 ## Plan (agreed with the owner on 2026-11-30)
 
@@ -118,6 +118,38 @@ REDnode 0.80.0 or later and the pack's two apps, Mod Editor 0.2.0 and API Docs 0
 ### ME2 test: results
 
 **Passed** on 2026-12-01 on the Windows laptop (REDnode 0.83.0), all 8 steps, F1 included. Step 7 first showed `gamedataQuality` with 15 "methods" named undefined: the service put an enum's values into its member list as well as its values list. Mod Editor 0.2.1 (pack 0.2.1) lists only the values, and the retest passed. **ME2 is done**; next for the pack, ME3 Completion.
+
+## ME3: built
+
+Built on 2026-12-01 in Mod Editor 0.3.0 and API Docs 0.3.0 (pack 0.3.0, unreleased), at the owner's word to build it before REDnode's next release. Nothing in REDnode changed: the pack still needs REDnode 0.80.0 or later.
+
+| Part | Where | What |
+|---|---|---|
+| The data, shared | `api-docs/apidata.mjs` (was API Docs' service.mjs, moved with git) | Search, entries and lookup as before, plus `complete(request)` and `hover(word)`. Plain functions with no service of their own: API Docs' `service.mjs` wraps them, and the Mod Editor's service imports the file from beside it in the same pack |
+| Completion | `complete` | After a dot: the `rednode` package's members (`world.sp`, `game.player.`, `ui.`, `pkg.`), each with its signature as detail and its doc's first paragraph as info. After `api.`: the game's global functions and the classes with static functions; after `api.<Class>.` that class's static functions. A word's start (two letters, or one with Ctrl+Space): the package's own lower-case names (`world`, `game`, `ui`, ...). An unknown chain answers nothing, so CodeMirror's own completion (local names, keywords) stays |
+| The manifest | `rednode-app.json` in `complete`; `manifest` in the index | Its 26 fields with type and a line each; inside `"permissions": [` the names, `keys:<service>` included; the values of `hideWith`, `kind`, `anchor`, `fill` and `isolation`. The permission, `hideWith` and `anchor` lists are read from the host's `main.js` by `tools/mod-editor/api-index.mjs`, so they follow it |
+| Hover help | `hover`; the Mod Editor's `hoverHelp` | The name under the pointer with what leads to it through dots, looked up as F1 does: its signatures, a call line for a game function, the doc's first part, and "F1: the full entry in API Docs". In scripts and pages' scripts, not in strings or comments |
+| The editor | `mod-editor/app.js` (`assistFor`, `completionSource`, `inCode`, `nameAt`); `mod-editor/service.mjs` (`complete`, `hover`, loading `../api-docs/apidata.mjs` at the first ask) | Completion in `.js`, `.mjs`, `.cjs`, `.ts`, a page's scripts and `rednode-app.json`; nothing inside strings and comments (the syntax tree, `Script` as an ancestor). Without API Docs beside it the editor works as before |
+| The bundle | `tools/ui-tools/editor-entry.mjs` | Exports `hoverTooltip`, `syntaxTree`, `startCompletion`, `currentCompletions`, `completionStatus` too (the UI Workbench's copy gains them; nothing there uses them) |
+
+Found on the way: a completion source made anew at each ask of CodeMirror's language data never shows its list. CodeMirror matches a result to its source by identity, so it discarded each result and asked again every 110 ms, the list "pending" for good. The source is now made once per file.
+
+Checked outside the game: plain Node, scratchpad `me3/plain.mjs` (23 checks: every completion kind, the manifest's, hover on rednode and game names, nothing for an unknown chain or name); the mock game, scratchpad `me3/run.sh` (11 checks on the dev host and on the packaged 0.83.4 host: `world.sp` offers spawn and spawned with signatures and the info panel, Enter takes the first, `api.GameInstance.GetTra` the game's statics, nothing in a comment or a string, hover on `spawn`, the permissions in `rednode-app.json`); ME2's checks again after the move (29 and 23, both hosts).
+
+Unverified until the test: how the list and the hover look and feel at the game's resolution, and whether typing in the game (keys through the plugin) opens the list as in the mock.
+
+## ME3 test
+
+REDnode 0.80.0 or later (0.83.4 on the laptop) and the pack's two apps, Mod Editor 0.3.0 and API Docs 0.3.0, copied over 0.2.x in the game's apps folder, in a loaded save. The Mod Editor keeps its **admin** permission.
+
+1. F10. In the Mod Editor, open any mod of yours (Hello mod's copy will do) and its `mod.mjs`. On a new line type `world.sp`. Expect: a list under the cursor with `spawn` and `spawned`, each with its signature beside it, and beside the list the first line of the selected one's description. Press Enter. Expect: `world.spawn`.
+2. On a new line type `game.player.`. Expect: `addItem`, `teleport`, `position` and the rest. Press Esc.
+3. On a new line type `api.GameInstance.GetTra`. Expect: `GetTransactionSystem` (and `GetTrafficSystem`) with the game's signature. Then `api.GetPla`: `GetPlayer` among the game's functions.
+4. Type `// world.` and then `"world.`. Expect: no list in a comment or a string.
+5. Type `wo` on a new line. Expect: `world`. Delete it, type `w` and press Ctrl+Space. Expect: `world` again.
+6. Rest the pointer on `spawn` in a `world.spawn` line for half a second. Expect: a box above it with `world.spawn`, its signature and the start of its description, ending with "F1: the full entry in API Docs". Do the same on `GetPlayer` in `api.GetPlayer`: the game's signature and a call line.
+7. Open `rednode-app.json`. Inside the object type `"perm` and pick `permissions`. Then inside `"permissions": [` type `"`. Expect: the permission names (`admin`, `saves`, `keys:anthropic` and the rest), each with what it allows beside the list. Undo your changes, or don't save.
+8. Delete the test lines from `mod.mjs` (or don't save), and close the Mod Editor (it asks about unsaved changes: **Close and lose them**).
 
 ## Notes: the Mod Editor with the UI Workbench (not planned)
 

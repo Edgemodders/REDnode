@@ -8,6 +8,8 @@ What changed in each release of the Mod Editor pack, for its Nexus page and its 
 
 - **API Docs**, a window of its own: search the `rednode` package (every call with its description, parameters and example) and the game's API (its classes, structs, enums and functions, with the signatures `api` uses, how to call each, and REDnode's notes). Type part of a name, or a name with a dot to look inside it (`world.sp`, `PlayerPuppet.Get`). Type names in a signature open their entry; **Back** (Alt+Left) goes back; **Copy link** copies the entry's page on the docs site.
 - **F1** in the Mod Editor, or its new **API Docs** button, looks up the word at the cursor (`world.spawn`, `GameInstance.GetPlayer`) in API Docs.
+- **Completion as you type** in the Mod Editor: after a dot, the `rednode` package's calls (`world.sp` offers `spawn` and `spawned`, `game.player.` its calls), each with its signature and a line of its description; after `api.`, the game's functions and the classes with static functions (`api.GameInstance.` lists them); the package's own names as a word starts (Ctrl+Space for one letter). In `rednode-app.json`, its fields, the permission names and the values of `kind`, `anchor`, `hideWith`, `fill` and `isolation`. Nothing is offered inside strings and comments.
+- **Hover help**: rest the pointer on a name (`world.spawn`, `api.GetPlayer`, `PlayerPuppet`) for its signature and the start of its description; F1 opens the full entry.
 
 ## 0.1.3 (2026-11-30)
 
