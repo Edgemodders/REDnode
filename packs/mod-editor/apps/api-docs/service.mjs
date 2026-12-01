@@ -348,7 +348,8 @@ function gameTypeEntry(ts) {
     const pt = G.types.get(p);
     chain.push({ id: `g:${p}`, name: pt ? shown(pt) : p });
   }
-  const members = (t.members ?? [])
+  // An enum's members are its values (names), listed as enumMembers, not as methods.
+  const members = (t.kind === 'enum' ? [] : t.members ?? [])
     .filter((m) => !m.inherited)
     .map((m) => ({
       id: m.kind === 'field' ? `g:${ts}#${m.name}` : `g:${ts}.${m.name}`,
