@@ -175,7 +175,38 @@ Recommended shape, for the owner to agree:
 | Shown | A line in the launcher with the assistant's name, the time left and **End**; the Tools Manager's recent calls mark the session's calls |
 | Ended | By End, by the time, at the game's exit, or when the assistant's token is revoked |
 
-Unverified: whether Claude Code reads a tool's `_meta` again for each call or keeps it from its first tool list. REDnode's server is stateless and builds the list per request, so a list change reaches a new request, but Claude Code may hold its first list until it reconnects. A spike with Claude Code itself answers it before the build.
+The open question was whether Claude Code reads a tool's `_meta` again for each call or keeps it from its first tool list. The spike below answers it.
+
+### Step 2 spike: results (2026-12-01)
+
+A stand-in MCP server with two tools: `probe`, which carries the ask flag only while a flag file says so, and `toggle`, read only, which flips the flag. Headless Claude Code 2.1.332 sessions (`claude -p`, Haiku, both tools in `--allowedTools`) called probe, toggle, probe, in one turn and over two turns. The server ran stateless, as REDnode's does, and stateful, where toggle also sends `notifications/tools/list_changed`. Scratchpad `s2/` (`server.mjs`, `run.sh`, `run2.sh`).
+
+| Server | Turns | Flag | Tool list read again | Second probe |
+|---|---|---|---|---|
+| Stateless | One | Off, then on | Never | Ran, no ask |
+| Stateless | One | On, then off | Never | Refused (still asks) |
+| Stateless | Two | On, then off | Never | Refused (still asks) |
+| Stateful | One | Off, then on | Yes, 20 ms after the notice | Ran, no ask |
+| Stateful | One | On, then off | Yes | Refused (still asks) |
+| Stateful | Two | On, then off | Yes | Ran, no ask |
+| Stateful | Two | Off, then on | Yes | Refused (asks) |
+
+What it shows:
+
+- Claude Code honours the flag in `-p` too, with the tool in `--allowedTools`: an asking tool is refused when no one can answer. So the flag holds in every mode, as REDnode's docs say.
+- Against a stateless server, Claude Code reads the tool list once, at connect, and never again. A flag REDnode drops or adds is not seen until the assistant reconnects.
+- Against a stateful server, a `tools/list_changed` notice makes Claude Code read the list again at once, but a changed flag counts only **from the next user turn**. Within the turn it was changed in, the old flag holds both ways.
+
+What it means for step 2. Changing the ask flag is a weak switch: REDnode's stateless server cannot send the notice, and even with sessions, a session's end would not bring the ask back until the assistant's turn ends. Recommended instead: **one tool that never changes**.
+
+| Part | Recommendation |
+|---|---|
+| The tool | `test_call { tool, args }`, always listed, with no ask flag. It runs one of the covered tools by name |
+| Its check | REDnode's own: refused unless the player allowed a test session for the calling assistant's token, in the game, and the session has not ended. The refusal says to start a session or use the tool itself |
+| The covered tools | Unchanged: they always ask, in and out of a session |
+| Its end | Takes effect on the next call, since the check is REDnode's and not the client's |
+
+No list change, no sessions on the MCP server, no reconnect, and it works the same in any MCP client. The rest of the proposed shape stands: who, how it starts, how long, shown, ended.
 
 ## Step 3: input (proposed, a spike first)
 
