@@ -1430,7 +1430,7 @@ Asked for by the owner on 2026-12-01, after #63's step 6 took about 15 s with no
 | Run | Result |
 |---|---|
 | Mock game, dev host, 2026-12-01, by Claude | **Pass**: 3 new checks with the Console's 11 (scratchpad `con/run.sh`): the line while it runs, prints above it, the result in its place |
-| In the game | Not run |
+| In the game, Windows laptop, 2026-12-01, REDnode 0.83.3 | **Partly run**: step 1 **passes** (the Running… line counting, the result in its place). Steps 2 (Clear while it runs) and 3 (Stop after the hint) not run |
 
 ## Saves and loading (#57, 57b, 0.83.0)
 
