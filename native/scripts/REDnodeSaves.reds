@@ -51,6 +51,30 @@ public class REDnodeSavesListener extends IScriptable {
     return true;
   }
 
+  // REDnode 0.84.0 (Save Manager): a save made through ManualSave ("saves.saved") and a save deleted
+  // through DeleteSavedGame ("saves.deleted"), as the game's own menus hear them.
+  protected cb func OnSavingComplete(success: Bool, locks: array<gameSaveLock>) -> Bool {
+    let reasons = "[";
+    let i = 0;
+    while i < ArraySize(locks) {
+      if i > 0 {
+        reasons += ",";
+      }
+      reasons += "\"" + EnumValueToString("gameSaveLockReason", Cast<Int64>(EnumInt(locks[i].reason))) + "\"";
+      i += 1;
+    }
+    reasons += "]";
+    let none: EntityID;
+    REDnode_EntityText("saves.saved", none, "{\"success\":" + (success ? "true" : "false") + ",\"locks\":" + reasons + "}");
+    return true;
+  }
+
+  protected cb func OnSaveDeleted(result: Bool, idx: Int32) -> Bool {
+    let none: EntityID;
+    REDnode_EntityText("saves.deleted", none, "{\"result\":" + (result ? "true" : "false") + ",\"index\":" + IntToString(idx) + "}");
+    return true;
+  }
+
   // Text inside a JSON string: backslashes and quotes escaped, line breaks as spaces.
   private static func Escape(s: String) -> String {
     let out = StrReplaceAll(s, "\\", "\\\\");

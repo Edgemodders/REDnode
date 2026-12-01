@@ -142,32 +142,66 @@ function createSaves({ bridgeCall, uiState, connected, log }) {
     return (fn, args = []) => call('rtti.call', { self: { $ref: h.$ref }, fn, args });
   }
 
+  // A game event awaited by a listener's callback ("saves.saved", "saves.deleted"), or a timeout.
+  const eventWaiters = new Map(); // event name -> Set<{ resolve, reject }>
+  function waitFor(name, ms, what) {
+    const p = new Promise((resolve, reject) => {
+      const w = { resolve, reject };
+      if (!eventWaiters.has(name)) eventWaiters.set(name, new Set());
+      eventWaiters.get(name).add(w);
+      setTimeout(() => {
+        if (eventWaiters.get(name)?.delete(w)) reject(new Error(`The game did not answer ${what} within ${Math.round(ms / 1000)} s`));
+      }, ms);
+    });
+    p.catch(() => {});
+    return p;
+  }
+
+  async function listenerOf(call) {
+    const listener = await call('rtti.new', { class: 'REDnodeSavesListener', props: {} });
+    if (!listener?.$ref) throw new Error("REDnode's saves listener script is not loaded (REDnodeSaves.reds, REDnode 0.74.0 or later)");
+    return listener;
+  }
+
+  // The list's request inside one serial step, so a delete can ask for the list and delete with
+  // no other saves call between (the index is the list's).
+  async function requestNames(call, on) {
+    const listener = await listenerOf(call);
+    const got = new Promise((resolve, reject) => {
+      const w = { resolve, reject };
+      listWaiters.add(w);
+      setTimeout(() => {
+        if (listWaiters.delete(w)) reject(new Error('The game sent no list of saves within 10 s'));
+      }, 10000);
+    });
+    got.catch(() => {});
+    await on('RegisterToCallback', ['OnSavesForLoadReady', { $ref: listener.$ref }, 'OnSavesForLoadReady']);
+    try {
+      await on('RequestSavesForLoad');
+      return await got;
+    } finally {
+      await on('UnregisterFromCallback', ['OnSavesForLoadReady', { $ref: listener.$ref }, 'OnSavesForLoadReady']).catch(() => {});
+    }
+  }
+
   // The game's list of save names, in its order (a name's place is its index). A fresh listener
   // each time: a load drops the game objects REDnode holds.
   function names() {
     if (!connected()) return Promise.reject(new Error('The game is not connected'));
-    return serial(() =>
-      withRefs(async (call) => {
-        const on = await handlerOf(call);
-        const listener = await call('rtti.new', { class: 'REDnodeSavesListener', props: {} });
-        if (!listener?.$ref) throw new Error("REDnode's saves listener script is not loaded (REDnodeSaves.reds, REDnode 0.74.0 or later)");
-        const got = new Promise((resolve, reject) => {
-          const w = { resolve, reject };
-          listWaiters.add(w);
-          setTimeout(() => {
-            if (listWaiters.delete(w)) reject(new Error('The game sent no list of saves within 10 s'));
-          }, 10000);
-        });
-        got.catch(() => {});
-        await on('RegisterToCallback', ['OnSavesForLoadReady', { $ref: listener.$ref }, 'OnSavesForLoadReady']);
-        try {
-          await on('RequestSavesForLoad');
-          return await got;
-        } finally {
-          await on('UnregisterFromCallback', ['OnSavesForLoadReady', { $ref: listener.$ref }, 'OnSavesForLoadReady']).catch(() => {});
-        }
-      }),
-    );
+    return serial(() => withRefs(async (call) => requestNames(call, await handlerOf(call))));
+  }
+
+  // A save folder's own files: sav.dat's size and the game's screenshot.png (456 x 256).
+  function filesOf(dir, name) {
+    const folder = path.join(dir, name);
+    let size = null;
+    try {
+      size = fs.statSync(path.join(folder, 'sav.dat')).size;
+    } catch {
+      // no sav.dat
+    }
+    const shot = path.join(folder, 'screenshot.png');
+    return { size, screenshot: fs.existsSync(shot) ? shot : null };
   }
 
   // Location and quest names in the game's language, one bridge call for every key.
@@ -183,7 +217,9 @@ function createSaves({ bridgeCall, uiState, connected, log }) {
     const all = await names();
     const dir = savesDir();
     const limit = Number.isInteger(params.limit) && params.limit > 0 ? params.limit : all.length;
-    const shown = all.slice(0, limit).map((name, index) => ({ index, name, type: typeOf(name), ...(readMetadata(dir, name) ?? { details: false }) }));
+    const shown = all
+      .slice(0, limit)
+      .map((name, index) => ({ index, name, type: typeOf(name), ...(readMetadata(dir, name) ?? { details: false }), ...filesOf(dir, name) }));
     const text = await words(shown.flatMap((s) => [s.locationKey, s.questKey]));
     for (const s of shown) {
       if ('locationKey' in s) {
@@ -298,8 +334,104 @@ function createSaves({ bridgeCall, uiState, connected, log }) {
     return { ...answer, loaded: true, seconds };
   }
 
-  // The plugin's game events: the listener's list.
+  // game.save(): a manual save of the game V is in, as the game's Save menu makes one
+  // (ManualSave("ManualSave-")), refused while the game locks saving or has no free slot. Answers
+  // once the game says it is saved, with the new save's name from the list asked again.
+  async function save(params = {}, who = 'a package') {
+    if (!connected()) throw new Error('The game is not connected');
+    if (!uiState().world) throw new Error('Saving needs a game: load a save first');
+    const locked = await bridgeCall('rtti.call', { class: 'GameInstance', fn: 'IsSavingLocked', args: [{}, { $out: true }] }).catch(() => null);
+    if (locked?.result === true) {
+      const reasons = [...new Set((locked.out?.locks ?? []).map((l) => l?.reason).filter(Boolean))];
+      throw new Error(`The game does not allow saving now${reasons.length ? ` (${reasons.join(', ')})` : ''}: leave combat or the scene and try again`);
+    }
+    const before = new Set(await names());
+    const started = Date.now();
+    const result = await serial(() =>
+      withRefs(async (call) => {
+        const on = await handlerOf(call);
+        if ((await on('HasFreeSaveSlot', ['ManualSave-'])) === false) throw new Error('The game has no free manual save slot: delete a manual save first');
+        const listener = await listenerOf(call);
+        const saved = waitFor('saves.saved', 30000, 'the save');
+        await on('RegisterToCallback', ['OnSavingComplete', { $ref: listener.$ref }, 'OnSavingComplete']);
+        try {
+          await on('ManualSave', ['ManualSave-']);
+          return await saved;
+        } finally {
+          await on('UnregisterFromCallback', ['OnSavingComplete', { $ref: listener.$ref }, 'OnSavingComplete']).catch(() => {});
+        }
+      }),
+    );
+    if (!result?.success) {
+      const reasons = (result?.locks ?? []).join(', ');
+      throw new Error(`The game did not save${reasons ? ` (${reasons})` : ''}`);
+    }
+    // The new save: a name the list did not have before (the game writes it as it answers).
+    let made = null;
+    for (let i = 0; i < 20 && !made; i += 1) {
+      const now = await names();
+      made = now.find((n) => !before.has(n) && /^ManualSave-/.test(n)) ?? null;
+      if (!made) await new Promise((r) => setTimeout(r, 250));
+    }
+    const seconds = +((Date.now() - started) / 1000).toFixed(1);
+    log(`Saves: ${who} saved the game as ${made ?? 'a new manual save (not found in the list)'} in ${seconds} s`);
+    if (!made) throw new Error('The game saved, but the new save was not in its list within 5 s');
+    return { save: made, seconds };
+  }
+
+  // game.deleteSave(): a save deleted by the game, as its Load menu deletes one. The list is asked
+  // for and the save deleted in one step, so its index is the game's current one; afterwards the
+  // list is read again: the save must be gone and every other save still there.
+  async function deleteSave(params = {}, who = 'a package') {
+    if (!connected()) throw new Error('The game is not connected');
+    const state = uiState();
+    if (!state.mainMenu && !state.world) throw new Error('The game is loading or between screens: wait for the main menu or a loaded game');
+    const name = typeof params.save === 'string' ? params.save : null;
+    if (!name) throw new Error('Give save: the name of the save to delete, such as "ManualSave-3"');
+    let before = null;
+    let index = -1;
+    const result = await serial(() =>
+      withRefs(async (call) => {
+        const on = await handlerOf(call);
+        before = await requestNames(call, on);
+        index = before.indexOf(name);
+        if (index < 0) throw new Error(`No save named "${name}"`);
+        const listener = await listenerOf(call);
+        const deleted = waitFor('saves.deleted', 10000, 'the delete');
+        await on('RegisterToCallback', ['OnSaveDeleted', { $ref: listener.$ref }, 'OnSaveDeleted']);
+        try {
+          await on('DeleteSavedGame', [index]);
+          return await deleted;
+        } finally {
+          await on('UnregisterFromCallback', ['OnSaveDeleted', { $ref: listener.$ref }, 'OnSaveDeleted']).catch(() => {});
+        }
+      }),
+    );
+    if (!result?.result) throw new Error(`The game did not delete ${name}`);
+    const after = await names();
+    const missing = before.filter((n) => n !== name && !after.includes(n));
+    if (missing.length) {
+      log(`Saves: WARNING: deleting ${name} (index ${index}) also removed ${missing.join(', ')} from the game's list`);
+      throw new Error(`The game's list lost ${missing.join(', ')} as well as ${name}: check the saves`);
+    }
+    if (after.includes(name)) throw new Error(`${name} is still in the game's list after the delete`);
+    log(`Saves: ${who} deleted ${name} (index ${index})`);
+    return { deleted: name, index };
+  }
+
+  // The plugin's game events: the listener's list, a save made, a save deleted.
   function onGameEvent(m) {
+    if (m.name === 'saves.saved' || m.name === 'saves.deleted') {
+      let data = null;
+      try {
+        data = JSON.parse(m.text);
+      } catch {
+        // unreadable: answered as a failure
+      }
+      for (const w of eventWaiters.get(m.name) ?? []) w.resolve(data);
+      eventWaiters.get(m.name)?.clear();
+      return;
+    }
     if (m.name !== 'saves.list') return;
     let saves;
     try {
@@ -312,7 +444,7 @@ function createSaves({ bridgeCall, uiState, connected, log }) {
     listWaiters.clear();
   }
 
-  return { list, load, names, onGameEvent, onState, savesDir };
+  return { list, load, save, deleteSave, names, onGameEvent, onState, savesDir };
 }
 
 module.exports = { createSaves, timeOf, typeOf, readMetadata };

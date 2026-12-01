@@ -187,7 +187,7 @@ const PERMISSIONS = {
   front: "staying above other packages' windows, with REDnode's own tools",
   solo: "hiding every other package's windows while it asks (solo mode)",
   archives: "swapping archives in the game's mod folder while the game runs (hot-loading)",
-  saves: 'loading a save: the game you are in is left, and what you have not saved is lost',
+  saves: 'loading, making and deleting saves: a load leaves the game you are in (what you have not saved is lost), and a deleted save cannot be brought back',
   // The Admin Tools pack (Task Manager, Tools Manager) and other admin packages: the
   // host's tasks and tools calls (fromAdmin). The Mod Manager and launcher show a warning under it.
   admin: "managing REDnode: what every package costs, ending or restarting any package, and switching AI assistants' tools on and off",
@@ -2164,7 +2164,7 @@ function onGameMessage(m) {
         if (inCombat === lastInCombat) return;
         lastInCombat = inCombat;
       }
-      if (m.name === 'saves.list') saves.onGameEvent(m);
+      if (m.name === 'saves.list' || m.name === 'saves.saved' || m.name === 'saves.deleted') saves.onGameEvent(m);
       toAllPages(m);
       mods?.broadcast(m);
       return;
@@ -2417,6 +2417,8 @@ async function packageCallNow(id, method, params) {
   // #57 (57b): the game's saves for anyone; loading one only with the saves permission.
   if (method === 'saves.list') return saves.list(params ?? {});
   if (method === 'saves.load') return loadSaveFor(id, params ?? {});
+  if (method === 'saves.save') return savesFor(id, 'save the game').then(() => saves.save(params ?? {}, id));
+  if (method === 'saves.delete') return savesFor(id, 'delete saves').then(() => saves.deleteSave(params ?? {}, id));
   // #24: the world node registry. Hidden and outlined nodes are kept per package, shown again and
   // cleared when it stops (worldNodesGone).
   if (typeof method === 'string' && method.startsWith('nodes.')) return nodesCall(id, method, params);
@@ -3960,18 +3962,22 @@ const pinSets = createPinSets({
 // #57 (57b): the game's saves and loading one (saves.js).
 const saves = createSaves({ bridgeCall, uiState: () => uiState, connected: () => connected, log });
 
-// game.load() from a package: only with the saves permission, since a load leaves the game the
-// player is in.
-function loadSaveFor(id, params) {
+// game.load(), game.save() and game.deleteSave() from a package: only with the saves permission,
+// since a load leaves the game the player is in and a delete cannot be undone.
+function checkSaves(id, what) {
   const entry = id ? apps.get(id) : null;
-  if (!entry) throw new Error('Only a package can load a save');
+  if (!entry) throw new Error(`Only a package can ${what}`);
   if (!isGranted(id, 'saves')) {
     throw new Error(
       entry.manifest.permissions.includes('saves')
-        ? `Allow "${entry.manifest.name}" to load saves in the Mod Manager first`
+        ? `Allow "${entry.manifest.name}" to ${what} in the Mod Manager first`
         : 'This package does not ask for the "saves" permission in its rednode-app.json',
     );
   }
+}
+const savesFor = async (id, what) => checkSaves(id, what);
+function loadSaveFor(id, params) {
+  checkSaves(id, 'load saves');
   return saves.load(params, id);
 }
 

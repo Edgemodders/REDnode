@@ -22,7 +22,7 @@
  */
 
 export { game } from "./game.js";
-export type { Game, GameEvent, GameState, EventHandler, Unsubscribe, Player, Audio, Vector3, CombatEvent, NpcDownedEvent, DownedBy, SaveInfo, SaveList, SaveTarget, SaveLoadResult } from "./game.js";
+export type { Game, GameEvent, GameState, EventHandler, Unsubscribe, Player, Audio, Vector3, CombatEvent, NpcDownedEvent, DownedBy, SaveInfo, SaveList, SaveTarget, SaveLoadResult, SaveMadeResult, SaveDeletedResult } from "./game.js";
 export { ui } from "./ui.js";
 export { api } from "./api.js";
 export { pkg, secrets, kernel, channel } from "./pkg.js";

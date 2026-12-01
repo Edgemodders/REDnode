@@ -337,6 +337,26 @@ export interface SaveInfo {
   position?: Vector3 | null;
   /** False when the save's folder had no readable details. */
   details?: false;
+  /** The size of the save's data (`sav.dat`) in bytes, or null when it is not there. */
+  size?: number | null;
+  /** The full path of the game's own picture of the save (`screenshot.png`, 456 x 256), or null. */
+  screenshot?: string | null;
+}
+
+/** What {@link Game.save} answers. */
+export interface SaveMadeResult {
+  /** The new save's name, such as `"ManualSave-12"`. */
+  save: string;
+  /** Seconds from the call until the game had saved and listed it. */
+  seconds: number;
+}
+
+/** What {@link Game.deleteSave} answers. */
+export interface SaveDeletedResult {
+  /** The deleted save's name. */
+  deleted: string;
+  /** Its index in the game's list just before the delete. */
+  index: number;
 }
 
 /** What {@link Game.saves} answers. */
@@ -475,6 +495,34 @@ export interface Game {
   load(target: SaveTarget): Promise<SaveLoadResult>;
 
   /**
+   * Saves the game V is in as a new manual save, as the game's Save menu does, and answers with
+   * its name once the game has written it. Refused at the main menu, while the game does not
+   * allow saving (in combat, in some scenes; the reasons are in the error), and when the game has
+   * no free manual save slot. Needs the **saves** permission.
+   *
+   * @example
+   * ```ts
+   * const { save } = await game.save();
+   * const made = (await game.saves({ limit: 3 })).saves.find((s) => s.name === save);
+   * console.log(save, made?.screenshot);
+   * ```
+   */
+  save(): Promise<SaveMadeResult>;
+
+  /**
+   * Deletes a save from the game, by its name, as the game's Load menu deletes one: it is gone
+   * from the game's list and its folder, and cannot be brought back. Afterwards REDnode reads
+   * the list again, and throws if the save is still there or any other save went too. Works at
+   * the main menu and in a game. Needs the **saves** permission; ask the player first.
+   *
+   * @example
+   * ```ts
+   * await game.deleteSave({ save: "ManualSave-3" });
+   * ```
+   */
+  deleteSave(target: { save: string }): Promise<SaveDeletedResult>;
+
+  /**
    * Calls a bridge method by name. The typed calls such as
    * {@link Player.position} are built on it.
    *
@@ -606,6 +654,12 @@ export const game: Game = {
   },
   load(target) {
     return call<SaveLoadResult>("saves.load", { ...target });
+  },
+  save() {
+    return call<SaveMadeResult>("saves.save", {});
+  },
+  deleteSave(target) {
+    return call<SaveDeletedResult>("saves.delete", { save: target?.save });
   },
   call,
   instance,
