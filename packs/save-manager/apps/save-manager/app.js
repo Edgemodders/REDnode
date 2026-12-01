@@ -206,18 +206,13 @@ function itemEvents(node, key, order) {
   node.dataset.key = key;
   node.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (justDragged) return;
     selectClick(e, key, order);
   });
   node.addEventListener('dblclick', () => openItem(key));
-  node.draggable = true;
-  node.addEventListener('dragstart', (e) => {
-    if (!selected.has(key)) {
-      selected = new Set([key]);
-      markSelection();
-      updateButtons();
-    }
-    e.dataTransfer.setData('text/plain', JSON.stringify([...selected]));
-    e.dataTransfer.effectAllowed = 'move';
+  node.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = { key, x: e.clientX, y: e.clientY, started: false };
   });
   if (key.startsWith('f:')) dropTarget(node, key.slice(2));
 }
@@ -380,26 +375,77 @@ function go(id, { back = false } = {}) {
 
 // ---------- dragging into folders ----------
 
+// The page's own dragging, with pointer events. The web's drag and drop hands a drag to Windows,
+// which never sees an overlay window (it draws off screen), so a drag never started in the game.
+// A press on an item and a move of 6 px start it; a label follows the pointer; the folder under
+// it (a tile, a row, the tree, or the view itself for the folder shown) lights up; release drops.
+let drag = null; // { key, x, y, started, keys, ghost, over }
+let justDragged = false;
+
+// A place a drag can drop on: a folder's id, "" for no folder (Unfiled), "*here" for the folder shown.
 function dropTarget(node, folder) {
-  node.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    node.classList.add('drop');
-  });
-  node.addEventListener('dragleave', () => node.classList.remove('drop'));
-  node.addEventListener('drop', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    node.classList.remove('drop');
-    let keys = [];
-    try {
-      keys = JSON.parse(e.dataTransfer.getData('text/plain'));
-    } catch {
-      return;
-    }
-    moveKeys(keys, folder);
-  });
+  node.dataset.drop = folder ?? '';
 }
+
+function dropFolder(target) {
+  const d = target.dataset.drop;
+  // All saves has no folder of its own: a drop there moves nothing.
+  if (d === '*here') return here === ALL ? undefined : folderHere();
+  return d === '' ? null : d;
+}
+
+window.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  if (!drag.started) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    if (!selected.has(drag.key)) {
+      selected = new Set([drag.key]);
+      markSelection();
+      updateButtons();
+    }
+    drag.keys = [...selected];
+    drag.started = true;
+    const n = drag.keys.length;
+    const first = drag.keys[0];
+    const label = first.startsWith('f:') ? folderById(first.slice(2))?.name : titleOf(saves.find((s) => s.name === first.slice(2)) ?? { name: first.slice(2) });
+    drag.ghost = el('div', 'ghost', n === 1 ? label : `${n} items`);
+    document.body.append(drag.ghost);
+  }
+  drag.ghost.style.left = `${e.clientX + 14}px`;
+  drag.ghost.style.top = `${e.clientY + 10}px`;
+  const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-drop]') ?? null;
+  // Not onto itself, nor a folder into itself.
+  const own = under && drag.keys.includes(`f:${under.dataset.drop}`);
+  const target = own ? null : under;
+  if (target !== drag.over) {
+    drag.over?.classList.remove('drop');
+    target?.classList.add('drop');
+    drag.over = target;
+  }
+});
+
+window.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  if (!d.started) return;
+  d.ghost.remove();
+  d.over?.classList.remove('drop');
+  // The click a release makes on the item it started from is not a selection.
+  justDragged = true;
+  setTimeout(() => {
+    justDragged = false;
+  }, 0);
+  const folder = d.over ? dropFolder(d.over) : undefined;
+  if (folder !== undefined) moveKeys(d.keys, folder);
+});
+
+window.addEventListener('pointercancel', () => {
+  if (!drag) return;
+  drag.ghost?.remove();
+  drag.over?.classList.remove('drop');
+  drag = null;
+});
 
 async function moveKeys(keys, folder) {
   try {
@@ -784,11 +830,12 @@ $('up').addEventListener('click', () => {
 });
 $('search').addEventListener('input', () => render());
 $('content').addEventListener('click', () => {
+  if (justDragged) return;
   selected.clear();
   markSelection();
   updateButtons();
 });
-dropTarget($('content'), null);
+dropTarget($('content'), '*here');
 
 window.addEventListener('keydown', (e) => {
   if ($('modal').classList.contains('on')) {

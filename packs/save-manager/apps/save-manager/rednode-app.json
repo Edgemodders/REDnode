@@ -1,7 +1,7 @@
 {
   "id": "save-manager",
   "name": "Save Manager",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "Edgemodders",
   "description": "The game's saves like files in File Explorer: your own folders, each save as a large picture from the game or in a details list with sortable columns, Save here into a folder with a name of your own, Load, Rename, Move and Delete. The saves stay in the game's save folder, untouched: the folders and names are Save Manager's own library. Needs the saves permission. Part of Save Manager for REDnode.",
   "entry": "index.html",

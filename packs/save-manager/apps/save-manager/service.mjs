@@ -89,7 +89,7 @@ export function library() {
 /**
  * Makes a folder.
  * @param {string} name Its name.
- * @param {string | null} parent The folder it goes in, or null for the top.
+ * @param {string | null} [parent] The folder it goes in, or null for the top.
  * @returns {object} { folder, library }
  */
 export function createFolder(name, parent = null) {
@@ -119,10 +119,10 @@ export function renameFolder(id, name) {
 /**
  * Moves a folder into another, or to the top.
  * @param {string} id The folder.
- * @param {string | null} parent Where it goes, or null for the top.
+ * @param {string | null} [parent] Where it goes, or null for the top.
  * @returns {object} The library.
  */
-export function moveFolder(id, parent) {
+export function moveFolder(id, parent = null) {
   allowed();
   const lib = load();
   const f = folderOf(lib, id);
@@ -155,10 +155,10 @@ export function deleteFolders(ids) {
 /**
  * Puts saves in a folder, or takes them out of their folder (null).
  * @param {string[]} saves The saves' game names, such as "ManualSave-12".
- * @param {string | null} folder The folder, or null to unfile them.
+ * @param {string | null} [folder] The folder, or null to unfile them.
  * @returns {object} The library.
  */
-export function fileSaves(saves, folder) {
+export function fileSaves(saves, folder = null) {
   allowed();
   const lib = load();
   if (folder != null && !folderOf(lib, folder)) throw new Error('That folder is gone');
@@ -173,10 +173,10 @@ export function fileSaves(saves, folder) {
  * Names a save in Save Manager (the game's own name and the save are not changed). An empty name
  * goes back to showing the game's.
  * @param {string} save The save's game name.
- * @param {string} title Its name here.
+ * @param {string} [title] Its name here; empty for the game's.
  * @returns {object} The library.
  */
-export function renameSave(save, title) {
+export function renameSave(save, title = '') {
   allowed();
   const lib = load();
   const key = String(save);
@@ -189,10 +189,10 @@ export function renameSave(save, title) {
  * A save made by Save Manager: its name and folder, in one write.
  * @param {string} save The new save's game name.
  * @param {string} title Its name here.
- * @param {string | null} folder Its folder.
+ * @param {string | null} [folder] Its folder, or null for Unfiled.
  * @returns {object} The library.
  */
-export function addSave(save, title, folder) {
+export function addSave(save, title, folder = null) {
   allowed();
   const lib = load();
   const t = String(title ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 120);
@@ -259,11 +259,11 @@ export function folders(dir) {
  * Keeps the library in another folder. "copy" writes the current library there (a library
  * already there is kept as a .bak); "use" switches to the library already there. null for dir
  * goes back to Save Manager's own data folder.
- * @param {string | null} dir The folder.
- * @param {string} mode "copy" or "use".
+ * @param {string | null} [dir] The folder, or null for Save Manager's own data folder.
+ * @param {string} [mode] "copy" or "use".
  * @returns {object} The library, from its new place.
  */
-export function setLibraryDir(dir, mode = 'copy') {
+export function setLibraryDir(dir = null, mode = 'copy') {
   allowed();
   const current = load();
   const target = dir == null ? pkg.dataDir : path.resolve(String(dir));

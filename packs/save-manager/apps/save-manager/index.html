@@ -67,6 +67,9 @@
   #status .msg { flex: 1; overflow: hidden; text-overflow: ellipsis; }
   #status .msg.bad { color: var(--rn-danger); }
   #status .msg.ok { color: var(--rn-ok); }
+  /* The label that follows a drag */
+  .ghost { position: fixed; z-index: 30; pointer-events: none; padding: 4px 10px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    background: var(--rn-panel); border: 1px solid var(--rn-accent); font: 12px var(--rn-mono); color: var(--rn-fg); box-shadow: 0 4px 16px rgba(0,0,0,.5); }
   /* Dialogs */
   #modal { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 20;
     background: color-mix(in srgb, #000 55%, transparent); }
