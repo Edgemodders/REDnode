@@ -2,14 +2,23 @@
 
 [center][size=5][b][color=#fcee0a]Write, run and debug REDnode mods without leaving the game.[/color][/b][/size][/center]
 
-[center][size=3]Mod Editor for REDnode is an app pack for modders. Its one app, [b]Mod Editor[/b], is a code editor inside Cyberpunk 2077: open a REDnode mod's files, change them, press [b]Save[/b], and the mod runs your change at once, in the game you are playing. The mod's log runs live under the editor, and its debuggers are a button away.[/size][/center]
+[center][size=3]Mod Editor for REDnode is an app pack for modders. Its main app, [b]Mod Editor[/b], is a code editor inside Cyberpunk 2077, with [b]API Docs[/b] beside it: open a REDnode mod's files, change them, press [b]Save[/b], and the mod runs your change at once, in the game you are playing. The mod's log runs live under the editor, and its debuggers are a button away.[/size][/center]
 
 [line]
 
 [quote][size=4][b][color=#fcee0a]STATUS: PREVIEW[/color][/b][/size]
-Tested in the game on Windows, game version 2.5. Searchable API docs and completion for REDnode's and the game's calls are planned for the next versions, not in this one.[/quote][line]
-
+Tested in the game on Windows, game version 2.5. New in 0.3.0: API Docs, F1, completion as you type and hover help.[/quote][line]
+[color=#00ffff][size=4][b]Build, Edit or Debug Any REDnode Mod[/b][/size][/color]
 [img]https://staticdelivery.nexusmods.com/mods/3333/images/40125/40125-1796068492-1295683310.png[/img]
+
+[color=#00ffff][size=4][b]Full API Docs With Search and Typeahead[/b][/size][/color]
+[img]https://staticdelivery.nexusmods.com/mods/3333/images/40125/40125-1796122065-1621094643.gif[/img]
+
+[color=#00ffff][size=4][b]Full Class Type Docs With Hyperlinks[/b][/size][/color]
+[img]https://staticdelivery.nexusmods.com/mods/3333/images/40125/40125-1796122443-1242852178.png[/img]
+
+[color=#00ffff][size=4][b]Full Game and REDnode API Autocomplete[/b][/size][/color]
+[color=#00ffff][size=5][b][img]https://staticdelivery.nexusmods.com/mods/3333/images/40125/40125-1796132118-1575300361.gif[/img][/b][/size][/color]
 
 [size=5][b][color=#fcee0a]What it does[/color][/b][/size]
 
@@ -28,7 +37,13 @@ Tested in the game on Windows, game version 2.5. Searchable API docs and complet
 [*]The mod's own log, live, under the editor[/*]
 [/list][img]https://staticdelivery.nexusmods.com/mods/3333/images/40125/40125-1796068492-975121843.png[/img]
 
-[size=4][b][color=#19f3ff]Start a mod, or edit one you have[/color][/b][/size]
+[size=4][b][color=#19f3ff]Look it up as you write[/color][/b][/size]
+[list]
+[*][b]API Docs[/b], a window of its own: search REDnode's calls (each with its description, parameters and an example) and the game's own API (classes, structs, enums and functions, as [i]api[/i] calls them, with REDnode's notes). Type names in a signature open their entry; [b]Copy link[/b] gives the page on the docs site[/*]
+[*][b]F1[/b] on a word in the editor opens it in API Docs[/*]
+[*][b]Completion as you type[/b]: after a dot, REDnode's calls ([i]world.sp[/i] offers [i]spawn[/i]), the game's after [i]api.[/i], each with its signature and a line of its description; in [i]rednode-app.json[/i], its fields and the permission names[/*]
+[*][b]Hover help[/b]: rest the pointer on a name for its signature and description[/*]
+[/list][size=4][b][color=#19f3ff]Start a mod, or edit one you have[/color][/b][/size]
 [list]
 [*][b]New mod[/b] makes a working mod from a template: a page app, a Node mod, a HUD widget or a service. It goes in [i]Documents\REDnode\Mods[/i][/*]
 [*][b]Edit[/b] on any mod in REDnode's Mod Manager opens it here[/*]
@@ -45,11 +60,11 @@ Tested in the game on Windows, game version 2.5. Searchable API docs and complet
 [size=5][b][color=#fcee0a]Install[/color][/b][/size]
 
 [list]
-[*][b]By hand:[/b] extract the zip into the game folder, so that [i]red4ext/plugins/REDnode/apps/mod-editor[/i] is beside REDnode's other apps.[/*]
+[*][b]By hand:[/b] extract the zip into the game folder, so that [i]red4ext/plugins/REDnode/apps/mod-editor[/i] and [i]api-docs[/i] are beside REDnode's other apps.[/*]
 [*][b]A mod manager:[/b] the zip is laid out like the game folder, so any manager that deploys into it works.[/*]
 [/list]Then start the game, press [b]F10[/b], switch the Mod Editor on in the Mod Manager, allow its admin permission, and open it from the launcher.
 
-[b]Uninstall:[/b] delete [i]red4ext/plugins/REDnode/apps/mod-editor[/i]. Your mods in [i]Documents\REDnode\Mods[/i] stay.
+[b]Uninstall:[/b] delete [i]red4ext/plugins/REDnode/apps/mod-editor[/i] and [i]api-docs[/i]. Your mods in [i]Documents\REDnode\Mods[/i] stay.
 
 [size=5][b][color=#fcee0a]Questions[/color][/b][/size]
 
@@ -63,7 +78,7 @@ Any REDnode mod: page apps, Node mods, HUD widgets and services. Not redscript, 
 Yes: a mod's folder is a plain folder, so any editor opens it. A change saved in another editor runs once the mod restarts: [b]Stop[/b], then [b]Run[/b] in the Mod Editor. Close the file's tab in the Mod Editor first, so it does not save its own copy over yours.
 
 [b]What is planned?[/b]
-An [b]API Docs[/b] window to search REDnode's calls and the game's own types, and completion for both in the editor.
+Polish from players' notes, and working with the UI Workbench of UI Tools for REDnode.
 
 [b][size=5][color=#fcee0a]Links[/color][/size][/b]
 [list]
