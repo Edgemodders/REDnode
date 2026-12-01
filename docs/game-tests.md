@@ -133,24 +133,30 @@ REDnode 0.83.0 deployed, with the **Saves test** sample (in the apps folder; not
 
 What step 4 showed has a likely cause, not verified: at the main menu the game's own Load menu calls `PreSpawnInitialLoadingScreen(<the save's initialLoadingScreenID>)` before loading (the id is in each save's `metadata.9.json`), and its Continue for a modded save is the menu's own `LoadModdedSave(0)` (`gameuiSaveHandlingController`). REDnode calls the system requests handler's `LoadSavedGame(0)` alone, so no loading screen was made ready to draw. Step 2 was run from a game, so a load from the main menu by REDnode has shown a normal loading screen only in the Saves spike (2026-11-26, from the boot main menu). The player ended the game from Task Manager while the screen showed nothing.
 
-### 57b: the title screen's load (0.83.3)
+### 57b: loads outside a game through the main menu (0.83.3, 0.83.4)
 
-Built on 2026-12-01 (the owner's go-ahead). A load at the title screen is made as the game's Load menu makes it there:
+The game's own Load menu, at the main menu, first prepares the save's loading screen (`PreSpawnInitialLoadingScreen`, with the `initialLoadingScreenID` in each save's `metadata.9.json`), then loads with the menu controller's `LoadSaveInGame(index)`. The game's scripts never call the system requests handler's `LoadSavedGame`, which REDnode used.
+
+**0.83.3** kept the main menu's controller (`SingleplayerMenuGameController`, at its `OnInitialize`) in a ScriptableSystem, and fell back to `LoadSavedGame` without it. **Its retest** (2026-12-01, the laptop) failed: the host logged "no title screen to load through; loading the plain way" and the world loaded behind a loading screen backdrop that never ended; F10 to hide the overlay, then Space, Enter and a click did not end it; a second load picked during it went through with "from the game". The player then said where they were: on the opening screen that waits for Space, before the main menu, where the main menu's controller does not exist yet. So the 0.83.3 test did not tell whether the ScriptableSystem would have worked at the main menu itself. Both stuck loads (0.83.0's step 4 and this one) were `LoadSavedGame` outside a game.
+
+**0.83.4**, built the same day:
 
 | Part | What |
 |---|---|
-| `REDnodeTitleMenu` (REDnodeSaves.reds) | A ScriptableSystem keeping the title screen's controller (`SingleplayerMenuGameController`, wrapped at `OnInitialize`) as a weak reference. Its static `Load(index, loadingScreen)` calls the controller's `PreSpawnInitialLoadingScreen(loadingScreen)`, then its `LoadSaveInGame(index)`, and answers true; false when no title screen is open. Static and without a `GameInstance` parameter (it uses `GetGameInstance()`), so the host may call it while there is no world |
-| saves.js | At the main menu, a load (by name, index, or `last`) calls `REDnodeTitleMenu.Load` with the save's `initialLoadingScreenID` from its `metadata.9.json`, and falls back to `LoadSavedGame` when that answers false or fails; both are logged. In a game nothing changes |
+| The plugin (main.cpp) | `REDnode_KeepTitleMenu(menu)` and `REDnode_TitleMenu()`: a weak handle to the main menu's controller, kept by the plugin (no game system needed), emptied when the game quits |
+| REDnodeSaves.reds | The main menu's `OnInitialize` wrapped to keep itself; `REDnodeTitleMenu.IsOpen()` and `REDnodeTitleMenu.Load(index, loadingScreen)` (prepares the loading screen, then `LoadSaveInGame`) |
+| saves.js | Outside a game, a load (by name, index, or `last`, which is the newest save as the game's Continue loads) asks `IsOpen` first and is refused when the main menu is not open: "The game is not at its main menu: on the opening screen, press Space to reach the main menu, then load (or load from inside a game)". No fallback to `LoadSavedGame` outside a game. In a game nothing changes |
 
-The menu's own path for a modded save is `LoadModdedSave` (its mod check and popup). REDnode keeps loading with no mod check, so it takes the path an unmodded save takes, the one 0.75.0's "Load modded saves without the mod check" switch also takes (passed in game on 2026-11-26). Unverified: that a ScriptableSystem exists at the title screen (if not, every load falls back, logged as "no title screen to load through").
+The menu's own path for a modded save is `LoadModdedSave` (its mod check and popup). REDnode keeps loading with no mod check, so it takes the path an unmodded save takes, the one 0.75.0's "Load modded saves without the mod check" switch also takes (passed in game on 2026-11-26). Unverified: that `LoadSaveInGame` from the main menu itself, not its Load menu, ends its loading screen (the Load menu also plays a transition first).
 
-Checks: the scripts with redscript-cli alone and beside Codeware and with the game's scc.exe (scratchpad `f61/check.ps1`, 0 errors in REDnode's); the mock game (scratchpad `s57b/run.sh`, 24 checks, dev and packaged host).
+Checks: the scripts with redscript-cli alone and beside Codeware and with the game's scc.exe (scratchpad `f61/check.ps1`, 0 errors in REDnode's); the mock game (scratchpad `s57b/run.sh`, 25 checks, dev and packaged host: loads outside a game go through the main menu with the save's loading screen and never through `LoadSavedGame`, and the opening screen refuses).
 
-**Retest**, REDnode 0.83.3, Saves test with its **saves** permission on:
+**Retest**, REDnode 0.83.4, Saves test with its **saves** permission on:
 
-1. Load a game, use **Exit to Main Menu**, and press Saves test's **Continue**. Expect: the game's normal loading screen (its picture and progress), then V in the game. The log says "LoadSaveInGame(0) through the title screen, its loading screen … prepared first".
-2. Quit the game and start it again. At the boot main menu, pick a save in Saves test and press **Load the picked save**. Expect: the same normal loading screen.
-3. In the game, press **Load the picked save** with another save. Expect: it loads as before (the in-game path did not change).
+1. Start the game. On the opening screen that waits for Space, press F10 and Saves test's **Continue**. Expect: "Load failed: The game is not at its main menu: on the opening screen, press Space …", and nothing loads.
+2. Press Space to reach the main menu, then press Saves test's **Continue**. Expect: the game's normal loading screen, then V in the game. The log says "LoadSaveInGame(0) through the main menu, its loading screen … prepared first".
+3. In the game, use **Exit to Main Menu**. If the opening screen shows, press Space. At the main menu, pick another save in Saves test and press **Load the picked save**. Expect: the same normal loading screen, then V in the game.
+4. In the game, press **Load the picked save** with another save. Expect: it loads as before (the in-game path did not change).
 
 ## Step 2: a test session (proposed)
 

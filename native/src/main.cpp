@@ -157,6 +157,38 @@ void REDnode_EntityText(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aF
     g_entityEvents.push_back({name.c_str(), entityId.hash, "", text.c_str(), true});
 }
 
+// The title screen's controller (#57, 57b; REDnode 0.83.4), kept weakly while it lives, so a load at
+// the title screen goes through it as the game's own Load menu does (REDnodeSaves.reds). Kept here,
+// not in a ScriptableSystem: none was found at the title screen (57b's retest on 0.83.3). Never
+// destroyed, emptied in OnRunningExit, as the other game references are.
+RED4ext::WeakHandle<RED4ext::IScriptable>* g_titleMenu = new RED4ext::WeakHandle<RED4ext::IScriptable>();
+
+// redscript: public static native func REDnode_KeepTitleMenu(menu: wref<IScriptable>) -> Void
+void REDnode_KeepTitleMenu(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, int64_t a4)
+{
+    RED4EXT_UNUSED_PARAMETER(aContext);
+    RED4EXT_UNUSED_PARAMETER(aOut);
+    RED4EXT_UNUSED_PARAMETER(a4);
+
+    RED4ext::WeakHandle<RED4ext::IScriptable> menu;
+    RED4ext::GetParameter(aFrame, &menu);
+    aFrame->code++; // skip ParamEnd
+    *g_titleMenu = menu;
+}
+
+// redscript: public static native func REDnode_TitleMenu() -> wref<IScriptable>
+void REDnode_TitleMenu(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, int64_t a4)
+{
+    RED4EXT_UNUSED_PARAMETER(aContext);
+    RED4EXT_UNUSED_PARAMETER(a4);
+
+    aFrame->code++; // skip ParamEnd
+    if (aOut)
+    {
+        *static_cast<RED4ext::WeakHandle<RED4ext::IScriptable>*>(aOut) = *g_titleMenu;
+    }
+}
+
 void PostRegisterTypes()
 {
     auto rtti = RED4ext::CRTTISystem::Get();
@@ -192,6 +224,16 @@ void PostRegisterTypes()
     entityText->AddParam("entEntityID", "entityID");
     entityText->AddParam("String", "text");
     rtti->RegisterFunction(entityText);
+
+    auto keepTitle = RED4ext::CGlobalFunction::Create("REDnode_KeepTitleMenu", "REDnode_KeepTitleMenu", &REDnode_KeepTitleMenu);
+    keepTitle->flags = flags;
+    keepTitle->AddParam("whandle:IScriptable", "menu");
+    rtti->RegisterFunction(keepTitle);
+
+    auto titleMenu = RED4ext::CGlobalFunction::Create("REDnode_TitleMenu", "REDnode_TitleMenu", &REDnode_TitleMenu);
+    titleMenu->flags = flags;
+    titleMenu->SetReturnType("whandle:IScriptable");
+    rtti->RegisterFunction(titleMenu);
 
     g_sdk->logger->InfoF(g_handle, "RTTI ready: %u types, %u global functions", rtti->types.size,
                          rtti->funcs.size);
@@ -290,6 +332,7 @@ bool OnRunningExit(RED4ext::CGameApplication* aApp)
     // Let go of the objects Node mods hold while the game and the other plugins are still
     // loaded; at DLL unload some of them are not (0.27.1 crashed at quit).
     rednode::overlay::ClearGameRefs();
+    *g_titleMenu = RED4ext::WeakHandle<RED4ext::IScriptable>();
     rednode::overlay::detail::ClearInk();
     rednode::overlay::detail::ClearInkRead();
     rednode::overlay::detail::ClearPins();

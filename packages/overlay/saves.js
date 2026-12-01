@@ -9,14 +9,21 @@
 //   save's place in the list is the index LoadSavedGame takes.
 // - The details come only as the game's menu asks for them, so they are read from each save
 //   folder's metadata.9.json (941 files parse in about 70 ms).
-// - LoadSavedGame(index) loads from the main menu and from a game, modded saves included.
-//   LoadLastCheckpoint(true) is the game's quick load in a game; at the main menu it does nothing
-//   for a modded save, so "the last save" there is LoadSavedGame(0), as the game's Continue does.
+// - LoadSavedGame(index) loads from a game, modded saves included. LoadLastCheckpoint(true) is the
+//   game's quick load in a game.
+// - Outside a game, LoadSavedGame loaded the world behind a loading screen that never ended (57b's
+//   runs, 2026-12-01: from the main menu, and from the opening "press Space" screen before it).
+//   So there a load goes through the main menu's own controller as its Load menu does
+//   (REDnodeTitleMenu in REDnodeSaves.reds, 0.83.4), and is refused when the main menu is not
+//   open. "The last save" there is the newest, index 0, as the game's Continue loads.
 'use strict';
 
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+
+const NOT_AT_MAIN_MENU =
+  'The game is not at its main menu: on the opening screen, press Space to reach the main menu, then load (or load from inside a game)';
 
 const TYPES = {
   AutoSave: 'auto',
@@ -220,6 +227,14 @@ function createSaves({ bridgeCall, uiState, connected, log }) {
     if (!state.mainMenu && !state.world) throw new Error('The game is loading or between screens: wait for the main menu or a loaded game');
     const ms = Math.min(Math.max(Number(params.timeout) || 120, 5), 600) * 1000;
     const startedInWorld = !!state.world;
+    if (!startedInWorld) {
+      // The opening "press Space" screen counts as the main menu to the game's state, but only the
+      // main menu itself can load (REDnodeTitleMenu.IsOpen, from its own controller).
+      const open = await bridgeCall('rtti.call', { class: 'REDnodeTitleMenu', fn: 'IsOpen', args: [] }).catch((err) => {
+        throw new Error(`REDnode's main menu script did not answer (${err.message}): it needs REDnode 0.83.4's scripts`);
+      });
+      if (open !== true) throw new Error(NOT_AT_MAIN_MENU);
+    }
     let index = null;
     let name = null;
     let how;
@@ -253,23 +268,17 @@ function createSaves({ bridgeCall, uiState, connected, log }) {
     const arrived = params.wait === false ? null : backInWorld(startedInWorld, ms);
     arrived?.catch(() => {});
     const started = Date.now();
-    // At the title screen, as its own Load menu does: the save's loading screen prepared, then the
-    // menu's LoadSaveInGame (REDnodeSaves.reds, 0.83.3). LoadSavedGame alone loaded the save but
-    // left the loading screen undrawn (57b's first run). False when no title screen is open.
-    let viaTitle = false;
-    if (!startedInWorld && index !== null) {
+    // Outside a game, through the main menu, as its own Load menu does: the save's loading screen
+    // prepared, then the menu's LoadSaveInGame (REDnodeSaves.reds, 0.83.4). The handler's
+    // LoadSavedGame there loaded the world behind a loading screen that never ended (57b's runs).
+    if (!startedInWorld) {
       const screen = loadingScreenOf(savesDir(), name) ?? '0';
-      viaTitle = await bridgeCall('rtti.call', { class: 'REDnodeTitleMenu', fn: 'Load', args: [index, screen] }).then(
-        (r) => r === true,
-        (err) => {
-          log(`Saves: the title screen's load was not reached (${err.message}); loading the plain way`);
-          return false;
-        },
-      );
-      if (viaTitle) how = `LoadSaveInGame(${index}) through the title screen, its loading screen ${screen} prepared first`;
-      else log('Saves: no title screen to load through; loading the plain way');
-    }
-    if (!viaTitle) {
+      const loaded = await bridgeCall('rtti.call', { class: 'REDnodeTitleMenu', fn: 'Load', args: [index, screen] }).catch((err) => {
+        throw new Error(`The main menu could not load the save (${err.message})`);
+      });
+      if (loaded !== true) throw new Error(NOT_AT_MAIN_MENU);
+      how = `LoadSaveInGame(${index}) through the main menu, its loading screen ${screen} prepared first`;
+    } else {
       await withRefs(async (call) => {
         const on = await handlerOf(call);
         if (index === null) {
