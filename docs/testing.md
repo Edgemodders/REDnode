@@ -1443,7 +1443,7 @@ Asked for by the owner on 2026-12-01, after #63's step 6 took about 15 s with no
 | Mock game, dev and packaged host, 2026-12-01, by Claude, REDnode 0.83.3 | **Pass**: 24 checks with the title screen's load: `last: true` at the title screen goes through `REDnodeTitleMenu.Load(0, <the save's loading screen>)`, not `LoadSavedGame`; with no title screen to load through, a load falls back to `LoadSavedGame` |
 | In the game, Windows laptop, 2026-12-01, REDnode 0.83.3 (the retest) | **Fail**: the load was made from the opening "press Space" screen, where the main menu's controller does not exist; the host fell back to `LoadSavedGame` ("no title screen to load through") and the world loaded behind a backdrop that never ended, which hiding the overlay and pressing keys did not end |
 | Mock game, dev and packaged host, 2026-12-01, by Claude, REDnode 0.83.4 | **Pass**: 25 checks: outside a game a load goes through the main menu (`REDnodeTitleMenu.IsOpen`, then `Load` with the save's loading screen), never `LoadSavedGame`; on the opening screen it is refused |
-| In the game, 0.83.4 (the retest in docs/game-tests.md, "57b: loads outside a game through the main menu", 4 steps) | Not run |
+| In the game, Windows laptop, 2026-12-01, REDnode 0.83.4 (the retest in docs/game-tests.md, "57b: loads outside a game through the main menu", 4 steps) | **Pass**: all 4 steps: refused on the opening screen; Continue and a load by name at the main menu (after Exit to Main Menu too) show the game's normal loading screen and reach the world; the in-game load as before. **57b is done** |
 
 ## Fewer processes under Proton (0.81.0)
 

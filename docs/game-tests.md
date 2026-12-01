@@ -158,6 +158,8 @@ Checks: the scripts with redscript-cli alone and beside Codeware and with the ga
 3. In the game, use **Exit to Main Menu**. If the opening screen shows, press Space. At the main menu, pick another save in Saves test and press **Load the picked save**. Expect: the same normal loading screen, then V in the game.
 4. In the game, press **Load the picked save** with another save. Expect: it loads as before (the in-game path did not change).
 
+**Retest result**: **passed**, all 4 steps, on 2026-12-01 on the Windows laptop (REDnode 0.83.4). A load from the main menu itself, without the Load menu's transition, ends its loading screen and reaches the world. With steps 1 to 7 of the first run, **57b is done**. Next for #57: the owner's word on steps 2 and 3.
+
 ## Step 2: a test session (proposed)
 
 The ask before each changing call is Claude Code's own: REDnode marks those tools with `anthropic/requiresUserInteraction`, and Claude Code asks in VS Code before every one, in every mode. A test session would leave that mark off for one assistant, for a while, after the player said yes **in the game**, so no assistant can start one for itself.
