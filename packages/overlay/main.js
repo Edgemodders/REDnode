@@ -4046,7 +4046,12 @@ function placeOf(transform) {
 }
 
 async function nodeTransform(hash) {
-  const r = await bridgeCall('rtti.call', { class: 'GameInstance', fn: 'GetNodeTransform', args: [{}, { hash: String(hash) }] }).catch(() => null);
+  // The transform is an out parameter: asked for with {"$out": true}, or the call answers only the
+  // bool and every place came from the map pins (#63's first run, 2026-12-01).
+  const r = await bridgeCall('rtti.call', { class: 'GameInstance', fn: 'GetNodeTransform', args: [{}, { hash: String(hash) }, { $out: true }] }).catch((err) => {
+    log(`Places: GetNodeTransform for node ${hash} failed (${err.message})`);
+    return null;
+  });
   return r?.result ? placeOf(r.out?.transform) : null;
 }
 

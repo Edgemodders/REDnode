@@ -119,17 +119,19 @@ REDnode 0.83.0 deployed, with the **Saves test** sample (in the apps folder; not
 
 ### 57b test: first run
 
-2026-12-01, Windows laptop, REDnode 0.83.0. **Failed at step 4**; steps 6 and 7 not run (they need an MCP session on the laptop).
+2026-12-01, Windows laptop, REDnode 0.83.0, steps 6 and 7 by a Claude Code session on the laptop. Every load **completed**; step 4's **screen** did not look right.
 
 | Step | Result |
 |---|---|
-| 1 List saves | Pass |
-| 2 A load by name from the boot main menu | Pass |
-| 3 Continue in a game (quick load) | Pass |
-| 4 Continue at a main menu reached with Exit to Main Menu | **Fail**: loading began, then a loading screen with nothing drawn on it and no progress, which did not end |
-| 5 The permission off | Pass |
+| 1 List saves | **Pass**: 74 saves in 384 ms, with locations, quests and levels |
+| 2 Load the picked save | **Pass**, but run from a game, not the boot main menu: AutoSave-16 (index 1), V in the world 9.2 s after the call |
+| 3 Continue in a game (quick load) | **Pass**: 10.8 s |
+| 4 Continue at a main menu reached with Exit to Main Menu | **Load passed, screen failed**: the log says AutoSave-19 (index 0) loaded and V was in the world 9.7 s after the call (a player attached at the same second), but the player saw a loading screen with nothing drawn on it and no progress, and took it for a hang |
+| 5 The permission off | **Pass** |
+| 6 MCP `game_saves` | **Pass**: no ask |
+| 7 MCP `game_load` by name | **Pass**: asked first; AutoSave-0 loaded in 15.1 s. Its index was 2 where `game_saves` had said 1: indexes are places in the game's list, which a new autosave shifts (the log shows AutoSave-16 at index 1, then 3, as AutoSave-18 and 19 came); the name is what `game_load` looks up, at the moment of the call |
 
-Leads, none verified: the game's own Load menu calls `PreSpawnInitialLoadingScreen(<the save's loading screen id>)` before loading at the main menu and loads a modded save with the menu's own `LoadModdedSave(index)` (`gameuiSaveHandlingController`), and its Continue for a modded save is `LoadModdedSave(0)`; REDnode calls the system requests handler's `LoadSavedGame(0)` alone. Step 2 made that same call from the boot main menu and worked, so the menu reached with Exit to Main Menu, or index 0, may matter. Next: the logs of that run, and the two cases apart (Continue at the boot main menu; a load by name after Exit to Main Menu).
+What step 4 showed has a likely cause, not verified: at the main menu the game's own Load menu calls `PreSpawnInitialLoadingScreen(<the save's initialLoadingScreenID>)` before loading (the id is in each save's `metadata.9.json`), and its Continue for a modded save is the menu's own `LoadModdedSave(0)` (`gameuiSaveHandlingController`). REDnode calls the system requests handler's `LoadSavedGame(0)` alone, so no loading screen was made ready to draw. Step 2 was run from a game, so a load from the main menu by REDnode has shown a normal loading screen only in the Saves spike (2026-11-26, from the boot main menu).
 
 ## Step 2: a test session (proposed)
 

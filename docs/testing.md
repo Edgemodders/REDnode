@@ -1416,7 +1416,7 @@ A `NodeRef` from a string in every game call, `world.place({ nodeRef } | { journ
 | Run | Result |
 |---|---|
 | Outside the game, 2026-11-30, by Claude | **Pass**: 13 checks (scratchpad `n63/check.cjs`): the journal hash of two real paths, Judy's apartment and the q004 objective found in the real pin files with their places, a point of interest by its node, unknown paths and nodes null, the files read once, a lookup without REDbridge refused and the next one working |
-| In the game, Windows laptop, 2026-12-01, REDnode 0.83.0 | **Partly run**: steps 6 and 7 (the Console) **pass**. Step 6's answer took about 15 s with nothing in the Console to say it was running (cause not found: the NodeRef conversion is a hash; REDnode 0.83.1 adds a Running… line). Steps 1 to 5 not run: they need an MCP session on the laptop |
+| In the game, Windows laptop, 2026-12-01, REDnode 0.83.0 | **Failed at step 4**: steps 1, 3, 6 and 7 **pass**; 2 and 5 answer null (the alias). Step 4 gave the map pins' place with V in the apartment: `GetNodeTransform`'s out parameter was never asked for, so the game's place was never read (fixed in REDnode 0.83.2). Step 6 took about 15 s with nothing in the Console to say it was running (cause not found; 0.83.1 adds a Running… line). Steps 1 to 5 were run by a Claude Code session on the laptop |
 
 ## The Console's Running line (0.83.1)
 
@@ -1438,7 +1438,7 @@ Asked for by the owner on 2026-12-01, after #63's step 6 took about 15 s with no
 | Run | Result |
 |---|---|
 | Mock game, 2026-11-30, by Claude | **Pass**: 24 checks (scratchpad `s57b/run.sh`), on the dev host and on the packaged host: the list with details and words, a save with no folder, `limit`, a load by name from the main menu, `last` at the main menu and in a game, `wait: false`, the refusals (a wrong name with near names, an index past the list, no target, while loading, a package without the permission), MCP `game_saves` and `game_load` with the ask flag on `game_load` only |
-| In the game, Windows laptop, 2026-12-01, REDnode 0.83.0 | **Failed at step 4**: steps 1, 2, 3 and 5 **pass** (the list, a load by name from the boot main menu, the quick load in a game, the refusal without the permission). Step 4, **Continue** at a main menu reached with Exit to Main Menu (`LoadSavedGame(0)`), began loading, then stayed on a loading screen with nothing drawn on it and no progress. Steps 6 and 7 not run (MCP on the laptop). Being looked into: the game's own Load menu calls `PreSpawnInitialLoadingScreen` first at the main menu, and its Continue for a modded save is the menu's `LoadModdedSave(0)` (unverified as the cause) |
+| In the game, Windows laptop, 2026-12-01, REDnode 0.83.0 | **Failed at step 4's screen**: every load completed (steps 1 to 3 and 5 to 7 **pass**; 6 and 7 by a Claude Code session on the laptop). At step 4 the log has the save loaded and V in the world 9.7 s after Continue at the main menu, but the player saw a loading screen with nothing drawn and no progress. Likely cause (unverified): the game's own Load menu calls `PreSpawnInitialLoadingScreen` at the main menu first, REDnode does not. Step 7's index differed from step 6's list: a new autosave shifts indexes; names are looked up at the call. Details: docs/game-tests.md, "57b test: first run" |
 
 ## Fewer processes under Proton (0.81.0)
 
