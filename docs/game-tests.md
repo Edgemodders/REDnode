@@ -117,6 +117,20 @@ REDnode 0.83.0 deployed, with the **Saves test** sample (in the apps folder; not
 6. Claude calls MCP `game_saves`. Expect: the same newest saves as step 1, with no ask.
 7. Claude calls MCP `game_load` with the second save's name. Expect: Claude Code asks first; after **Allow** the save loads and the answer gives the seconds.
 
+### 57b test: first run
+
+2026-12-01, Windows laptop, REDnode 0.83.0. **Failed at step 4**; steps 6 and 7 not run (they need an MCP session on the laptop).
+
+| Step | Result |
+|---|---|
+| 1 List saves | Pass |
+| 2 A load by name from the boot main menu | Pass |
+| 3 Continue in a game (quick load) | Pass |
+| 4 Continue at a main menu reached with Exit to Main Menu | **Fail**: loading began, then a loading screen with nothing drawn on it and no progress, which did not end |
+| 5 The permission off | Pass |
+
+Leads, none verified: the game's own Load menu calls `PreSpawnInitialLoadingScreen(<the save's loading screen id>)` before loading at the main menu and loads a modded save with the menu's own `LoadModdedSave(index)` (`gameuiSaveHandlingController`), and its Continue for a modded save is `LoadModdedSave(0)`; REDnode calls the system requests handler's `LoadSavedGame(0)` alone. Step 2 made that same call from the boot main menu and worked, so the menu reached with Exit to Main Menu, or index 0, may matter. Next: the logs of that run, and the two cases apart (Continue at the boot main menu; a load by name after Exit to Main Menu).
+
 ## Step 2: a test session (proposed)
 
 The ask before each changing call is Claude Code's own: REDnode marks those tools with `anthropic/requiresUserInteraction`, and Claude Code asks in VS Code before every one, in every mode. A test session would leave that mark off for one assistant, for a while, after the player said yes **in the game**, so no assistant can start one for itself.

@@ -6,7 +6,7 @@ title: Mod Editor
 
 **Mod Editor for REDnode** is an optional app pack (`packs/mod-editor`, released on its own Nexus page) for writing REDnode mods inside the game: a code editor for a mod's page and its Node mod, with save to run, the debugger a button away, and REDnode's and the game's APIs searchable beside it, with completion as you type. Asked for by the owner on 2026-11-30, to release with the Proton Tools pack.
 
-Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). **Released:** Mod Editor 0.1.3 on 2026-11-30, with REDnode 0.81.0, on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40125) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases). **ME2 built** on 2026-12-01 in Mod Editor 0.2.0 (pack 0.2.0, unreleased; 0.2.1 fixes an enum listed as methods), on REDnode 0.80.0 or later, awaiting its in-game test ([ME2 test](#me2-test)). ME3 and ME4 are planned.
+Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). **Released:** Mod Editor 0.1.3 on 2026-11-30, with REDnode 0.81.0, on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40125) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases). **ME2 passed in game** on 2026-12-01 (Windows laptop, REDnode 0.83.0, Mod Editor 0.2.1, all 8 steps; [results](#me2-test-results)); pack 0.2.1 is unreleased and still needs REDnode 0.80.0 or later. ME3 and ME4 are planned.
 
 ## Plan (agreed with the owner on 2026-11-30)
 
@@ -114,6 +114,10 @@ REDnode 0.80.0 or later and the pack's two apps, Mod Editor 0.2.0 and API Docs 0
 6. Pick **rednode package** in the choice beside the search and type `player`. Expect: only rednode results (`game.player`, `game.player.position`, ...). Pick **Everything** again.
 7. On any entry, press **Copy link** at the bottom, and paste it into a browser outside the game (or into the Mod Editor). Expect: the docs site's page for that entry.
 8. Drag the API Docs window's corner to resize it, and the line between the list and the entry. Close API Docs and open it again from the launcher. Expect: it opens on the last search and entry.
+
+### ME2 test: results
+
+**Passed** on 2026-12-01 on the Windows laptop (REDnode 0.83.0), all 8 steps, F1 included. Step 7 first showed `gamedataQuality` with 15 "methods" named undefined: the service put an enum's values into its member list as well as its values list. Mod Editor 0.2.1 (pack 0.2.1) lists only the values, and the retest passed. **ME2 is done**; next for the pack, ME3 Completion.
 
 ## Notes: the Mod Editor with the UI Workbench (not planned)
 

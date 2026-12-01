@@ -1416,6 +1416,19 @@ A `NodeRef` from a string in every game call, `world.place({ nodeRef } | { journ
 | Run | Result |
 |---|---|
 | Outside the game, 2026-11-30, by Claude | **Pass**: 13 checks (scratchpad `n63/check.cjs`): the journal hash of two real paths, Judy's apartment and the q004 objective found in the real pin files with their places, a point of interest by its node, unknown paths and nodes null, the files read once, a lookup without REDbridge refused and the next one working |
+| In the game, Windows laptop, 2026-12-01, REDnode 0.83.0 | **Partly run**: steps 6 and 7 (the Console) **pass**. Step 6's answer took about 15 s with nothing in the Console to say it was running (cause not found: the NodeRef conversion is a hash; REDnode 0.83.1 adds a Running… line). Steps 1 to 5 not run: they need an MCP session on the laptop |
+
+## The Console's Running line (0.83.1)
+
+Asked for by the owner on 2026-12-01, after #63's step 6 took about 15 s with nothing in the Console to say it was running: a dim, italic **Running…** line under the entry, counting the seconds (pointing to **Stop** after 10 s), which the result replaces; what the entry prints shows above it.
+
+1. Open the Console (launcher). Run `console.log("before"); await new Promise((r) => setTimeout(r, 12000)); 42`. Expect: "before", then a dim italic "Running… 1 s", "2 s", ...; from 10 s it adds "· Stop ends it". At 12 s the line goes and `$n = 42` takes its place.
+2. Run the same again and press **Clear** while it runs. Expect: the output empties but the Running… line stays and is replaced by the result.
+3. Run `await new Promise(() => {})` (never ends) and press **Stop** after the hint shows. Expect: the Console starts again ("its variables are cleared") and the Running… line is gone.
+
+| Run | Result |
+|---|---|
+| Mock game, dev host, 2026-12-01, by Claude | **Pass**: 3 new checks with the Console's 11 (scratchpad `con/run.sh`): the line while it runs, prints above it, the result in its place |
 | In the game | Not run |
 
 ## Saves and loading (#57, 57b, 0.83.0)
@@ -1425,7 +1438,7 @@ A `NodeRef` from a string in every game call, `world.place({ nodeRef } | { journ
 | Run | Result |
 |---|---|
 | Mock game, 2026-11-30, by Claude | **Pass**: 24 checks (scratchpad `s57b/run.sh`), on the dev host and on the packaged host: the list with details and words, a save with no folder, `limit`, a load by name from the main menu, `last` at the main menu and in a game, `wait: false`, the refusals (a wrong name with near names, an index past the list, no target, while loading, a package without the permission), MCP `game_saves` and `game_load` with the ask flag on `game_load` only |
-| In the game | Not run |
+| In the game, Windows laptop, 2026-12-01, REDnode 0.83.0 | **Failed at step 4**: steps 1, 2, 3 and 5 **pass** (the list, a load by name from the boot main menu, the quick load in a game, the refusal without the permission). Step 4, **Continue** at a main menu reached with Exit to Main Menu (`LoadSavedGame(0)`), began loading, then stayed on a loading screen with nothing drawn on it and no progress. Steps 6 and 7 not run (MCP on the laptop). Being looked into: the game's own Load menu calls `PreSpawnInitialLoadingScreen` first at the main menu, and its Continue for a modded save is the menu's `LoadModdedSave(0)` (unverified as the cause) |
 
 ## Fewer processes under Proton (0.81.0)
 
@@ -1480,7 +1493,7 @@ The Mod Editor for REDnode pack's second phase (docs/mod-editor.md, "ME2: built"
 |---|---|
 | Plain Node, 2026-12-01, by Claude | **Pass**: 28 checks of the service (scratchpad `me2/plain.mjs`) |
 | Mock game, dev host and packaged 0.83.0 host, 2026-12-01, by Claude | **Pass**: 22 checks each (scratchpad `me2/run.sh`); the packaged host's service read the game's types from its `resources/gameapi` in 63 ms |
-| In the game | Not run |
+| In the game, Windows laptop, 2026-12-01, REDnode 0.83.0, pack 0.2.0 then 0.2.1 | **Pass**: all 8 steps, F1 included. Found at step 7: `gamedataQuality` listed 15 "methods" with undefined names (an enum's values put in its member list); Mod Editor 0.2.1 lists only its values, and the retest passed |
 
 ## Mod Editor: ME1 (0.80.0)
 

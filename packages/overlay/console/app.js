@@ -124,11 +124,46 @@ function asText(e) {
 
 const atBottom = () => out.scrollHeight - out.scrollTop - out.clientHeight < 24;
 
+// While an entry runs, a dim "Running…" line under it counts the seconds; the result takes its
+// place. What the entry prints meanwhile goes above it.
+let pending = null;
+let pendingTimer = 0;
+
 function add(entries) {
   const stick = atBottom();
-  out.append(...entries.map(entryEl));
+  const els = entries.map(entryEl);
+  if (pending) pending.before(...els);
+  else out.append(...els);
   while (out.childElementCount > MAX) out.firstElementChild.remove();
   if (stick || entries.some((e) => e.kind === 'input')) out.scrollTop = out.scrollHeight;
+}
+
+// Empties the output, keeping the Running… line of an entry still running.
+function clearOut() {
+  out.replaceChildren();
+  if (pending) out.append(pending);
+}
+
+function showPending(on) {
+  if (on && !pending) {
+    const since = Date.now();
+    pending = document.createElement('div');
+    pending.className = 'e pending';
+    pending.textContent = 'Running…';
+    const tick = () => {
+      const s = Math.floor((Date.now() - since) / 1000);
+      if (!pending) return;
+      pending.textContent = s < 1 ? 'Running…' : `Running… ${s} s${s >= 10 ? '  ·  Stop ends it' : ''}`;
+    };
+    pendingTimer = setInterval(tick, 250);
+    const stick = atBottom();
+    out.append(pending);
+    if (stick) out.scrollTop = out.scrollHeight;
+  } else if (!on && pending) {
+    clearInterval(pendingTimer);
+    pending.remove();
+    pending = null;
+  }
 }
 
 function setBusy(on) {
@@ -136,6 +171,7 @@ function setBusy(on) {
   const status = $('status');
   status.textContent = on ? 'RUNNING' : 'READY';
   status.classList.toggle('busy', on);
+  showPending(on);
 }
 
 // ---------- the input line ----------
@@ -245,7 +281,7 @@ $('stop').addEventListener('click', async () => {
   }
 });
 $('copy').addEventListener('click', () => {
-  const text = [...out.children].map((d) => d.dataset.text).join('\n');
+  const text = [...out.children].filter((d) => d !== pending).map((d) => d.dataset.text).join('\n');
   window.rednode.logs.copy(text);
 });
 
@@ -296,7 +332,7 @@ window.rednode.on((m) => {
     setBusy(!!d.busy);
     // The first answer fills a page that just opened; later ones only bring the history.
     if (!started) {
-      out.replaceChildren();
+      clearOut();
       add(d.entries ?? []);
     }
     started = true;
@@ -304,7 +340,7 @@ window.rednode.on((m) => {
     if (started || d.entry.kind !== 'info') add([d.entry]);
   }
   else if (d.type === 'busy') setBusy(d.busy);
-  else if (d.type === 'clear') out.replaceChildren();
+  else if (d.type === 'clear') clearOut();
   else if (d.type === 'complete') completed(d);
 });
 

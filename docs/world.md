@@ -2899,3 +2899,5 @@ On the dev PC, REDnode 0.82.0 deployed, REDbridge installed (Get REDbridge in th
 5. Claude calls `world_place` with `nodeRef: "#sq026_tr_judys_apartment"` again, now near it. Record the answer.
 6. In the Console: `await api.IsNodeRefDefined("#sq026_tr_judys_apartment")`. Expect `true` (before 0.82.0 the call was refused).
 7. In the Console: `await world.place({ journal: "quests/main_quest/prologue/q004_braindance/evelyn/use_editor/editor" })`. Expect about (-1165.30, 1578.28, 19.81) from the map pins. Then `await game.player.teleport({ journal: "points_of_interest/safehouses/judys_apartment" })` from somewhere else: V goes back to Judy's apartment.
+
+**First run**, 2026-12-01, Windows laptop, REDnode 0.83.0: steps 6 and 7 **pass**; steps 1 to 5 not run (they need an MCP session on the laptop). Step 6 answered `true` after about 15 s, with nothing in the Console to say it was still running (the cause is not found: a NodeRef from a string is only a hash). REDnode 0.83.1 shows a Running… line in the Console.

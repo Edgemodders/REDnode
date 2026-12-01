@@ -18,6 +18,10 @@ How to keep it:
 - Every game function that takes a `NodeRef` now takes one as a string, `"#name"`, `"$/…"` or its hash, hashed as the game hashes it; before, every such call was refused, `game.player.teleport({ nodeRef })` and MCP `game_teleport` with `nodeRef` included.
 - Saves and loading (#57, for tests run by an assistant): `game.saves()` lists the player's saves, newest first, from the main menu or a game, each with its name, type, time, location and tracked quest in the game's language, level, play time, life path, body, difficulty, game version and whether it is modded. `game.load({ save })` loads one by name or index, and `game.load({ last: true })` loads the last save (the game's Continue at the main menu, its quick load in a game); it waits until V is in the world and says how long it took. Loading needs the new **saves** permission, since it leaves the game the player is in. The MCP tools `game_saves` (read only) and `game_load` (asks first) do the same for assistants.
 
+### Changed
+
+- The Console shows a dim **Running…** line under an entry while it runs, counting the seconds (and pointing to **Stop** after 10 s); the result takes its place, and what the entry prints shows above it. Before, only the small RUNNING in its title bar said a slow call was still going.
+
 ## 0.81.0 (2026-11-30)
 
 <!-- nexus
