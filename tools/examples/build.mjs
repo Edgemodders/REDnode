@@ -75,7 +75,9 @@ function readApp({ id, root }) {
   const dir = join(root.dir, id);
   const manifest = JSON.parse(readFileSync(join(dir, 'rednode-app.json'), 'utf8'));
   const kind = manifest.main || manifest.service ? 'mod' : manifest.kind === 'hud' ? 'hud' : 'window';
-  const files = filesOf(dir).map((f) => ({ path: f, text: TEXT.has(extname(f)) ? readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, '\n') : null }));
+  // A built file (an editor bundle, a generated index) is linked, not shown: over 100 KB.
+  const shown = (f) => TEXT.has(extname(f)) && statSync(join(dir, f)).size <= 100 * 1024;
+  const files = filesOf(dir).map((f) => ({ path: f, text: shown(f) ? readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, '\n') : null }));
   const github = `${GITHUB}/${root.path}/${id}`;
   return { id, dir, github, pack: root.pack, manifest, kind, files, note: NOTES[id] ?? { group: 'tests', summary: manifest.description ?? '' } };
 }
@@ -222,9 +224,9 @@ function badges(app) {
 
 function appPage(app, apps) {
   const n = app.note;
-  const markup = app.files.filter((f) => /\.(html|css)$/.test(f.path));
-  const scripts = app.files.filter((f) => /\.(m?js|ts)$/.test(f.path));
-  const inlineScripts = app.files.filter((f) => f.path.endsWith('.html')).flatMap((f) => inlineParts(f.text).map((s) => ({ from: f.path, text: s })));
+  const markup = app.files.filter((f) => f.text && /\.(html|css)$/.test(f.path));
+  const scripts = app.files.filter((f) => f.text && /\.(m?js|ts)$/.test(f.path));
+  const inlineScripts = app.files.filter((f) => f.text && f.path.endsWith('.html')).flatMap((f) => inlineParts(f.text).map((s) => ({ from: f.path, text: s })));
   const manifestFile = app.files.find((f) => f.path === 'rednode-app.json');
   const others = app.files.filter((f) => !f.text);
   const tabs = [['preview', 'Preview']];
