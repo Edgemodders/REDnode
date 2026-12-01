@@ -131,7 +131,26 @@ REDnode 0.83.0 deployed, with the **Saves test** sample (in the apps folder; not
 | 6 MCP `game_saves` | **Pass**: no ask |
 | 7 MCP `game_load` by name | **Pass**: asked first; AutoSave-0 loaded in 15.1 s. Its index was 2 where `game_saves` had said 1: indexes are places in the game's list, which a new autosave shifts (the log shows AutoSave-16 at index 1, then 3, as AutoSave-18 and 19 came); the name is what `game_load` looks up, at the moment of the call |
 
-What step 4 showed has a likely cause, not verified: at the main menu the game's own Load menu calls `PreSpawnInitialLoadingScreen(<the save's initialLoadingScreenID>)` before loading (the id is in each save's `metadata.9.json`), and its Continue for a modded save is the menu's own `LoadModdedSave(0)` (`gameuiSaveHandlingController`). REDnode calls the system requests handler's `LoadSavedGame(0)` alone, so no loading screen was made ready to draw. Step 2 was run from a game, so a load from the main menu by REDnode has shown a normal loading screen only in the Saves spike (2026-11-26, from the boot main menu).
+What step 4 showed has a likely cause, not verified: at the main menu the game's own Load menu calls `PreSpawnInitialLoadingScreen(<the save's initialLoadingScreenID>)` before loading (the id is in each save's `metadata.9.json`), and its Continue for a modded save is the menu's own `LoadModdedSave(0)` (`gameuiSaveHandlingController`). REDnode calls the system requests handler's `LoadSavedGame(0)` alone, so no loading screen was made ready to draw. Step 2 was run from a game, so a load from the main menu by REDnode has shown a normal loading screen only in the Saves spike (2026-11-26, from the boot main menu). The player ended the game from Task Manager while the screen showed nothing.
+
+### 57b: the title screen's load (0.83.3)
+
+Built on 2026-12-01 (the owner's go-ahead). A load at the title screen is made as the game's Load menu makes it there:
+
+| Part | What |
+|---|---|
+| `REDnodeTitleMenu` (REDnodeSaves.reds) | A ScriptableSystem keeping the title screen's controller (`SingleplayerMenuGameController`, wrapped at `OnInitialize`) as a weak reference. Its static `Load(index, loadingScreen)` calls the controller's `PreSpawnInitialLoadingScreen(loadingScreen)`, then its `LoadSaveInGame(index)`, and answers true; false when no title screen is open. Static and without a `GameInstance` parameter (it uses `GetGameInstance()`), so the host may call it while there is no world |
+| saves.js | At the main menu, a load (by name, index, or `last`) calls `REDnodeTitleMenu.Load` with the save's `initialLoadingScreenID` from its `metadata.9.json`, and falls back to `LoadSavedGame` when that answers false or fails; both are logged. In a game nothing changes |
+
+The menu's own path for a modded save is `LoadModdedSave` (its mod check and popup). REDnode keeps loading with no mod check, so it takes the path an unmodded save takes, the one 0.75.0's "Load modded saves without the mod check" switch also takes (passed in game on 2026-11-26). Unverified: that a ScriptableSystem exists at the title screen (if not, every load falls back, logged as "no title screen to load through").
+
+Checks: the scripts with redscript-cli alone and beside Codeware and with the game's scc.exe (scratchpad `f61/check.ps1`, 0 errors in REDnode's); the mock game (scratchpad `s57b/run.sh`, 24 checks, dev and packaged host).
+
+**Retest**, REDnode 0.83.3, Saves test with its **saves** permission on:
+
+1. Load a game, use **Exit to Main Menu**, and press Saves test's **Continue**. Expect: the game's normal loading screen (its picture and progress), then V in the game. The log says "LoadSaveInGame(0) through the title screen, its loading screen … prepared first".
+2. Quit the game and start it again. At the boot main menu, pick a save in Saves test and press **Load the picked save**. Expect: the same normal loading screen.
+3. In the game, press **Load the picked save** with another save. Expect: it loads as before (the in-game path did not change).
 
 ## Step 2: a test session (proposed)
 

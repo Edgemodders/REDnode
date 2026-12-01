@@ -2912,4 +2912,4 @@ On the dev PC, REDnode 0.82.0 deployed, REDbridge installed (Get REDbridge in th
 | 6 | **Pass**, `true`, after about 15 s with nothing in the Console to say it was still running (the cause not found: a NodeRef from a string is only a hash). REDnode 0.83.1 shows a Running… line in the Console |
 | 7 | **Pass** |
 
-Next: steps 4 and 5 again on 0.83.2 (V in Judy's apartment).
+**Retest of steps 4 and 5**, 2026-12-01, the laptop, REDnode 0.83.2 (from a save with V in Judy's apartment): **pass**. The teleport and `world_place` by the journal gave `from: "game"`, `loaded: true`, the same place as the pin, yaw -100. The node reference `#sq026_tr_judys_apartment` gave a place for the first time: node `16240832086154343775` at (-906.51, 1867.97, 42.25), about 14 m from the journal's node, `from: "game"`. Its null before had the same cause as step 4: the alias resolved, but its place was never read. Both nodes give yaw -99.999988, read from each node's own transform; most likely both are set square to the apartment's walls (unverified). **The #63 test is done.**

@@ -46,6 +46,21 @@ function savesDir() {
 }
 
 // One save's details from its folder, or null when the folder has no readable metadata.
+// The save's loading screen (a TweakDB id, as a string), which the title screen prepares before a
+// load; null when the save's details cannot be read.
+function loadingScreenOf(dir, name) {
+  try {
+    const folder = path.join(dir, name);
+    const file = fs.readdirSync(folder).filter((f) => /^metadata\.\d+\.json$/.test(f)).sort().at(-1);
+    if (!file) return null;
+    const m = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'));
+    const id = (m?.Data?.metadata ?? m?.metadata ?? m)?.initialLoadingScreenID;
+    return id === undefined || id === null ? null : String(id);
+  } catch {
+    return null;
+  }
+}
+
 function readMetadata(dir, name) {
   const folder = path.join(dir, name);
   let file;
@@ -238,15 +253,33 @@ function createSaves({ bridgeCall, uiState, connected, log }) {
     const arrived = params.wait === false ? null : backInWorld(startedInWorld, ms);
     arrived?.catch(() => {});
     const started = Date.now();
-    await withRefs(async (call) => {
-      const on = await handlerOf(call);
-      if (index === null) {
-        if ((await on('HasLastCheckpoint')) !== true) throw new Error('The game has no last save to load');
-        await on('LoadLastCheckpoint', [true]);
-      } else {
-        await on('LoadSavedGame', [index]);
-      }
-    });
+    // At the title screen, as its own Load menu does: the save's loading screen prepared, then the
+    // menu's LoadSaveInGame (REDnodeSaves.reds, 0.83.3). LoadSavedGame alone loaded the save but
+    // left the loading screen undrawn (57b's first run). False when no title screen is open.
+    let viaTitle = false;
+    if (!startedInWorld && index !== null) {
+      const screen = loadingScreenOf(savesDir(), name) ?? '0';
+      viaTitle = await bridgeCall('rtti.call', { class: 'REDnodeTitleMenu', fn: 'Load', args: [index, screen] }).then(
+        (r) => r === true,
+        (err) => {
+          log(`Saves: the title screen's load was not reached (${err.message}); loading the plain way`);
+          return false;
+        },
+      );
+      if (viaTitle) how = `LoadSaveInGame(${index}) through the title screen, its loading screen ${screen} prepared first`;
+      else log('Saves: no title screen to load through; loading the plain way');
+    }
+    if (!viaTitle) {
+      await withRefs(async (call) => {
+        const on = await handlerOf(call);
+        if (index === null) {
+          if ((await on('HasLastCheckpoint')) !== true) throw new Error('The game has no last save to load');
+          await on('LoadLastCheckpoint', [true]);
+        } else {
+          await on('LoadSavedGame', [index]);
+        }
+      });
+    }
     log(`Saves: ${who} loads ${name ?? 'the last save'} (${how}) from the ${startedInWorld ? 'game' : 'main menu'}`);
     const answer = { save: name, index, from: startedInWorld ? 'game' : 'main menu' };
     if (!arrived) return { ...answer, loading: true };

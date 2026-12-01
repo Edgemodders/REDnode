@@ -20,6 +20,7 @@ How to keep it:
 
 ### Fixed
 
+- A load from the title screen (`game.load()`, MCP `game_load`, Saves test's Continue) shows the game's loading screen: REDnode loads through the title screen as its own Load menu does, with the save's loading screen made ready first. Before, the save loaded behind a loading screen with nothing drawn on it, which looked like a hang.
 - `world.place` and MCP `world_place` give the running game's place (`from: "game"`, `loaded: true`, with a facing) when the node is streamed in; before, the game's answer was never read and every place came from the map pins.
 
 ### Changed

@@ -59,3 +59,44 @@ public class REDnodeSavesListener extends IScriptable {
     return StrReplaceAll(out, "\r", " ");
   }
 }
+
+// REDnode 0.83.3 (#57, 57b): a load from the title screen, made as its own Load menu makes it.
+//
+// At the title screen the game's Load menu first prepares the save's loading screen
+// (PreSpawnInitialLoadingScreen, with the id in the save's metadata), then loads with the menu's
+// own LoadSaveInGame. The system requests handler's LoadSavedGame alone loads the save but leaves
+// the loading screen undrawn, which looks like a hang (57b's first run, 2026-12-01). The title
+// screen's controller is kept here, weakly, while it lives; the host calls Load.
+
+public class REDnodeTitleMenu extends ScriptableSystem {
+  private let m_menu: wref<SingleplayerMenuGameController>;
+
+  public final func Keep(menu: ref<SingleplayerMenuGameController>) -> Void {
+    this.m_menu = menu;
+  }
+
+  // Prepares the save's loading screen and loads the save through the title screen. False when
+  // no title screen is open, and nothing is done: the caller loads the plain way.
+  public static func Load(index: Int32, loadingScreen: Uint64) -> Bool {
+    let system = GameInstance.GetScriptableSystemsContainer(GetGameInstance()).Get(n"REDnodeTitleMenu") as REDnodeTitleMenu;
+    if !IsDefined(system) || !IsDefined(system.m_menu) {
+      return false;
+    }
+    let menu = system.m_menu;
+    if loadingScreen != 0ul {
+      menu.PreSpawnInitialLoadingScreen(loadingScreen);
+    }
+    menu.LoadSaveInGame(index);
+    return true;
+  }
+}
+
+@wrapMethod(SingleplayerMenuGameController)
+protected cb func OnInitialize() -> Bool {
+  let result = wrappedMethod();
+  let system = GameInstance.GetScriptableSystemsContainer(GetGameInstance()).Get(n"REDnodeTitleMenu") as REDnodeTitleMenu;
+  if IsDefined(system) {
+    system.Keep(this);
+  }
+  return result;
+}

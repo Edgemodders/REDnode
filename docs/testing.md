@@ -1417,6 +1417,7 @@ A `NodeRef` from a string in every game call, `world.place({ nodeRef } | { journ
 |---|---|
 | Outside the game, 2026-11-30, by Claude | **Pass**: 13 checks (scratchpad `n63/check.cjs`): the journal hash of two real paths, Judy's apartment and the q004 objective found in the real pin files with their places, a point of interest by its node, unknown paths and nodes null, the files read once, a lookup without REDbridge refused and the next one working |
 | In the game, Windows laptop, 2026-12-01, REDnode 0.83.0 | **Failed at step 4**: steps 1, 3, 6 and 7 **pass**; 2 and 5 answer null (the alias). Step 4 gave the map pins' place with V in the apartment: `GetNodeTransform`'s out parameter was never asked for, so the game's place was never read (fixed in REDnode 0.83.2). Step 6 took about 15 s with nothing in the Console to say it was running (cause not found; 0.83.1 adds a Running… line). Steps 1 to 5 were run by a Claude Code session on the laptop |
+| In the game, Windows laptop, 2026-12-01, REDnode 0.83.2 (steps 4 and 5 again) | **Pass**: `from: "game"`, `loaded: true`, yaw -100 for the journal; the node reference now gives its own node's place, about 14 m away. **The test is done** |
 
 ## The Console's Running line (0.83.1)
 
@@ -1439,6 +1440,8 @@ Asked for by the owner on 2026-12-01, after #63's step 6 took about 15 s with no
 |---|---|
 | Mock game, 2026-11-30, by Claude | **Pass**: 24 checks (scratchpad `s57b/run.sh`), on the dev host and on the packaged host: the list with details and words, a save with no folder, `limit`, a load by name from the main menu, `last` at the main menu and in a game, `wait: false`, the refusals (a wrong name with near names, an index past the list, no target, while loading, a package without the permission), MCP `game_saves` and `game_load` with the ask flag on `game_load` only |
 | In the game, Windows laptop, 2026-12-01, REDnode 0.83.0 | **Failed at step 4's screen**: every load completed (steps 1 to 3 and 5 to 7 **pass**; 6 and 7 by a Claude Code session on the laptop). At step 4 the log has the save loaded and V in the world 9.7 s after Continue at the main menu, but the player saw a loading screen with nothing drawn and no progress. Likely cause (unverified): the game's own Load menu calls `PreSpawnInitialLoadingScreen` at the main menu first, REDnode does not. Step 7's index differed from step 6's list: a new autosave shifts indexes; names are looked up at the call. Details: docs/game-tests.md, "57b test: first run" |
+| Mock game, dev and packaged host, 2026-12-01, by Claude, REDnode 0.83.3 | **Pass**: 24 checks with the title screen's load: `last: true` at the title screen goes through `REDnodeTitleMenu.Load(0, <the save's loading screen>)`, not `LoadSavedGame`; with no title screen to load through, a load falls back to `LoadSavedGame` |
+| In the game, 0.83.3 (step 4 again, "57b: the title screen's load") | Not run |
 
 ## Fewer processes under Proton (0.81.0)
 
