@@ -682,6 +682,10 @@ ui.onAppKey((shown, panels) => {
 
 Every `rn-window` of an app offers Key binding, a full-screen page's inner windows too. `<rn-window no-key>` leaves it out of that window's menu.
 
+### Edit in the title bar
+
+With [Mod Editor for REDnode](mod-editor.html) installed, every app's title bar also offers **Edit in Mod Editor** (REDnode 0.85.0, Mod Editor 0.3.1), in its ⋯ menu when it has other actions. It opens the app's files in the Mod Editor at once: an installed app is first copied to `Documents\REDnode\Mods`, and the copy runs instead of it until the copy is deleted or switched off. REDnode's own windows and the Mod Editor's have none. `<rn-window no-edit>` leaves it out of that window's menu.
+
 ## Editor tools: the editor channel
 
 A tool on the player's PC, such as a VS Code extension, can ask the running game to play a sound event, so a modder picking a music cue or a sound hears it with the game's own mix. No MCP server and no token to copy: while REDnode runs, it writes `%LOCALAPPDATA%\REDnode\editor.json` with its port and a token made new each run, and only the player's own programs can read it. REDnode 0.43.0 ([#17](https://github.com/Edgemodders/REDnode/issues/17)).

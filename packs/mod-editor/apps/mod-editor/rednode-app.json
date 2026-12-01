@@ -1,7 +1,7 @@
 {
   "id": "mod-editor",
   "name": "Mod Editor",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": "Edgemodders",
   "description": "Write REDnode mods inside the game: a code editor for a mod's page and its Node mod, with syntax errors shown as you type, Save to run, the mod's log beside it, and its debuggers a button away. New mod starts one from a template; the Mod Manager's Edit opens any mod (an installed one is copied to Documents\\REDnode\\Mods first, and the copy runs instead). Needs the admin permission. Part of Mod Editor for REDnode.",
   "entry": "index.html",
@@ -21,6 +21,6 @@
     "admin"
   ],
   "requires": {
-    "rednode": ">=0.80.0"
+    "rednode": ">=0.85.0"
   }
 }

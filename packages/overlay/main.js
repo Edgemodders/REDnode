@@ -1132,6 +1132,8 @@ function windowInfo(w) {
     // The app's version, shown dimmed beside its title unless the launcher's switch is off (0.68.2).
     version: owner?.manifest.version ?? null,
     showVersion: settings.titleVersions !== false,
+    // The installed editor's name, for the title bar's Edit (0.85.0), or null.
+    editWith: editWithFor(owner),
   };
 }
 
@@ -1541,6 +1543,7 @@ function stopPackage(id) {
 // changed manifest is applied. A package written while the game runs, for example
 // by REDagent, works without a restart.
 const lastManifestError = new Map(); // folder -> message, so an invalid manifest is logged once
+let lastEditorName; // the editor's name at the last rescan, for the title bar's Edit
 function rescanApps() {
   const found = new Map(); // id -> { dir, manifest, dev }
   hiddenCopies.clear();
@@ -1588,6 +1591,12 @@ function rescanApps() {
   if (changed) {
     mcp?.configure(mcpConfig());
     notifyLauncher();
+    // An editor installed or removed: title bars offer Edit, or stop offering it (0.85.0).
+    const editor = editorName();
+    if (editor !== lastEditorName) {
+      lastEditorName = editor;
+      for (const w of windows.values()) toPage(w, { event: 'window-info', info: windowInfo(w) });
+    }
   }
 }
 
@@ -4687,7 +4696,22 @@ function editorName() {
   }
 }
 
-async function editPackage(id) {
+// The editor's name when a window of this package may offer Edit in its title bar (0.85.0):
+// an editor is installed, and the package is neither REDnode's own nor the editor itself.
+function editWithFor(owner) {
+  if (!owner || owner.builtin || owner.pinned || owner.prompt || owner.pins) return null;
+  let editorId;
+  try {
+    editorId = providerOf(EDITOR_ROLE, null);
+  } catch {
+    return null;
+  }
+  if (!editorId || editorId === owner.manifest.id) return null;
+  return apps.get(editorId)?.manifest.name ?? editorId;
+}
+
+// copy: the title bar's Edit, which asks the editor to copy an installed package at once.
+async function editPackage(id, { copy = false } = {}) {
   const entry = apps.get(id);
   if (!entry || entry.pinned || entry.prompt || entry.pins) throw new Error(`No package "${id}"`);
   if (entry.builtin) throw new Error(`${entry.manifest.name} is part of REDnode: it cannot be edited`);
@@ -4702,9 +4726,9 @@ async function editPackage(id) {
     if (w && connected) sendJson({ cmd: 'window.front', window: w.id });
   }
   const m = entry.manifest;
-  log(`Edit: ${id} in ${editor.manifest.name}`);
+  log(`Edit: ${id} in ${editor.manifest.name}${copy ? ' (from its title bar)' : ''}`);
   return services.call({ id: null, name: 'REDnode' }, editorId, 'edit', [
-    { id: m.id, name: m.name ?? m.id, version: m.version ?? null, dir: entry.dir, dev: !!entry.dev, kind: m.kind ?? null },
+    { id: m.id, name: m.name ?? m.id, version: m.version ?? null, dir: entry.dir, dev: !!entry.dev, kind: m.kind ?? null, copy: !!copy },
   ]);
 }
 
@@ -4786,6 +4810,11 @@ ipcMain.handle('rednode:app:action', (event, action, arg) => {
     if (!owner || owner.pinned || owner.prompt || owner.pins || owner.manifest.kind === 'hud') throw new Error('This window cannot have a key');
     if (arg === 'clear') setAppKey(owner.manifest.id, null);
     else askAppKey(owner.manifest.id);
+  } else if (action === 'edit') {
+    // The title bar's Edit (0.85.0): this window's package in the installed editor, copied at once.
+    const owner = ownerOf(w);
+    if (!editWithFor(owner)) throw new Error('This window cannot be edited: no editor is installed, or it is part of REDnode');
+    return editPackage(owner.manifest.id, { copy: true }).then(() => windowInfo(w));
   } else if (action === 'pin-hud') {
     const owner = ownerOf(w);
     if (!owner || owner.pinned) throw new Error('This window cannot be pinned');

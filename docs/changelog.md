@@ -12,6 +12,10 @@ How to keep it:
 
 ## Unreleased
 
+### New
+
+- **Edit in a window's title bar**: with Mod Editor for REDnode installed, every app's title bar (its ⋯ menu, or the pencil icon when there is room) has **Edit in Mod Editor**. It opens the app's files in the Mod Editor at once; an installed app is first copied to `Documents\REDnode\Mods`, and the copy runs instead of it. REDnode's own windows and the Mod Editor itself have none. A page can leave it out of a window with the `no-edit` attribute on `rn-window`.
+
 ## 0.84.0 (2026-12-01)
 
 <!-- nexus

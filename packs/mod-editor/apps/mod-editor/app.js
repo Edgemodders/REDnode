@@ -411,7 +411,8 @@ let nameDone = null;
 
 // ---------- opening a package ----------
 
-async function openPackage(p) {
+// copyNow: the title bar's Edit (REDnode 0.85.0) copies an installed package without asking.
+async function openPackage(p, { copyNow = false } = {}) {
   if (cur && cur.id !== p.id && dirtyPaths().length) {
     const go = await ask(`${dirtyPaths().length} unsaved file(s) in ${cur.name}. Open ${p.name} and lose them?`, 'Lose them', 'Keep editing');
     if (!go) {
@@ -421,7 +422,7 @@ async function openPackage(p) {
   }
   let target = p;
   if (!p.dev) {
-    const copy = await ask(
+    const copy = copyNow || await ask(
       `${p.name} is installed. Copy it to ${root}\\${p.id} to edit it? The copy runs instead of the installed one, which stays as it is.`,
       'Copy and edit',
       'Only read it',
@@ -431,7 +432,11 @@ async function openPackage(p) {
         status(`Copying ${p.name}...`);
         const made = await files.copyToMods(root, p.dir, p.id);
         target = await waitForPackage(p.id, made.dir);
-        status(made.existed ? `Opened the copy made before, in ${made.dir}` : `Copied ${p.name} to ${made.dir}: the copy runs now`);
+        status(
+          made.existed
+            ? `Opened your copy of ${p.name}, made before, in ${made.dir}: it runs instead of the installed one`
+            : `Copied ${p.name} to ${made.dir}: your copy runs now instead of the installed one; delete or switch off the copy to go back`,
+        );
       } catch (err) {
         status(needsAdmin(err), true);
         return;
@@ -914,7 +919,8 @@ async function openEdit(p) {
     status(`${p.name} is not installed any more`, true);
     return;
   }
-  await openPackage(found);
+  // The title bar's Edit asks for the copy at once; the Mod Manager's Edit asks first.
+  await openPackage(found, { copyNow: !!p.copy });
 }
 
 start();

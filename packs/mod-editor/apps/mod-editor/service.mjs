@@ -69,8 +69,10 @@ const slug = (name) =>
 let pendingEdit = null;
 
 /**
- * Opens a package in the Mod Editor: REDnode calls it when the player presses Edit in the Mod Manager.
- * @param {object} pkg The package: { id, name, version, dir, dev, kind }.
+ * Opens a package in the Mod Editor: REDnode calls it when the player presses Edit in the Mod Manager,
+ * or Edit in a window's title bar (REDnode 0.85.0), which sets copy: an installed package is then
+ * copied to the Mods folder at once, with no question.
+ * @param {object} pkg The package: { id, name, version, dir, dev, kind, copy }.
  * @returns {boolean} true
  */
 export function edit(pkg) {

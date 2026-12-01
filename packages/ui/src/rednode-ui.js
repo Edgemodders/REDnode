@@ -441,6 +441,11 @@ footer:empty { display: none; }
       if ((this.movesInPage() || this.resizesInPage()) && (this.savedPlace() || this.savedSize())) {
         list.push({ id: 'reset', name: this.savedSize() ? 'Reset position and size' : 'Reset position', run: () => this.resetPlace() });
       }
+      // Edit (0.85.0): the app's files in the installed editor (Mod Editor for REDnode), an
+      // installed app copied to the Mods folder at once. The host offers it for players' apps only.
+      if (info && window.rednode && info.editWith && !this.hasAttribute('no-edit')) {
+        list.push({ id: 'edit', icon: 'edit', name: `Edit in ${info.editWith}`, run: run('edit') });
+      }
       if (document.documentElement.hasAttribute('rn-developer') && window.rednode?.debug && !this.hasAttribute('no-debug')) {
         list.push({ id: 'debug', name: 'Debug', run: () => window.rednode.debug().catch(() => {}) });
       }

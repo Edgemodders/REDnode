@@ -1492,6 +1492,15 @@ Checked outside the game: a mock game (scratchpad `w64/run.sh`, 20 checks; a sta
 | Dev PC, 2026-11-30, REDnode 0.81.0, step 4 again for 0.80.1's fix, by Claude | **Pass**: every window has its `drawn` box, matching `game_image` with the overlay: the launcher closed to its tab is 16, 1020, 266 x 42 (only the tab; Settings and Keys listed as not shown, no size), and opened 16, 512, 380 x 550 (its panel and the tab); the UI kit rolled up is 1288, 160, 588 x 49, 6 px inside its page box; Layers test's and EDGEbuilder's panels as drawn. A window hidden by its space keeps its panels, and one that never drew has `drawn: null` |
 | Dev PC, 2026-11-30, REDnode 0.81.0, step 5 (EDGEbuilder) | **Pass**: with EDGEbuilder's Edit on and solo on, UI Workbench opened, solo ended from the launcher, and a drag on UI Workbench's title bar moved it, not a world object. Every step has now passed |
 
+## Edit in a title bar (REDnode 0.85.0, Mod Editor 0.3.1)
+
+Every player app's title bar offers **Edit in Mod Editor** when the Mod Editor is installed: the app is copied to `Documents\REDnode\Mods` at once and opened in the editor (docs/mod-editor.md, "Edit in a title bar: built"). Steps: [docs/mod-editor.md, "Edit in a title bar: test"](mod-editor.md#edit-in-a-title-bar-test) (7 steps). Needs REDnode 0.85.0 deployed and the pack's `mod-editor` app 0.3.1 in the game's apps folder.
+
+| Run | Result |
+|---|---|
+| Mock game, dev host and packaged 0.85.0 host, 2026-12-01, by Claude | **Pass**: 16 checks each (scratchpad `te/run.sh`): the item on an installed page app and its copy, none on the Mod Manager or the Mod Editor, the action refused for the Mod Manager, the copy made with no question and opened, one copy only; ME1's 24 checks pass as before (the Mod Manager's Edit still asks) |
+| In the game | Not run |
+
 ## Save Manager: SM1 (REDnode 0.84.0, pack 0.1.0)
 
 The Save Manager for REDnode pack's first phase (docs/save-manager.md, "SM1: built"): `game.save()` and `game.deleteSave()` in REDnode 0.84.0, and the explorer window. Steps: [docs/save-manager.md, "SM1 test"](save-manager.md#sm1-test) (11 steps). Needs REDnode 0.84.0 and the pack's `save-manager` app copied into the game's apps folder, and a throwaway manual save made first.

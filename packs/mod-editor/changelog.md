@@ -4,6 +4,14 @@ What changed in each release of the Mod Editor pack, for its Nexus page and its 
 
 ## Unreleased
 
+### New
+
+- **Edit in a window's title bar** (REDnode 0.85.0 or later): any app's title bar offers **Edit in Mod Editor**, which opens that app here at once. An installed app is copied to `Documents\REDnode\Mods` without the question the Mod Manager's Edit asks, and the status line says the copy now runs instead of the installed one.
+
+### Other
+
+- Needs REDnode 0.85.0 or later.
+
 ## 0.3.0 (2026-12-01)
 
 <!-- nexus

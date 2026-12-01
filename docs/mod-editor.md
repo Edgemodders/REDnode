@@ -6,7 +6,7 @@ title: Mod Editor
 
 **Mod Editor for REDnode** is an optional app pack (`packs/mod-editor`, released on its own Nexus page) for writing REDnode mods inside the game: a code editor for a mod's page and its Node mod, with save to run, the debugger a button away, and REDnode's and the game's APIs searchable beside it, with completion as you type. Asked for by the owner on 2026-11-30, to release with the Proton Tools pack.
 
-Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). **Released:** Mod Editor 0.1.3 on 2026-11-30, with REDnode 0.81.0, on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40125) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases). **ME2 passed in game** on 2026-12-01 (Windows laptop, REDnode 0.83.0, Mod Editor 0.2.1, all 8 steps; [results](#me2-test-results)); **ME3 passed in game** on 2026-12-01 (Windows laptop, Mod Editor 0.3.0, all 8 steps). **Released:** Mod Editor 0.3.0 on 2026-12-01, with REDnode 0.84.0 (run 46712783956); it still needs REDnode 0.80.0 or later. ME4 is planned.
+Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). **Released:** Mod Editor 0.1.3 on 2026-11-30, with REDnode 0.81.0, on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40125) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases). **ME2 passed in game** on 2026-12-01 (Windows laptop, REDnode 0.83.0, Mod Editor 0.2.1, all 8 steps; [results](#me2-test-results)); **ME3 passed in game** on 2026-12-01 (Windows laptop, Mod Editor 0.3.0, all 8 steps). **Released:** Mod Editor 0.3.0 on 2026-12-01, with REDnode 0.84.0 (run 46712783956); it still needs REDnode 0.80.0 or later. **Built, awaiting its in-game test:** **Edit in Mod Editor** in every app's title bar, in REDnode 0.85.0 with Mod Editor 0.3.1 ([build](#edit-in-a-title-bar-built), [test](#edit-in-a-title-bar-test)). ME4 is planned.
 
 ## Plan (agreed with the owner on 2026-11-30)
 
@@ -152,6 +152,31 @@ REDnode 0.80.0 or later (0.83.4 on the laptop) and the pack's two apps, Mod Edit
 8. Delete the test lines from `mod.mjs` (or don't save), and close the Mod Editor (it asks about unsaved changes: **Close and lose them**).
 
 **Result**: **passed** on 2026-12-01 on the Windows laptop (REDnode 0.83.4, Mod Editor 0.3.0), all 8 steps. **ME3 is done.**
+
+## Edit in a title bar: built
+
+Asked for by the owner on 2026-12-01, after the 0.84.0 release: an **Edit** item in every REDnode app's title bar that copies the app and opens it in the Mod Editor at once. Built the same day in REDnode 0.85.0 with Mod Editor 0.3.1 (pack 0.3.1, unreleased; it now needs REDnode 0.85.0 or later).
+
+| Part | Where | What |
+|---|---|---|
+| The flag | `editWithFor` and `windowInfo`'s `editWith` in main.js | The editor's name ("Mod Editor") when a package provides `mod-editor` and the window's package is neither built into REDnode (launcher, Mod Manager, Mod log, Console, prompts, pins) nor the editor itself; else null. Sent again to every window when a rescan finds an editor installed or removed |
+| The action | `rednode:app:action` `edit` in main.js | Refused when the flag is null; else `editPackage(id, { copy: true })`, the Mod Manager's own path: the editor is switched on or brought to the front, and its service's `edit` gets `copy: true` |
+| The menu item | `actions()` in `packages/ui/src/rednode-ui.js` | **Edit in Mod Editor**, with the kit's pencil icon, after Reset position and before Debug, so it is in the ⋯ menu when the window has three actions before it (most do: Roll up, Pin to HUD, Key binding). Every `rn-window` of the page offers it, as with the key; the `no-edit` attribute leaves it out |
+| The editor | `openEdit` and `openPackage(p, { copyNow })` in `mod-editor/app.js` | With `copy`, an installed package is copied to `Documents\REDnode\Mods` without the question the Mod Manager's Edit asks. The status line says the copy now runs instead of the installed one, and how to go back. A development copy opens as before |
+
+Checked in the mock game, scratchpad `te/run.sh` (16 checks, dev host and the packaged 0.85.0 host): an installed page app (the UI kit sample) offers "Edit in Mod Editor" and `editWith`; the Mod Manager and the Mod Editor's own window offer none, and the action is refused for the Mod Manager; running it opens the editor, copies the app with no question, opens the copy and says the copy runs instead; the copy's window offers Edit too and opens it with no question; one copy only. ME1's check (24) passes as before: the Mod Manager's Edit still asks.
+
+## Edit in a title bar: test
+
+REDnode 0.85.0 deployed, and Mod Editor 0.3.1 in the game's apps folder, in a loaded save. The Mod Editor keeps its **admin** permission. Use the **UI kit** sample (in the player zip); if `Documents\REDnode\Mods\kit` exists from an earlier test, delete it first.
+
+1. F10. In the Mod Manager, switch **UI kit** on. In its window's title bar, open **⋯**. Expect: **Edit in Mod Editor** with a pencil, below Reset position (if shown).
+2. Press it. Expect: the Mod Editor opens (or comes to the front) with no question, its status line says "Copied UI kit to ...\Documents\REDnode\Mods\kit: your copy runs now instead of the installed one", and `index.html` is open. In the Mod Manager, UI kit has the DEV tag.
+3. In the Mod Editor's `index.html`, change `title="UI kit // O2"` to `title="UI kit // edited"` and press **Save**. Expect: the UI kit window reloads with the new title.
+4. In the UI kit window's ⋯, press **Edit in Mod Editor** again. Expect: no question, and the editor still shows the copy.
+5. Open ⋯ in the Mod Manager, the launcher, the Mod log and the Mod Editor itself. Expect: no Edit in any of them.
+6. In the Mod Manager, select **Hello mod** and press its **Edit** button. Expect: the Mod Editor still asks before copying, as before. Press **Only read it**.
+7. Close the game, delete `Documents\REDnode\Mods\kit` in File Explorer, and start the game again. Expect: UI kit is the installed one again (no DEV tag, its old title).
 
 ## Notes: the Mod Editor with the UI Workbench (not planned)
 
