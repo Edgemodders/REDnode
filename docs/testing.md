@@ -1472,6 +1472,16 @@ Checked outside the game: a mock game (scratchpad `w64/run.sh`, 20 checks; a sta
 | Dev PC, 2026-11-30, REDnode 0.81.0, step 4 again for 0.80.1's fix, by Claude | **Pass**: every window has its `drawn` box, matching `game_image` with the overlay: the launcher closed to its tab is 16, 1020, 266 x 42 (only the tab; Settings and Keys listed as not shown, no size), and opened 16, 512, 380 x 550 (its panel and the tab); the UI kit rolled up is 1288, 160, 588 x 49, 6 px inside its page box; Layers test's and EDGEbuilder's panels as drawn. A window hidden by its space keeps its panels, and one that never drew has `drawn: null` |
 | Dev PC, 2026-11-30, REDnode 0.81.0, step 5 (EDGEbuilder) | **Pass**: with EDGEbuilder's Edit on and solo on, UI Workbench opened, solo ended from the launcher, and a drag on UI Workbench's title bar moved it, not a world object. Every step has now passed |
 
+## Mod Editor: ME2 API Docs (pack 0.2.0)
+
+The Mod Editor for REDnode pack's second phase (docs/mod-editor.md, "ME2: built"): the **API Docs** window, searching the `rednode` package and the game's API, and **F1** in the Mod Editor. Steps: [docs/mod-editor.md, "ME2 test"](mod-editor.md#me2-test) (8 steps). Needs REDnode 0.80.0 or later and the pack's `mod-editor` and `api-docs` apps copied into the game's apps folder.
+
+| Run | Result |
+|---|---|
+| Plain Node, 2026-12-01, by Claude | **Pass**: 28 checks of the service (scratchpad `me2/plain.mjs`) |
+| Mock game, dev host and packaged 0.83.0 host, 2026-12-01, by Claude | **Pass**: 22 checks each (scratchpad `me2/run.sh`); the packaged host's service read the game's types from its `resources/gameapi` in 63 ms |
+| In the game | Not run |
+
 ## Mod Editor: ME1 (0.80.0)
 
 The Mod Editor for REDnode pack's first phase (docs/mod-editor.md, "ME1: built"): the Mod Manager's **Edit**, the copy of an installed mod to `Documents\REDnode\Mods`, editing with errors as you type, Save to run, Debug, New mod. Steps: [docs/mod-editor.md, "ME1 test"](mod-editor.md#me1-test) (9 steps). Needs REDnode 0.80.0 deployed and the pack's `mod-editor` app copied into the game's apps folder.

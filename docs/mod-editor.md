@@ -6,7 +6,7 @@ title: Mod Editor
 
 **Mod Editor for REDnode** is an optional app pack (`packs/mod-editor`, released on its own Nexus page) for writing REDnode mods inside the game: a code editor for a mod's page and its Node mod, with save to run, the debugger a button away, and REDnode's and the game's APIs searchable beside it, with completion as you type. Asked for by the owner on 2026-11-30, to release with the Proton Tools pack.
 
-Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). **Released:** Mod Editor 0.1.3 on 2026-11-30, with REDnode 0.81.0, on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40125) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases). ME2 to ME4 are planned.
+Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). **Released:** Mod Editor 0.1.3 on 2026-11-30, with REDnode 0.81.0, on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40125) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases). **ME2 built** on 2026-12-01 in Mod Editor 0.2.0 (pack 0.2.0, unreleased), on REDnode 0.80.0 or later, awaiting its in-game test ([ME2 test](#me2-test)). ME3 and ME4 are planned.
 
 ## Plan (agreed with the owner on 2026-11-30)
 
@@ -84,6 +84,36 @@ REDnode 0.80.0 and the pack's Mod Editor (copied by hand into the game's apps fo
 9. Make a change, don't save, and press the Mod Editor's ✕. Expect: it asks first; **Keep editing** keeps it open.
 
 After the test, delete `Documents\REDnode\Mods\hello-mod` (or keep it: it runs instead of the installed Hello mod until it is deleted).
+
+## ME2: built
+
+Built on 2026-12-01 in Mod Editor 0.2.0 (pack 0.2.0, unreleased). Nothing in REDnode changed: the pack still needs REDnode 0.80.0 or later.
+
+| Part | Where | What |
+|---|---|---|
+| **API Docs** window | `packs/mod-editor/apps/api-docs`: `index.html`, `app.js` | Resizable (1000 x 680, 640 x 380 at the least). A search field (Enter opens the name it names exactly, else the first hit), a choice of **Everything**, **rednode package** or **Game API**, the hits on the left (a splitter sizes them), the entry on the right. An entry shows its signatures (each with **Copy**), how to call it, its doc or REDnode's notes, parameters, examples (with **Copy**), members, static functions, enum values, parents, and its page on the docs site with **Copy link** (no page opens a browser from the game). Type names in a signature and names in a doc open their entry; **Back** and Alt+Left go back. The last search and entry are kept in the page's localStorage |
+| Its service | `service.mjs` | `search(query, { source, limit })`, `entry(id)`, `lookup(word)`, `show(word)`, `takeShow()`, `info()`, `prepare()`. All read only, so any package may call them. Ranks exact names, then starts, then word starts, then contains; a dotted query looks inside one name (`world.sp`, `PlayerPuppet.Get`, `api.GameInstance.`); two letters search names of types only. About 10 to 30 ms a search |
+| The rednode API | `rednode-api.mjs`, built by `tools/mod-editor/api-index.mjs` (`npm run mod-editor:index`) | The `rednode` package read by TypeDoc, the reader of the docs site's API reference, so each entry's link is TypeDoc's own page and anchor: 1,209 entries for REDnode 0.83.0 (`world.spawn`, `game.player.addItem`, `SpawnOptions.position`, ...), with signatures, doc comments, parameters and examples; 307 KB. `npm run release:pack` warns when it was built for another REDnode |
+| The game API | Read by the service at the first search from the copy REDnode ships: `resources/gameapi/game.d.ts` and `notes` beside the SDK (in a development host, `packages/rednode/dist/generated` and `gameapi/notes`) | The signatures `api` uses, read in about 0.1 s: 17,694 types and 54,250 functions on game 2.5. Classes and structs by their script name with the native one beside it, methods, fields, static functions as `api.<Class>.Name(...)`, globals as `api.Name(...)`, enum values, and links to the game reference's pages. `GameInstance.GetPlayer`, as scripts write it, finds the global `GetPlayer` |
+| F1 | The Mod Editor's `openDocs` (app.js), its **API Docs** button | The name under the cursor with what leads to it through dots (`world.spawn`, `api.GameInstance.GetPlayer`), or the selection. The Mod Editor switches API Docs on (`admin.setOpen`) and calls its `show`; the window opens on the entry that name names, else on a search for it |
+| The examples site | `tools/examples/build.mjs` | Files over 100 KB (the editor bundle, the index) are linked on an app's example page, not shown |
+
+Checked outside the game: plain Node, scratchpad `me2/plain.mjs` (28 checks: search ranks, dotted search, entries of every kind, links, lookup, show); the mock game, scratchpad `me2/run.sh` (22 checks on the dev host and on the packaged 0.83.0 host: F1 on `world.spawn` in a mod's file opens API Docs there, its signature, example and link, a type link and Back, the game API read where the host keeps it, `PlayerPuppet` with notes, 411 methods and its parents, `GameObject` with its native name and 54 static functions, `GameInstance.GetPlayer`, the rednode-only choice, the API Docs button).
+
+Unverified until the test: whether F1 reaches a page in the game (Ctrl+S does), and how it feels to read at the game's resolution.
+
+## ME2 test
+
+REDnode 0.80.0 or later and the pack's two apps, Mod Editor 0.2.0 and API Docs 0.2.0, copied by hand into the game's apps folder (the pack is not in the player zip), in a loaded save. The Mod Editor keeps its **admin** permission from ME1; API Docs needs none.
+
+1. F10. Open the Mod Editor and open any mod of yours (Hello mod's development copy from ME1 will do). Put the cursor inside a `rednode` call's name, such as `on` in `game.on` or `window` in `ui.window`, and press **F1**. Expect: the **API Docs** window opens on that call's entry: its signature, description and, for most calls, an example. If F1 does nothing, press the Mod Editor's **API Docs** button instead and say so.
+2. In API Docs, press a yellow type name in the signature (such as `SpawnOptions`). Expect: its entry opens with its properties. Press **◀ Back** (or Alt+Left). Expect: the call again.
+3. Type `PlayerPuppet` in the search and press Enter. Expect: the game's PlayerPuppet: "class", REDnode's notes, its parents ("Extends ScriptedPuppet < ..."), its methods (over 400) and static functions. The status line names the game's types and functions it read.
+4. Press any method in PlayerPuppet's list. Expect: its signature as `api` takes it, and a **Call it** line.
+5. Search `GameInstance.GetPlayer`, then `gamedataQuality`. Expect: the global function `api.GetPlayer` (as scripts write it, after GameInstance), then the enum with its values (Common, Rare, Legendary and the rest).
+6. Pick **rednode package** in the choice beside the search and type `player`. Expect: only rednode results (`game.player`, `game.player.position`, ...). Pick **Everything** again.
+7. On any entry, press **Copy link** at the bottom, and paste it into a browser outside the game (or into the Mod Editor). Expect: the docs site's page for that entry.
+8. Drag the API Docs window's corner to resize it, and the line between the list and the entry. Close API Docs and open it again from the launcher. Expect: it opens on the last search and entry.
 
 ## Notes: the Mod Editor with the UI Workbench (not planned)
 
