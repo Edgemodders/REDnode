@@ -6,7 +6,7 @@ title: Save Manager
 
 **Save Manager for REDnode** is an optional app pack (`packs/save-manager`, released on its own Nexus page, [mod 39757](https://www.nexusmods.com/cyberpunk2077/mods/39757)) that shows the game's saves like files in Windows File Explorer: your own folders, the game's screenshot of each save as a large icon, a details list with sortable columns, and saving the current game into a folder with a name of your choosing. Asked for by the owner on 2026-12-01, to release with REDnode's next release, on the saves and loading of #57 (57b).
 
-Status: **SM1 passed in game** on 2026-12-01 (dev PC, REDnode 0.84.0, Save Manager 0.1.0 to 0.1.2, all 11 steps; [results](#sm1-test-results)). Pack 0.1.2 is ready to release with REDnode 0.84.0 and Mod Editor 0.3.0.
+Status: **SM1 passed in game** on 2026-12-01 (dev PC, REDnode 0.84.0, Save Manager 0.1.0 to 0.1.2, all 11 steps; [results](#sm1-test-results)). **Released** on 2026-12-01 as Save Manager for REDnode 0.1.2, with REDnode 0.84.0 and Mod Editor 0.3.0 (run 46712783956): [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/39757) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases/tag/v0.84.0).
 
 ## Using it
 
