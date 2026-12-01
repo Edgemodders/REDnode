@@ -1,0 +1,15 @@
+# Save Manager for REDnode changelog
+
+What changed in each release of the Save Manager pack, for its Nexus page and its GitHub release. The same rules as REDnode's own changelog (`docs/changelog.md`): a line under **Unreleased** with each change a player would notice, grouped **New**, **Changed**, **Fixed**, **Other**; before a release, rename **Unreleased** to `## <version> (<date>)`, with the version from `pack.json`. `npm run release:pack` stops if that version has no section. Each released section also has a short Nexus summary under its heading (`<!-- nexus` ... `-->`, one plain line per change, at most 120 characters), as `docs/changelog.md` describes; the release workflow posts it and stops without it.
+
+## Unreleased
+
+### New
+
+- **Save Manager**, opened from REDnode's launcher (F10): the game's saves like files in File Explorer. **All saves** lists every save the game has, newest first; **Unfiled** the ones in none of your folders; under **Folders**, folders of your own, as deep as you like.
+- **Large icons**: each save as the game's own picture of it, with its name underneath; **Details**: a list with columns for name, date, location, quest, level, play time, type, size and the game's name for the save, sorted by a click on a column.
+- **Save here**: in a game, saves it as a new manual save in the folder you are in, with a name of your own.
+- **Load** (or a double-click): in a game it asks first, since what you have not saved is lost; at the main menu it loads at once.
+- **Rename** (F2), **Move to…** or drag and drop onto a folder, **Remove from folder**, **New folder**.
+- **Delete** (Del), after a confirmation dialog: a save is deleted from the game, as its own Load menu deletes one, and cannot be brought back; a folder only from Save Manager, its saves kept in Unfiled.
+- The saves stay in the game's save folder, untouched: the folders and names are Save Manager's own library, one file. **Library…** keeps it in another folder, such as another drive or a synced folder, without showing any other file.

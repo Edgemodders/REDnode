@@ -1,0 +1,11 @@
+{
+  "id": "save-manager",
+  "name": "Save Manager for REDnode",
+  "version": "0.1.0",
+  "rednode": ">=0.84.0",
+  "summary": "An optional app pack that shows the game's saves like files in File Explorer: your own folders, each save as a large picture from the game or in a details list with sortable columns, Save here into a folder with a name of your own, Load, Rename, Move and Delete. The saves stay in the game's save folder, untouched.",
+  "guide": "https://edgemodders.github.io/REDnode/save-manager.html",
+  "apps": [
+    "save-manager"
+  ]
+}

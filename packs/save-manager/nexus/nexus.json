@@ -1,0 +1,17 @@
+{
+  "page": 39757,
+  "upload": {
+    "name": "Save Manager for REDnode",
+    "category": "main",
+    "primary": true,
+    "modManager": true,
+    "archivePrevious": true,
+    "description": "Save Manager for REDnode {version}: the game's saves like files in File Explorer, in folders of your own. Needs REDnode 0.84.0 or later, on game 2.5."
+  },
+  "mod": "14315126037325",
+  "pulled": {
+    "sha256": "e88e9f9149515b2c8b8b2d5c00bc829cf0233541f0d737c25f86055af384ab8a",
+    "at": "2026-12-01T16:37:58.808Z",
+    "version": "1.0"
+  }
+}

@@ -1,0 +1,79 @@
+---
+title: Save Manager
+---
+
+# Save Manager for REDnode
+
+**Save Manager for REDnode** is an optional app pack (`packs/save-manager`, released on its own Nexus page, [mod 39757](https://www.nexusmods.com/cyberpunk2077/mods/39757)) that shows the game's saves like files in Windows File Explorer: your own folders, the game's screenshot of each save as a large icon, a details list with sortable columns, and saving the current game into a folder with a name of your choosing. Asked for by the owner on 2026-12-01, to release with REDnode's next release, on the saves and loading of #57 (57b).
+
+Status: **SM1 built** on 2026-12-01 in REDnode 0.84.0 with Save Manager 0.1.0 (pack 0.1.0, unreleased), awaiting its in-game test ([SM1 test](#sm1-test)).
+
+## What it is, and what it is not
+
+| | |
+|---|---|
+| The saves | Stay where the game keeps them, untouched: Save Manager never moves, copies or changes a save. It shows them, makes new ones and deletes them through the game's own calls |
+| The folders | Virtual: a library of folders, names and notes, one JSON file. A save sits in at most one of your folders, like a file. **All saves** lists every save the game has, newest first; **Unfiled** the ones in no folder |
+| Disk | The main view never shows files or folders on disk. A separate picker, in the settings, chooses where the library file is kept: another drive or a synced folder backs it up or shares it between PCs |
+| Names | A save's name in Save Manager is its own; the game's own name (`ManualSave-12`) and the save are not changed |
+
+## The decisions (the owner, 2026-12-01)
+
+| # | Question | Decided |
+|---|---|---|
+| 1 | Picking a drive or folder | Where the library file is kept, in a separate picker; the main view shows only saves and virtual folders |
+| 2 | Delete | Deletes the save from the game, through the game's own call, after a confirmation dialog; it cannot be undone. **Remove from folder** only unfiles it |
+| 3 | Saves the game makes (autosaves, quick saves, the 954 already on the dev PC) | **All saves** lists them all, **Unfiled** those in no folder; each save in at most one folder |
+| 4 | Loading | Double-click or **Load**: in a game it asks first (what is not saved is lost); at the main menu it loads at once |
+| 5 | Name | **Save Manager for REDnode** (the owner's naming), id `save-manager`, Nexus page 39757 |
+
+## What the game gives (read 2026-12-01)
+
+| Need | The game's way |
+|---|---|
+| Thumbnails | Each save folder holds `screenshot.png`, the game's picture at save time, 456 x 256 (about 120 KB), beside `sav.dat` (about 6 MB) and `metadata.9.json` |
+| A save of the current game | The Save menu's `GetSystemRequestsHandler().ManualSave("ManualSave-")`, after `GameInstance.IsSavingLocked(game, out locks)` and `HasFreeSaveSlot("ManualSave-")`; the result comes as the handler's `OnSavingComplete(success, locks)` |
+| Delete | The Load menu's `DeleteSavedGame(index)` (the index in the list `RequestSavesForLoad` gave); the result as `OnSaveDeleted(result, index)` |
+| List, load | 57b's `game.saves()` and `game.load()` (REDnode 0.83.4) |
+
+## Phases
+
+| Phase | What it builds |
+|---|---|
+| **SM1** | In REDnode (0.84.0): `game.save()` (in a game only: refused while saving is locked or with no free slot; answers the new save's name once the game says it is saved), `game.deleteSave(name)` (the list asked again just before, so the index is the game's current one; answers once the save is gone from the list), each save's `size` and `screenshot` in `game.saves()`, the `saves` permission covering making and deleting, the listener script's two callbacks. In the pack: the explorer window (tree, large icons, details, folders, Save here with a name, Load, Rename, Move, Delete with its dialog, the library location picker) and its service (the library file, the picker's drives and folders) |
+| **SM2** | Fixes from the test, the Nexus page text and brand images, the docs page with pictures, the release with REDnode and Mod Editor 0.3.0 |
+
+Unverified until SM1's test: that `DeleteSavedGame` on the system requests handler takes the same index as the Load menu's (a wrong index would delete another save, so the first test deletes a save made for it, and REDnode checks the list after); whether the game's screenshot for a save made while the overlay shows includes the overlay.
+
+## SM1: built
+
+Built on 2026-12-01.
+
+| Part | Where | What |
+|---|---|---|
+| Saving | REDnode 0.84.0: `save` in `packages/overlay/saves.js`, `game.save()` in game.ts | In a game only. `GameInstance.IsSavingLocked` first (refused with the lock reasons, such as Combat), then in one step `HasFreeSaveSlot("ManualSave-")` (refused when false), the listener on `OnSavingComplete`, and `ManualSave("ManualSave-")`; the answer waits for the game's callback (30 s), then for a new `ManualSave-` name in the list (5 s): `{ save, seconds }` |
+| Deleting | `deleteSave`, `game.deleteSave({ save })` | At the main menu or in a game. In one step, the list asked for (`requestNames`), the name's index, the listener on `OnSaveDeleted` and `DeleteSavedGame(index)`; after the game's answer the list is read again: the save must be gone and every other save still there, else it throws, and a lost other save is logged as a warning |
+| The list | `filesOf` in saves.js | Each save's `size` (`sav.dat`) and `screenshot` (the full path of `screenshot.png`, or null) |
+| The script | `REDnodeSavesListener` in REDnodeSaves.reds | `OnSavingComplete(success, locks)` sends `saves.saved` with `{ success, locks: [reasons] }`; `OnSaveDeleted(result, idx)` sends `saves.deleted` |
+| The permission | main.js | `saves` now covers making and deleting saves too (its description says so); `saves.save` and `saves.delete` refuse a package without it |
+| The pack | `packs/save-manager`: `pack.json`, `changelog.md`, `apps/save-manager` (`index.html`, `app.js`, `service.mjs`), `nexus/` | The explorer: a tree (All saves, Unfiled, Folders and the player's folders), the path, Back and Up, search, Large icons (the game's screenshot at 228 x 128, loaded as a `file:` URL) and Details (nine columns, sorted by a click), selection with Ctrl and Shift, Enter, F2, Del, Backspace, Alt+Left, Ctrl+A, drag and drop onto a folder (tile, row or tree), and the dialogs (Save here's name, New folder, Rename, Move to, Delete, Load in a game, Library) |
+| The library | `service.mjs` | One JSON file (`Save Manager library.json`): folders `{ id, name, parent }` and saves `{ folder, title }`, written through a temp file. In the package's data folder, or a folder the player picks (`settings.json`); the picker's `drives()` and `folders(dir)` list drives and folders only, never files. **Keep it here** copies the library there (a library already there kept as `.bak`), **Use the library there** switches to it |
+| Nexus | `packs/save-manager/nexus` | `nexus.json` for page 39757 (pulled: Nexus's empty template), `description.bbcode`, brand images from `brand/source.html` (rendered with `--disable-gpu`), README |
+
+Checked outside the game: the scripts with redscript-cli alone and beside Codeware and with the game's scc.exe (0 errors in REDnode's); 57b's mock check with saving and deleting (scratchpad `s57b/run.sh`, 34 checks on the dev and packaged host: the lock refusal with its reason, a save named from the list, the list's size and screenshot, a delete by the index asked just before, the list after, an unknown name, the permission refusals, no save at the main menu); Save Manager's page in the mock game (scratchpad `sm1/run.sh`, 23 checks on the dev and packaged host: All saves with the game's picture from its folder, Details' columns and sorting, New folder, Move to, Unfiled, Rename, Save here into a folder with a name, Delete through the game with the warning, Load asking first in a game, a deleted folder's saves back in Unfiled, the picker's drives and folders and no files, the library moved).
+
+## SM1 test
+
+REDnode 0.84.0 and the pack's `save-manager` app copied into the game's apps folder, in a loaded save. **Make a throwaway manual save first** in the game's own Save menu, to delete in step 8: the first delete through Save Manager must be of a save you do not need.
+
+1. F10. In the Mod Manager, select **Save Manager**, switch on its **saves** permission (Allowed), and switch it on. Expect: its window, on **All saves**, with every save as the game's picture, newest first, each with its location and date underneath.
+2. Pick **Details** in the choice at the top right. Expect: a list with Name, Date, Location, Quest, Level, Play time, Type, Size and Game name. Click **Size**, then **Name**: the list sorts by each. Go back to **Large icons**.
+3. Click **Folders** in the tree, press **New folder**, name it `Playthrough A`, **Make it**. Expect: the folder, in the tree and the view.
+4. Click **All saves**, select two saves (Ctrl+click), and drag them onto **Playthrough A** in the tree. Expect: they show in Playthrough A, and no longer in **Unfiled**.
+5. In Playthrough A, select one and press **Rename** (or F2); name it `Before the heist`. Expect: the new name under its picture; the Details' Game name column still shows the game's own name.
+6. Still in Playthrough A, press **Save here**, name it `Made by Save Manager`, **Save**. Expect: a moment's wait, then the new save in Playthrough A with its picture and name. Say whether the picture shows the game, or Save Manager over it.
+7. In the game's own Load menu (Esc, Load game), check that the new save is there. Come back with F10.
+8. In **All saves**, find the throwaway save from before step 1 and select it. Press **Delete**. Expect: a dialog that it will be deleted from the game and cannot be undone. Press **Delete from the game**. Expect: it is gone from All saves, and from the game's Load menu; no other save went (the status line would say so).
+9. Select a save and press **Load** (or double-click). Expect: a dialog asking first; **Load** loads it with the game's loading screen.
+10. Press **Library…**, go to another drive or folder in the picker (only folders show), press **Keep it here**. Expect: the status line names the new place, and the folders are unchanged. Open the picker again and press **Back to the default**.
+11. Select **Playthrough A** in Folders and press **Delete**, then **Delete**. Expect: the folder goes, and its saves are in **Unfiled** again, not deleted.

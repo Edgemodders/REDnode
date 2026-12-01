@@ -73,6 +73,8 @@ nav:
     url: /proton-tools.html
   - title: Mod Editor
     url: /mod-editor.html
+  - title: Save Manager
+    url: /save-manager.html
   - title: Shared keys
     url: /keys.html
   - title: Localization

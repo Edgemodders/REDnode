@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Save Manager for REDnode brand</title>
+<!-- The source of the pack's brand images, in REDnode's style (as Mod Editor's source.html). Drawn at
+     each size: #banner (2560 x 640), #social (1280 x 640), #nexus (1280 x 640), #icon (256 x 256).
+     Its motif is the explorer: a folder and two saves as large icons, one selected. -->
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Rajdhani:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #08090d; --panel: #10131b; --line: #262c3d; --fg: #e3e6ee; --dim: #8a93a8;
+    --yellow: #fcee0a; --cyan: #19f3ff; --green: #5dffa1; --pink: #ff4f8b;
+    --display: "Chakra Petch", sans-serif; --body: "Rajdhani", sans-serif; --mono: "JetBrains Mono", monospace; }
+  html, body { margin: 0; overflow: hidden; background: var(--bg); }
+  .art { position: relative; overflow: hidden; background:
+      radial-gradient(ellipse at 0% 100%, rgba(252, 238, 10, .08), transparent 55%),
+      linear-gradient(rgba(25, 243, 255, .045) 1px, transparent 1px) 0 0 / 40px 40px,
+      linear-gradient(90deg, rgba(25, 243, 255, .045) 1px, transparent 1px) 0 0 / 40px 40px,
+      var(--bg); }
+  .corner { position: absolute; width: 58px; height: 58px; border: 0 solid var(--yellow); }
+  .corner.tl { left: 32px; top: 32px; border-left-width: 3px; border-top-width: 3px; }
+  .corner.br { right: 32px; bottom: 32px; border-right-width: 3px; border-bottom-width: 3px; }
+  .kicker { font: 500 28px var(--mono); letter-spacing: .3em; text-transform: uppercase; color: var(--cyan); white-space: nowrap; }
+  .title { font: 700 160px/0.9 var(--display); text-transform: uppercase; letter-spacing: .01em; color: var(--fg); white-space: nowrap; }
+  .title b { color: var(--yellow); font-weight: 700; margin-left: .2em; }
+  #icon .title b { margin-left: 0; }
+  .tag { font: 500 46px/1.25 var(--body); color: #c9cfdd; }
+  .rule { height: 4px; background: var(--line); position: relative; }
+  .rule::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 18%; background: var(--yellow); }
+  .panel { background: var(--panel); border: 1px solid var(--line);
+    clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 40px; font: 500 22px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+  .row span:first-child { color: var(--dim); }
+  .row + .row { border-top: 2px solid var(--line); }
+  .c { color: var(--cyan); } .y { color: var(--yellow); } .g { color: var(--green); }
+
+  /* The motif: Save Manager's large icons, a folder and two saves, the second one selected. */
+  .code { position: absolute; display: flex; gap: 22px; font: 600 20px/1.2 var(--body); }
+  .code .tile { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px; border: 2px solid transparent; }
+  .code .tile.sel { border-color: var(--cyan); background: rgba(25, 243, 255, .1); }
+  .code .pic { width: 228px; height: 128px; border: 1px solid var(--line); }
+  .code .pic.folder { border: 0; display: flex; align-items: flex-end; justify-content: center; }
+  .code .folder i { display: block; width: 150px; height: 104px; background: var(--yellow);
+    clip-path: polygon(0 12%, 38% 12%, 46% 0, 100% 0, 100% 100%, 0 100%); }
+  .code .shot1 { background: linear-gradient(160deg, #ff4f8b 0%, #3a1030 45%, #0d1a2e 70%, #19f3ff 100%); }
+  .code .shot2 { background: linear-gradient(200deg, #fcee0a 0%, #6b3a00 40%, #10131b 75%, #5dffa1 100%); }
+  .code .name { color: var(--fg); white-space: nowrap; }
+  .code .sub { font: 500 14px var(--mono); color: var(--dim); }
+
+  /* banner: 2560 x 640 */
+  #banner { width: 2560px; height: 640px; }
+  #banner .text { position: absolute; left: 112px; top: 96px; width: 1300px; }
+  #banner .title { margin: 26px 0 30px; font-size: 144px; }
+  #banner .tag { max-width: 880px; }
+  #banner .rule { margin-top: 44px; width: 880px; }
+  #banner .code { left: 1330px; top: 236px; transform: scale(.88); transform-origin: top left; }
+  #banner .code .tile:nth-child(2) { display: none; }
+  #banner .panel { position: absolute; right: 112px; top: 196px; width: 560px; padding: 22px 44px; }
+  #banner .row { padding: 22px 0; }
+
+  /* social: 1280 x 640 */
+  #social { width: 1280px; height: 640px; }
+  #social .corner { width: 36px; height: 36px; left: 16px; top: 16px; }
+  #social .corner.br { left: auto; top: auto; right: 16px; bottom: 16px; }
+  #social .text { position: absolute; left: 80px; top: 92px; width: 1120px; }
+  #social .kicker { font-size: 17px; }
+  #social .title { font-size: 112px; margin: 22px 0 22px; }
+  #social .tag { font-size: 30px; max-width: 660px; }
+  #social .rule { margin-top: 26px; width: 560px; }
+  #social .code { right: 70px; top: 250px; transform: scale(.66); transform-origin: top right; }
+  #social .code .tile:first-child { display: none; }
+  #social .panel { position: absolute; left: 80px; right: 80px; top: 450px; display: flex; padding: 22px 22px; }
+  #social .row { flex: 1; display: block; padding: 0; font-size: 15px; }
+  #social .row + .row { border-top: 0; }
+  #social .row span { display: block; }
+  #social .row span + span { margin-top: 8px; }
+
+  /* nexus: 1280 x 640, the social layout 55 px lower, leaving the top for the EDGEmodders
+     header the owner adds by hand (after REDnode's own nexus.png) */
+  #nexus { width: 1280px; height: 640px; }
+  #nexus .corner { width: 36px; height: 36px; left: 16px; top: 16px; }
+  #nexus .corner.br { left: auto; top: auto; right: 16px; bottom: 16px; }
+  #nexus .text { position: absolute; left: 74px; top: 147px; width: 1120px; }
+  #nexus .kicker { font-size: 17px; }
+  #nexus .title { font-size: 112px; margin: 22px 0 22px; }
+  #nexus .tag { font-size: 30px; max-width: 660px; }
+  #nexus .rule { margin-top: 26px; width: 560px; }
+  #nexus .code { right: 76px; top: 305px; transform: scale(.66); transform-origin: top right; }
+  #nexus .code .tile:first-child { display: none; }
+  #nexus .panel { position: absolute; left: 74px; right: 86px; top: 505px; display: flex; padding: 22px 22px; }
+  #nexus .row { flex: 1; display: block; padding: 0; font-size: 15px; }
+  #nexus .row + .row { border-top: 0; }
+  #nexus .row span { display: block; }
+  #nexus .row span + span { margin-top: 8px; }
+
+  /* icon: 256 x 256 */
+  #icon { width: 256px; height: 256px; clip-path: polygon(0 0, 214px 0, 256px 42px, 256px 256px, 42px 256px, 0 214px); }
+  #icon .corner { width: 26px; height: 26px; border-width: 0; }
+  #icon .corner.tl { left: 20px; top: 20px; border-left-width: 5px; border-top-width: 5px; }
+  #icon .corner.br { right: 20px; bottom: 20px; border-right-width: 5px; border-bottom-width: 5px; }
+  #icon .title { position: absolute; left: 0; right: 0; top: 60px; text-align: center; font-size: 92px; }
+  #icon .sub { position: absolute; left: 0; right: 0; top: 168px; text-align: center; font: 700 26px var(--mono); color: var(--cyan); letter-spacing: .06em; }
+</style>
+</head>
+<body>
+<script>
+  // Which image: ?kind=banner, social, nexus or icon (or the same as the URL's hash).
+  const kind = new URLSearchParams(location.search).get('kind') || location.hash.slice(1) || 'banner';
+  const code = `
+    <div class="code">
+      <div class="tile"><div class="pic folder"><i></i></div><div class="name">Playthrough A</div><div class="sub">12 items</div></div>
+      <div class="tile"><div class="pic shot1"></div><div class="name">Before the heist</div><div class="sub">Dec 1, 2026, 9:05 PM</div></div>
+      <div class="tile sel"><div class="pic shot2"></div><div class="name">Badlands, day one</div><div class="sub">Nov 30, 2026, 2:40 PM</div></div>
+    </div>`;
+  const rows = `
+    <div class="row"><span>Folders</span><span class="c">your own</span></div>
+    <div class="row"><span>Saves</span><span class="g">never moved</span></div>
+    <div class="row"><span>Save here</span><span class="y">with a name</span></div>`;
+  const text = (kicker) => `
+    <div class="text">
+      <div class="kicker">${kicker}</div>
+      <div class="title">Save<b>Manager</b></div>
+      <div class="tag">Your saves, like files: in folders of your own, with the game's own pictures.</div>
+      <div class="rule"></div>
+    </div>`;
+  const art = {
+    banner: `${text('// REDnode app pack · Cyberpunk 2077')}${code}<div class="panel">${rows}</div>`,
+    social: `${text('// REDnode app pack · Cyberpunk 2077')}${code}<div class="panel">${rows}</div>`,
+    nexus: `${text('// REDnode app pack · Cyberpunk 2077')}${code}<div class="panel">${rows}</div>`,
+    icon: `<div class="title">S<b>M</b></div><div class="sub">[ ▦ ]</div>`,
+  }[kind];
+  document.body.innerHTML = `<div id="${kind}" class="art"><div class="corner tl"></div><div class="corner br"></div>${art}</div>`;
+</script>
+</body>
+</html>
