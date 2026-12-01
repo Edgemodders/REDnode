@@ -4,6 +4,11 @@ What changed in each release of the Mod Editor pack, for its Nexus page and its 
 
 ## Unreleased
 
+### New
+
+- **API Docs**, a window of its own: search the `rednode` package (every call with its description, parameters and example) and the game's API (its classes, structs, enums and functions, with the signatures `api` uses, how to call each, and REDnode's notes). Type part of a name, or a name with a dot to look inside it (`world.sp`, `PlayerPuppet.Get`). Type names in a signature open their entry; **Back** (Alt+Left) goes back; **Copy link** copies the entry's page on the docs site.
+- **F1** in the Mod Editor, or its new **API Docs** button, looks up the word at the cursor (`world.spawn`, `GameInstance.GetPlayer`) in API Docs.
+
 ## 0.1.3 (2026-11-30)
 
 <!-- nexus

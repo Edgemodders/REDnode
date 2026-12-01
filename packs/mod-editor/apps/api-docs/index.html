@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>API Docs</title>
+<script src="rednode://ui/rednode-ui.js"></script>
+<script type="importmap">{ "imports": { "rednode": "rednode://sdk/index.js" } }</script>
+<style>
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: transparent; }
+  rn-window { position: absolute; inset: 0; }
+  .bar { display: flex; align-items: center; gap: 8px; }
+  .bar .grow { flex: 1; }
+  #source { min-width: 150px; }
+  .main { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--list, 330px) 6px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  #splitter { cursor: col-resize; }
+  #splitter:hover, #splitter.on { background: color-mix(in srgb, var(--rn-accent) 40%, transparent); }
+  #hits { overflow-y: auto; border: 1px solid var(--rn-line); background: var(--rn-panel); }
+  .hit { padding: 5px 8px; cursor: pointer; border-bottom: 1px solid color-mix(in srgb, var(--rn-line) 50%, transparent); }
+  .hit:hover { background: color-mix(in srgb, var(--rn-accent) 12%, transparent); }
+  .hit.on { background: color-mix(in srgb, var(--rn-accent) 22%, transparent); }
+  .hit .name { font: 600 12px var(--rn-mono); color: var(--rn-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hit .sub { font: 11px var(--rn-mono); color: var(--rn-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+  .tag { display: inline-block; font: 600 9px var(--rn-mono); letter-spacing: .08em; text-transform: uppercase; padding: 1px 5px; margin-right: 6px;
+    border: 1px solid var(--rn-line); color: var(--rn-dim); vertical-align: 1px; }
+  .tag.rednode { color: var(--rn-accent); border-color: color-mix(in srgb, var(--rn-accent) 50%, transparent); }
+  .tag.game { color: var(--rn-accent-2, var(--rn-ok)); border-color: color-mix(in srgb, var(--rn-accent-2, var(--rn-ok)) 50%, transparent); }
+  #entry { overflow-y: auto; border: 1px solid var(--rn-line); padding: 10px 14px; user-select: text;
+    font: 13px/1.55 var(--rn-sans, var(--rn-mono)); color: var(--rn-fg); }
+  #entry h1 { font: 600 17px var(--rn-mono); margin: 0 0 6px; word-break: break-all; }
+  #entry h2 { font: 600 11px var(--rn-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--rn-dim); margin: 16px 0 6px; }
+  #entry p { margin: 0 0 8px; }
+  #entry .crumbs { font: 11px var(--rn-mono); color: var(--rn-dim); margin-bottom: 4px; }
+  #entry pre { margin: 0 0 8px; padding: 8px 10px; background: var(--rn-panel); border: 1px solid var(--rn-line); overflow-x: auto;
+    font: 12px/1.5 var(--rn-mono); white-space: pre-wrap; word-break: break-word; position: relative; }
+  #entry code { font: 12px var(--rn-mono); padding: 0 3px; background: color-mix(in srgb, var(--rn-fg) 8%, transparent); }
+  #entry pre code { padding: 0; background: none; }
+  #entry .sig { color: var(--rn-fg); }
+  #entry .link, #entry code.link { color: var(--rn-accent); cursor: pointer; }
+  #entry .link:hover { text-decoration: underline; }
+  #entry table { border-collapse: collapse; margin: 0 0 8px; font-size: 12px; }
+  #entry td, #entry th { border: 1px solid var(--rn-line); padding: 3px 8px; text-align: left; vertical-align: top; }
+  #entry ul { margin: 0 0 8px; padding-left: 20px; }
+  #entry .note { border-left: 2px solid var(--rn-accent); padding-left: 10px; }
+  .members { font: 12px/1.5 var(--rn-mono); }
+  .member { padding: 3px 6px; cursor: pointer; border-bottom: 1px solid color-mix(in srgb, var(--rn-line) 50%, transparent); }
+  .member:hover { background: color-mix(in srgb, var(--rn-accent) 12%, transparent); }
+  .member .m { color: var(--rn-fg); white-space: pre-wrap; word-break: break-word; }
+  .member .s { color: var(--rn-dim); font-size: 11px; }
+  .member.noted .m::after { content: ' ✎'; color: var(--rn-accent); }
+  .enum { display: flex; flex-wrap: wrap; gap: 4px; }
+  .enum code { padding: 1px 6px !important; }
+  .copy { position: absolute; top: 4px; right: 4px; }
+  .mini { font: 600 10px var(--rn-mono); letter-spacing: .08em; text-transform: uppercase; padding: 3px 7px;
+    color: var(--rn-accent-2, var(--rn-accent)); background: transparent; border: 1px solid var(--rn-line); cursor: pointer; }
+  .mini:hover:not([disabled]) { border-color: var(--rn-accent); color: var(--rn-fg); }
+  .mini[disabled] { color: var(--rn-dim); opacity: .5; cursor: default; }
+  .url { font: 11px var(--rn-mono); color: var(--rn-dim); word-break: break-all; }
+  #empty { color: var(--rn-dim); }
+  #empty b { color: var(--rn-fg); }
+  #status { font: 11px var(--rn-mono); color: var(--rn-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status.bad { color: var(--rn-danger); }
+  .more { padding: 6px 8px; font: 11px var(--rn-mono); color: var(--rn-dim); }
+</style>
+</head>
+<body>
+  <rn-window id="win" title="API Docs" draggable closable>
+    <div class="bar">
+      <button class="mini" id="back" disabled title="Back to the last entry (Alt+Left)">◀ Back</button>
+      <rn-input id="q" class="grow" clearable placeholder="Search: spawn, world.load, PlayerPuppet, GameInstance.GetPlayer..."></rn-input>
+      <rn-select id="source"></rn-select>
+    </div>
+    <div class="main" id="main">
+      <div id="hits"></div>
+      <div id="splitter" title="Drag to size the list"></div>
+      <div id="entry">
+        <div id="empty">
+          <p>Search REDnode's <b>rednode</b> package (<code>world</code>, <code>game</code>, <code>ui</code>, <code>api</code> and the rest) and the <b>game's API</b>: its classes, functions and enums, as <code>api</code> calls them.</p>
+          <p>Type part of a name, or a name with a dot to look inside it: <code>world.sp</code>, <code>PlayerPuppet.Get</code>, <code>api.GameInstance</code>.</p>
+          <p>In the Mod Editor, press <b>F1</b> on a word to look it up here.</p>
+        </div>
+      </div>
+    </div>
+    <div id="status"></div>
+  </rn-window>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -60,6 +60,18 @@ function build(id) {
   const extra = readdirSync(join(packDir, 'apps')).filter((d) => !pack.apps.includes(d));
   if (extra.length) throw new Error(`${pack.name}: apps not listed in pack.json: ${extra.join(', ')}`);
 
+  // API Docs' index of the rednode package (Mod Editor for REDnode): said when it was built for
+  // another REDnode. Not a stop: a REDnode release builds every pack's zip, changed or not.
+  for (const app of pack.apps) {
+    const index = join(packDir, 'apps', app, 'rednode-api.mjs');
+    if (!existsSync(index)) continue;
+    const built = /"rednode":"([^"]+)"/.exec(readFileSync(index, 'utf8'))?.[1];
+    const version = readFileSync(join(repo, 'VERSION'), 'utf8').trim();
+    if (built !== version) {
+      console.warn(`${pack.name}: ${app}'s index was built for REDnode ${built}, this is ${version}. Before the pack's next release: npm run mod-editor:index`);
+    }
+  }
+
   // The release notes: a section for this version in the pack's changelog, and nothing unreleased.
   const changelog = readFileSync(join(packDir, 'changelog.md'), 'utf8');
   if (!draft) {

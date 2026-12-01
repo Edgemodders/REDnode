@@ -150,6 +150,7 @@ function makeState(path, text, readOnly) {
         E.indentWithTab,
         { key: 'Mod-s', preventDefault: true, run: () => (save(), true) },
         { key: 'Mod-Shift-s', preventDefault: true, run: () => (saveAll(), true) },
+        { key: 'F1', preventDefault: true, run: () => (openDocs(), true) },
       ]),
       languageFor(path),
       lintFor(path),
@@ -170,6 +171,46 @@ function ensureView() {
   view = new E.EditorView({ parent: $('editor'), root: document, state: E.EditorState.create({ doc: '' }) });
   return view;
 }
+
+// ---------- F1: the word at the cursor in API Docs (ME2) ----------
+
+// The name under the cursor with what leads to it through dots: world.spawn, api.GameInstance.
+function wordAtCursor() {
+  if (!view) return '';
+  const { from, to, head } = view.state.selection.main;
+  const picked = view.state.sliceDoc(from, to).trim();
+  if (picked && /^[\w$.]+$/.test(picked)) return picked;
+  const line = view.state.doc.lineAt(head);
+  const at = head - line.from;
+  let s = at;
+  let e = at;
+  while (s > 0 && /[\w$.]/.test(line.text[s - 1])) s -= 1;
+  while (e < line.text.length && /[\w$]/.test(line.text[e])) e += 1;
+  return line.text.slice(s, e).replace(/^\.+|\.+$/g, '');
+}
+
+let apiDocs = null;
+async function openDocs() {
+  const word = wordAtCursor();
+  try {
+    // API Docs is in this pack; its search runs while its window is open.
+    await admin.setOpen('api-docs', true);
+    apiDocs ??= await service.connect('api-docs');
+    if (word) await apiDocs.show(word);
+    status(word ? `Looking up ${word} in API Docs` : 'API Docs is open');
+  } catch (err) {
+    apiDocs = null;
+    status(`API Docs did not open: ${needsAdmin(err)}`, true);
+  }
+}
+$('docs').addEventListener('click', () => openDocs());
+window.addEventListener('keydown', (e) => {
+  // F1 outside the editor (the file list, the log): API Docs with no word.
+  if (e.key === 'F1' && !e.defaultPrevented) {
+    e.preventDefault();
+    openDocs();
+  }
+});
 
 const isDirty = (path) => {
   const d = docs.get(path);
