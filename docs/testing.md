@@ -1500,7 +1500,7 @@ The Mod Editor for REDnode pack's third phase (docs/mod-editor.md, "ME3: built")
 |---|---|
 | Plain Node, 2026-12-01, by Claude | **Pass**: 23 checks of `complete` and `hover` (scratchpad `me3/plain.mjs`) |
 | Mock game, dev host and packaged 0.83.4 host, 2026-12-01, by Claude | **Pass**: 11 checks each (scratchpad `me3/run.sh`), typing through DevTools into the Mod Editor's page; ME2's checks pass again after the data moved to `apidata.mjs` (29 plain, 23 mock on both hosts) |
-| In the game | Not run |
+| In the game, Windows laptop, 2026-12-01, REDnode 0.83.4, pack 0.3.0 | **Pass**: all 8 steps. **ME3 is done** |
 
 ## Mod Editor: ME2 API Docs (pack 0.2.0)
 

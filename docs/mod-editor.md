@@ -6,7 +6,7 @@ title: Mod Editor
 
 **Mod Editor for REDnode** is an optional app pack (`packs/mod-editor`, released on its own Nexus page) for writing REDnode mods inside the game: a code editor for a mod's page and its Node mod, with save to run, the debugger a button away, and REDnode's and the game's APIs searchable beside it, with completion as you type. Asked for by the owner on 2026-11-30, to release with the Proton Tools pack.
 
-Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). **Released:** Mod Editor 0.1.3 on 2026-11-30, with REDnode 0.81.0, on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40125) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases). **ME2 passed in game** on 2026-12-01 (Windows laptop, REDnode 0.83.0, Mod Editor 0.2.1, all 8 steps; [results](#me2-test-results)); **ME3 built** on 2026-12-01 in Mod Editor 0.3.0 (pack 0.3.0, unreleased, still REDnode 0.80.0 or later), awaiting its in-game test ([ME3 test](#me3-test)). ME4 is planned.
+Status: **ME1 passed in game** on 2026-11-30 (laptop, REDnode 0.80.0, Mod Editor 0.1.0, all 9 steps). **Released:** Mod Editor 0.1.3 on 2026-11-30, with REDnode 0.81.0, on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/40125) and the [GitHub release](https://github.com/Edgemodders/REDnode/releases). **ME2 passed in game** on 2026-12-01 (Windows laptop, REDnode 0.83.0, Mod Editor 0.2.1, all 8 steps; [results](#me2-test-results)); **ME3 passed in game** on 2026-12-01 (Windows laptop, Mod Editor 0.3.0, all 8 steps); pack 0.3.0 is unreleased and still needs REDnode 0.80.0 or later. ME4 is planned.
 
 ## Plan (agreed with the owner on 2026-11-30)
 
@@ -150,6 +150,8 @@ REDnode 0.80.0 or later (0.83.4 on the laptop) and the pack's two apps, Mod Edit
 6. Rest the pointer on `spawn` in a `world.spawn` line for half a second. Expect: a box above it with `world.spawn`, its signature and the start of its description, ending with "F1: the full entry in API Docs". Do the same on `GetPlayer` in `api.GetPlayer`: the game's signature and a call line.
 7. Open `rednode-app.json`. Inside the object type `"perm` and pick `permissions`. Then inside `"permissions": [` type `"`. Expect: the permission names (`admin`, `saves`, `keys:anthropic` and the rest), each with what it allows beside the list. Undo your changes, or don't save.
 8. Delete the test lines from `mod.mjs` (or don't save), and close the Mod Editor (it asks about unsaved changes: **Close and lose them**).
+
+**Result**: **passed** on 2026-12-01 on the Windows laptop (REDnode 0.83.4, Mod Editor 0.3.0), all 8 steps. **ME3 is done.**
 
 ## Notes: the Mod Editor with the UI Workbench (not planned)
 
