@@ -85,6 +85,11 @@
   .dialog .path { font: 11px var(--rn-mono); color: var(--rn-dim); word-break: break-all; }
   .dialog .buttons { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   .dialog .warn { color: var(--rn-danger); }
+  .picker { display: flex; flex-direction: column; gap: 8px; }
+  .picker .bar { gap: 4px; }
+  .picker .list { min-height: 180px; }
+  .picker [hidden] { display: none; }
+  .dialog { width: min(680px, 90%); }
 </style>
 </head>
 <body>

@@ -625,8 +625,11 @@ async function loadSave(name) {
   }
   await run('load', async () => {
     status(`Loading "${titleOf(s)}"…`);
+    const t0 = performance.now();
     const r = await game.load({ save: name });
-    status(`Loaded "${titleOf(s)}": V in the world ${r.seconds} s after the call`, 'ok');
+    const total = ((performance.now() - t0) / 1000).toFixed(1);
+    // The time from the press, and the game's own: the rest went to asking the game for its list.
+    status(`Loaded "${titleOf(s)}" ${total} s after the press (the game's load ${r.seconds} s)`, 'ok');
   });
 }
 
@@ -736,57 +739,101 @@ async function remove() {
 }
 
 // Where the library is kept: a picker of drives and folders, never files.
+// Drives as buttons, Documents and the default place as shortcuts, a path to type or paste, Up,
+// New folder, and the folders inside the one shown (a click opens one).
 async function chooseLibrary() {
+  const places = await lib.places();
+  const drives = await lib.drives();
   let at = null;
-  const box = el('div');
-  const pathLine = el('div', 'path');
+  let hasLibrary = false;
+  const box = el('div', 'picker');
+  const jump = el('div', 'bar');
+  const pathRow = el('div', 'bar');
+  const field = document.createElement('rn-input');
+  field.setAttribute('placeholder', 'A folder, such as D:\\Backups\\Cyberpunk');
+  field.classList.add('grow');
+  const upBtn = el('button', 'mini', '▲ Up');
+  const newBtn = el('button', 'mini', 'New folder');
+  pathRow.append(upBtn, field, newBtn);
+  const newRow = el('div', 'bar');
+  const newName = document.createElement('rn-input');
+  newName.setAttribute('placeholder', 'The new folder\'s name');
+  newName.classList.add('grow');
+  const makeBtn = el('button', 'mini', 'Make it');
+  newRow.append(newName, makeBtn);
+  newRow.hidden = true;
   const list = el('div', 'list');
   const note = el('div', 'path');
-  box.append(pathLine, list, note);
-  const show = async (dir) => {
-    list.textContent = '';
+  box.append(jump, pathRow, newRow, list, note);
+  const shortcut = (label, dir, title) => {
+    const b = el('button', 'mini', label);
+    b.title = title ?? dir;
+    b.addEventListener('click', () => show(dir));
+    jump.append(b);
+  };
+  for (const d of drives) shortcut(d.replace(/\\$/, ''), d, `Drive ${d}`);
+  shortcut('Documents', places.documents);
+  shortcut('Default', places.default, `Save Manager's own data folder: ${places.default}`);
+  let parent = null;
+  async function show(dir) {
     note.textContent = '';
-    if (!dir) {
-      at = null;
-      pathLine.textContent = 'Drives';
-      for (const d of await lib.drives()) {
-        const it = el('div', 'it', d);
-        it.addEventListener('dblclick', () => show(d));
-        it.addEventListener('click', () => show(d));
-        list.append(it);
-      }
-      return;
-    }
     try {
       const r = await lib.folders(dir);
       at = r.dir;
-      pathLine.textContent = r.dir;
-      const up = el('div', 'it', '..');
-      up.addEventListener('click', () => show(r.parent));
-      list.append(up);
+      parent = r.parent;
+      hasLibrary = r.library;
+      field.value = r.dir;
+      upBtn.disabled = !r.parent;
+      list.textContent = '';
       for (const name of r.folders) {
-        const it = el('div', 'it', name);
+        const it = el('div', 'it', `📁 ${name}`);
         it.addEventListener('click', () => show(`${r.dir.replace(/[\\/]$/, '')}\\${name}`));
         list.append(it);
       }
-      note.textContent = r.library ? 'A Save Manager library is already in this folder.' : '';
+      if (!r.folders.length) list.append(el('div', null, 'No folders inside: press New folder, or keep the library right here.'));
+      note.textContent = r.library ? 'A Save Manager library is already in this folder: "Use the library there" switches to it.' : `The library would be kept in ${r.dir}`;
+    } catch (err) {
+      note.textContent = err.message;
+    }
+  }
+  upBtn.addEventListener('click', () => parent && show(parent));
+  field.addEventListener('submit', () => show(field.value.trim()));
+  newBtn.addEventListener('click', () => {
+    newRow.hidden = !newRow.hidden;
+    if (!newRow.hidden) {
+      newName.value = 'Save Manager';
+      setTimeout(() => newName.focus?.(), 30);
+    }
+  });
+  const make = async () => {
+    if (!at || !newName.value.trim()) return;
+    try {
+      const dir = await lib.makeFolder(at, newName.value);
+      newRow.hidden = true;
+      await show(dir);
     } catch (err) {
       note.textContent = err.message;
     }
   };
-  await show(library.dir);
+  makeBtn.addEventListener('click', make);
+  newName.addEventListener('submit', make);
+  await show(library.dir === places.default ? places.documents : library.dir);
   const r = await dialog({
     title: 'Where the library is kept',
-    text: `Save Manager keeps its folders and names in one file, now in:\n${library.dir}\n\nPick another folder for it, such as another drive or a synced folder. The game's saves never move.`,
+    text: `Save Manager keeps its folders and names in one file, now in ${library.dir}. Pick another folder for it: another drive, or a synced folder to back it up. The game's saves never move.`,
     list: box,
     buttons: [
       { label: 'Cancel', value: null, variant: 'ghost' },
       { label: 'Back to the default', value: 'default', variant: 'ghost' },
       { label: 'Use the library there', value: 'use', variant: 'ghost' },
-      { label: 'Keep it here', value: 'copy', primary: true },
+      { label: 'Keep it in this folder', value: 'copy', primary: true },
     ],
   });
   if (!r) return;
+  if (r.value === 'use' && !hasLibrary) {
+    status(`There is no Save Manager library in ${at}`, 'bad');
+    return;
+  }
   await run('library', async () => {
     library = r.value === 'default' ? await lib.setLibraryDir(null, 'copy') : await lib.setLibraryDir(at, r.value);
     render();

@@ -6,6 +6,7 @@
 // The library is kept in this package's data folder, or in a folder the player picks (another
 // drive, a synced folder). The picker lists drives and folders only, never files.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { pkg, service } from 'rednode';
 
@@ -231,6 +232,33 @@ export function drives() {
     }
   }
   return out;
+}
+
+/**
+ * The picker's shortcuts: the player's Documents and home folders, and Save Manager's own data
+ * folder (the default place).
+ * @returns {object} { documents, home, default }
+ */
+export function places() {
+  allowed();
+  const home = os.homedir();
+  const documents = path.join(home, 'Documents');
+  return { documents: fs.existsSync(documents) ? documents : home, home, default: pkg.dataDir };
+}
+
+/**
+ * Makes a folder inside another, for the picker's New folder.
+ * @param {string} parent The folder it goes in.
+ * @param {string} name Its name.
+ * @returns {string} The new folder's full path.
+ */
+export function makeFolder(parent, name) {
+  allowed();
+  const n = String(name ?? '').trim();
+  if (!n || /[<>:"/\\|?*\x00-\x1f]/.test(n) || /^\.+$/.test(n)) throw new Error('A folder name cannot have < > : " / \\ | ? * in it');
+  const dir = path.join(path.resolve(String(parent ?? '')), n);
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
 }
 
 /**
