@@ -680,9 +680,9 @@ The owner on `hong-kong-map-16` the same day: no hub flash seen on travelling in
 
 With the owner's "no hub flash" on `-16`, every fault left from MS1 e and f's fourth run is fixed: **MS1 e and f are done.** The three guesses in `-16` held: a hub scenario answers a script-added event, a focus set at opening is honoured with V in either city, and the game's `PerformFastTravelRequest` works outside fast travel mode.
 
-### Road fill spike F1: real streets round the pier (built, not deployed)
+### Road fill spike F1: real streets round the pier (built, deployed as `hong-kong-roads-4`)
 
-Asked for by the owner on 2026-12-02 ("can you map the road tiles to the roads on the Hong Kong map, to auto-fill the roads?"; agreed as the next step the same day). Built in `Projects\HongKongRoads`; packed, **not deployed**.
+Asked for by the owner on 2026-12-02 ("can you map the road tiles to the roads on the Hong Kong map, to auto-fill the roads?"; agreed as the next step the same day). Built in `Projects\HongKongRoads`; deployed through EDGEdeck the same day as `hong-kong-roads-4`, in place of the R3 test road. Agreed with the owner: a look at this build first, then a street-level ground.
 
 **The source.** The scene's roads are meshes, so the lines come from where the scene's came from: OpenStreetMap, fetched for Tsim Sha Tsui through the Overpass API (`tools/osm-query.txt`, `data/tst-roads.osm.json`; ODbL, not for release as it is). `HongKongMap\tools\geo.mjs` turns latitude and longitude into the scene's metres.
 
