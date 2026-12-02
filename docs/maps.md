@@ -497,6 +497,41 @@ The owner: there are many pernicious details, but the principle looks doable.
 
 What this asks of the present work, as Claude reads it (to settle in the design): a building on the map needs an identity that survives from the scene to the game mesh (today the export merges buildings into chunks and drops the scene's per-building source references, which the scene does carry); the map's coordinates need a stated tie to the playable world's; and a map should be data a tool can edit and bake, which is the map package the `maps` API and EDGEmap are heading for.
 
+## Two layers: the map and the playable city (the owner's direction)
+
+From the owner on 2026-12-02, agreed with Claude's three recommendations. **A direction, not yet a design.**
+
+| Layer | What it is |
+|---|---|
+| The map | The untextured low-poly city, for the map screen. It stays intact |
+| The playable city | Starts as a copy of the map. Modders replace it piece by piece with real buildings (LODs, game materials), roads, props and surfaces. What is not yet built stays a placeholder in the map's shape |
+
+What follows from it:
+
+| Point | Consequence |
+|---|---|
+| One coordinate frame for both | As Night City's own map and sectors have |
+| Each building has a state | Placeholder or built. The unit of work, and of a contribution, is one building or one block |
+| Placeholders must be separable | The playable copy needs one object per building or block, with an id from the scene. Today's export merges buildings into chunks of up to 20,000 triangles; that stays fine for the map copy only |
+| The id links the layers | The same id on the map building, the placeholder and the replacement, so a pick on the map opens the right thing in EDGEbuilder |
+| The map changes only on purpose | A new or removed building reaches the map through a deliberate "publish to map" step with a low-poly stand-in |
+| Who owns the ids | The Blender scene gives the first ids; after that the map package is the master, so a new building needs no Blender |
+| Roads and ground | Continuous surfaces, not objects: their own system, below |
+
+### Roads first (the owner's priority)
+
+The owner, 2026-12-02: the ground and roads are "a thing unto itself" and the first priority, since they lay the groundwork for everything else. The hope: Night City's roads turned into a palette an author paints onto the full-scale map where Hong Kong's roads are. Hong Kong's roads are thought simpler than Night City's multi-level system.
+
+A first look at the game's files (2026-12-02, file names only, nothing opened; what the names mean is unverified):
+
+| Under `base\worlds\03_night_city\sectors\_external\road_meshes\` | Files | Reading of the names |
+|---|---|---|
+| `bended\br_<hash>_rt_<profile>.mesh` | 1,038 | Road templates by cross-section: `rt_1x1_with_sidewalks_12m`, `rt_2x2_with_sidewalks_6m`, `rt_1way_1lane_with_left_sidewalk`, `rt_2lanes_highway_12m`, with variants (cracks, parking lane start and end, tunnel, bridge, ramps). Likely straight segments the engine bends along a curve (the engine has a bended mesh node), which would be the palette |
+| `r_roadsplinenode_<n>_<hash>\` | 4,194 | Per-road baked files (proxies such as `prx.mesh`): one folder per road spline in Night City |
+| `i_roadintersection_<n>_<hash>\` | 2,231 | Per-intersection baked meshes: each intersection looks unique, so intersections are the hard part |
+
+So the game's roads look authored as splines with a template each, and intersections as one-off meshes. Questions for the spike: is a `bended` mesh a straight tile bent by the node at run time, or already bent; what a sector's road node holds (curve, template, collision); how intersections were made and whether a few can be reused; what the traffic lanes (the GPS and cars) need.
+
 ## MS1: a place V can stand in Hong Kong (proposed)
 
 Proposed by Claude on 2026-11-28 in answer to the owner's "V is on one map at a time". **Not agreed, nothing built, and every line below is unverified.**
