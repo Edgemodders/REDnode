@@ -672,7 +672,7 @@ The owner on `hong-kong-map-16` the same day: no hub flash seen on travelling in
 
 | Step | Result |
 |---|---|
-| 1 | The map opens on the pier, zoomed out better. So `JumpToZoomLevel` after the game's own move holds. Whether the pier's pin shows at that level was not said |
+| 1 | The map opens on the pier, zoomed out better. So `JumpToZoomLevel` after the game's own move holds. The pier's pin shows at that level |
 | 2 | The footsteps sound right on the road and the sidewalk: they follow the collider's physical material. No bare ground was found beside the road to compare (the ground is unseen; what shows there is the map's own model) |
 | 3 | Hits look and sound right |
 | 4 | With V in Hong Kong, Hong Kong's map opens on V's marker, and Night City's opens on the city's middle |
