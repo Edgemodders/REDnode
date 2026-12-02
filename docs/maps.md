@@ -581,6 +581,25 @@ Guesses the run tests: that a mod's sector may hold the cooked bended node; that
 5. The look: asphalt, markings and sidewalks as in Night City, or missing textures (black, pink, flat grey)?
 6. Walk onto a sidewalk and across the road: V has no collision with the road itself, so V walks at the ground's height. Anything odd?
 
+### R2 test: results
+
+Run by the owner on 2026-12-02, dev PC, steps 1 to 6. **The road shows and it bends.**
+
+| Guess | Result |
+|---|---|
+| A mod's sector may hold the game's cooked bended road node | **Yes.** The game loaded the sector and drew the road |
+| The reading of the bend matrices (cross-sections along each piece, in the piece's own space) | **Holds**: the road turns as laid out. The owner reported no gaps or twisted pieces |
+| The road's height (0.3 m over the landing) | As built: the road's surface is above V's ankles, since V stands on the unseen ground below it and the road has no collision |
+
+| Seen | Reading |
+|---|---|
+| V's feet are below the road, which comes up above V's ankles | Expected from the build: V walks on the ground boxes, about 0.3 m under the road's surface. A road needs its own collision, or the ground at its height |
+| On the sidewalk V fell through; on the road V stood | Unverified. The road and its sidewalks have no collision at all, so "solid" is the ground under the road. The ground is 100 m cells, each a flat box at its cell's height: the road's turn crosses the cell lines at local x 900 and y -100, and a sidewalk raised over a lower neighbouring cell would look like a fall through it. Where it happened, and how far V fell, are asked of the owner |
+
+Not reported: the control piece (step 4) and the look of the textures (step 5).
+
+**What it settles:** an author's road can be a line and a template name, written as a bended road node in a mod's own sector. **Next for roads:** collision (read how Night City's `worldCookedCollisionNode`s carry a road, or bake a collision mesh from the bent pieces), so V stands on the road's surface and its sidewalks.
+
 ## MS1: a place V can stand in Hong Kong (proposed)
 
 Proposed by Claude on 2026-11-28 in answer to the owner's "V is on one map at a time". **Not agreed, nothing built, and every line below is unverified.**

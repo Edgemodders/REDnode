@@ -1850,6 +1850,14 @@ The Hong Kong map's model sits where the city stands in the world, 12 km west of
 | 2026-11-29, by the owner, dev PC, `hong-kong-map-12`, app 0.4.0 | **Pass with one fault.** The map opens on the city; a click on Star Ferry Pier takes V in; V's marker shows on Hong Kong's map with V there and is gone from Night City's; Back to Night City gives the weather back; Hong Kong shows on the horizon from Night City. Fault: the hub menu showed for a moment at the travel, and V arrived in bright haze, unable to move, until the hub was opened and closed by hand (the hub left half open, likely). A script fix (`hong-kong-map-13`, a second close) waits for a restart. Details: [maps.md](maps.md), "MS1 e and f: third run" |
 | 2026-11-29, by the owner, dev PC, `hong-kong-map-15`, app 0.4.0 | **The arrival fault is fixed** (V arrives able to move, the city in view), and the district badges pass (size and colours). Left: the hub still shows for a moment before the teleport; Hong Kong's map opens off its east side with V in Hong Kong; Night City's map opens on its west edge with V in Hong Kong; a click on a Night City fast travel pin sets a waypoint (the game's own behaviour), so the map gives no way back. Script fixes (`hong-kong-map-16`) wait for a restart. Details: [maps.md](maps.md), "MS1 e and f: fourth run" |
 
+## Maps: one bended road in a Hong Kong sector (road spike R2)
+
+A new sector with one of the game's bended road nodes: 123 m of a Night City road template (a straight run, a 90 degree turn, a straight run) at the Star Ferry landing, and one unbent piece as a control. It needs the **Hong Kong roads** mod (`hong-kong-roads`, through EDGEdeck) beside the Hong Kong map, and the **Map place spike** app with **Keep Hong Kong in the world** on. Its six steps: [maps.md](maps.md), "R2 test".
+
+| Run | Result |
+|---|---|
+| 2026-12-02, by the owner, dev PC | **Pass with findings.** The game loads the sector, the road shows and bends as laid out. V stands about 0.3 m under the road's surface (the road has no collision; V walks on the unseen ground), and V fell through at a sidewalk (cause unverified). The control piece and the textures were not reported. Details: [maps.md](maps.md), "R2 test: results" |
+
 ## Maps: pins on the Hong Kong map (MN1)
 
 Three pins of Hong Kong's own (a fast travel point, a vendor, a quest marker), registered by script while its screen is open, with Night City's pins filtered out. It needs the **Hong Kong map** mod (archive and script) and the **Maps test** script, through EDGEdeck. What it holds and its eight steps: [maps.md](maps.md), "MN1: pins, built" and "MN1 test".
