@@ -636,7 +636,7 @@ Run by the owner on 2026-12-02, dev PC (`hong-kong-roads-2`). **Passed.**
 
 | Step | Result |
 |---|---|
-| 1 | Not reported on its own; V walked the road and sidewalks in the steps after it |
+| 1 | V stands on the road's surface, not sunk into it |
 | 2 | V steps up the kerb onto the sidewalk |
 | 3 | No hole or bump. A pink wall stands at the end of the turn; V walks through it and the road goes on. The owner's reading: one of the map's own meshes standing in the road (unverified) |
 | 4 | Solid across the middle of the turn |
