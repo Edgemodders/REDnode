@@ -554,6 +554,33 @@ Read with REDbridge from game 2.5, nothing run in the game. One sector read: `ba
 
 **Next (R2):** one road in Hong Kong: a sector with a single bended node (a straight run, then a curve) at a Hong Kong road line, added through ArchiveXL, with V standing on it. It answers the first two open points at once, and is also MS1's step d in small.
 
+### The first milestone (the owner, 2026-12-02)
+
+Painting the roads on a map, adding buildings, baking it and deploying it into the game, so it shows up like Hong Kong and is playable: the first real set of features EDGEmap and the map tools aim for. EDGEmap's repo setup is on the list for when the design needs a home (CLAUDE.md, the EDGEmap note).
+
+### Road spike R2: one bended road in a Hong Kong sector (built)
+
+Built on 2026-12-02; in EDGEdeck's library as `hong-kong-roads`, **not deployed, not run**. The project is `E:\Modding\Cyberpunk 2077\Projects\HongKongRoads` (outside the repo).
+
+| Part | What |
+|---|---|
+| `tools/bake.mjs` | REDbridge's `sector.build` (the call EDGEbuilder's bake uses) makes the sector, its streaming block and the ArchiveXL file from a scene of one object: the road template as a plain mesh node, 40 m east of the landing. That is the control: does a road template draw unbent? |
+| `tools/addroad.mjs` | Adds one `worldCookedBendedMeshNode` to the sector's JSON: 10 pieces of `rt_1x1_with_sidewalks_12m_cz_a`, 122.8 m: 36 m north from the Star Ferry landing, a right turn of 90 degrees on a 40 m radius, 24 m east. Each piece has an entry at its start (flag `FLAG_Road`) and five cross-section matrices worked out from the centre line. The fields not worked out are copied from one of the game's own nodes |
+| The archive | `hongkong_roads.archive` (the sector and the block, under `edgebuilder\hongkong_roads\`) and `hongkong_roads.archive.xl` (`streaming: blocks:`) |
+
+Guesses the run tests: that a mod's sector may hold the cooked bended node; that matrix k places the mesh's cross-section at k quarters of its length, in the piece's own space, with rows as the axes then the place; that a piece on the curve (12.57 m) stretches as the game's do. The road is drawn only: V stands on the unseen ground under it, and the road's height (z 38.8) is a guess 0.3 m over the landing.
+
+### R2 test
+
+`hong-kong-roads` deployed (EDGEdeck, the game closed), then the game started, a save loaded, **Map place spike** on with **Keep Hong Kong in the world** on.
+
+1. Does the game start and the save load with no crash?
+2. Travel to Hong Kong (hub, MAPS, HONG KONG, click **Star Ferry Pier**). Is there a road under or near V, running north (away from the pier's tip)? At, above or below V's feet?
+3. Follow it north about 36 m. Does it turn right in a smooth curve, with no gaps or overlaps between pieces, then run east?
+4. Look 40 m east of the landing: is there one straight 12 m piece of the same road on its own (the control)?
+5. The look: asphalt, markings and sidewalks as in Night City, or missing textures (black, pink, flat grey)?
+6. Walk onto a sidewalk and across the road: V has no collision with the road itself, so V walks at the ground's height. Anything odd?
+
 ## MS1: a place V can stand in Hong Kong (proposed)
 
 Proposed by Claude on 2026-11-28 in answer to the owner's "V is on one map at a time". **Not agreed, nothing built, and every line below is unverified.**
