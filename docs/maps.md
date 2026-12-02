@@ -680,6 +680,56 @@ The owner on `hong-kong-map-16` the same day: no hub flash seen on travelling in
 
 With the owner's "no hub flash" on `-16`, every fault left from MS1 e and f's fourth run is fixed: **MS1 e and f are done.** The three guesses in `-16` held: a hub scenario answers a script-added event, a focus set at opening is honoured with V in either city, and the game's `PerformFastTravelRequest` works outside fast travel mode.
 
+### Road fill spike F1: real streets round the pier (built, not deployed)
+
+Asked for by the owner on 2026-12-02 ("can you map the road tiles to the roads on the Hong Kong map, to auto-fill the roads?"; agreed as the next step the same day). Built in `Projects\HongKongRoads`; packed, **not deployed**.
+
+**The source.** The scene's roads are meshes, so the lines come from where the scene's came from: OpenStreetMap, fetched for Tsim Sha Tsui through the Overpass API (`tools/osm-query.txt`, `data/tst-roads.osm.json`; ODbL, not for release as it is). `HongKongMap\tools\geo.mjs` turns latitude and longitude into the scene's metres.
+
+| The data (401 ways, 22.5 km) | |
+|---|---|
+| One-way | 20.1 km of 22.5: wide streets are two one-way lines, one per carriageway |
+| Lanes | Tagged on nearly every way: 1, 2 or 3 mostly, up to 5 |
+| Sidewalk | Tagged on about half: `left` 5.4 km (Hong Kong drives on the left), `both` 4.5 km, `no` 1.5 km |
+| Other levels | Bridges 0.9 km, tunnels 0.7 km, `layer` set on 1.6 km: skipped by the fill |
+
+**The palette.** The game has 124 road profiles in its bended templates (`tools/profiles.mjs`): one-way with 1, 2 or 3 lanes, two-way `1x1` and `2x2`, highways of 1 to 4 lanes, each with sidewalks on both sides, one side or none, mostly in 3, 6, 12 and 24 m lengths. Measured from their vertices (`tools/templates.mjs`, `data/templates.json`):
+
+| Template | Roadway | With sidewalks |
+|---|---|---|
+| One-way, 1 lane | 5 m | 19 m (6.6 m of sidewalk a side) |
+| One-way, 2 lanes | 10 m | 23.6 m |
+| One-way, 3 lanes | 15 m | no sidewalk version found at 12 m |
+| Two-way `1x1` | 11 m | 23.6 m |
+| Two-way `2x2` | 21 m | 33.6 m |
+
+**Night City's sidewalks are 6 m and more a side, far wider than Hong Kong's streets have room for.** So F1 lays roadways without sidewalks, picked by lanes alone (1, 2, 3 or more). Narrow sidewalk profiles exist (`1x1_with_narrow_sidewalks3m`, `sidewalk_1m`) and are the next thing to try.
+
+**The fill** (`tools/fill.mjs`, then `tools/fill-sector.mjs`):
+
+| Step | How |
+|---|---|
+| Area | Every way with a point within 600 m of the pier, laid whole: 120 ways |
+| Streets | Ways of one street joined end to start: 58 |
+| Junctions (51) | One road goes through, the highest ranked by width, class and length; every other stops at its edge. So junctions are gaps in the side roads, not built |
+| Shape | Corners rounded (two passes of corner cutting), cut into pieces near 12 m, five cross-sections a piece, as R2 |
+| Height | The terrain's cell heights, read smoothly and averaged over 120 m of road, plus 0.32 m |
+| Collision | A box per 2 m of road for each strip of the template's cross-section (R3's way), 2,956 boxes in one unseen entity at the pier, asphalt |
+| Result | 54 runs, 5.9 km, 487 pieces in 54 bended road nodes |
+
+**Found on the way: the terrain is not street level.** Its heights rise from 8 m at the pier to 46 m at Nathan Road, 400 m away, with up to 30 m of relief inside one 100 m cell. Tsim Sha Tsui is flat in life: the terrain's source (SRTM) measures roofs in a dense city. Roads that follow it climb up to 15% and will sit in and out of the visible ground; V walks on the ground's 100 m boxes wherever those are higher than the road. A playable city needs a street-level ground before roads can look right: heights taken from the streets (real ones are within a few metres of sea level here), the terrain smoothed to them, and the map's buildings set on it. That is a change to the scene, and the owner's call.
+
+**Also seen:** the collision file's new handle ids must be clear of every id in the file it starts from (the first build reused 8426, the render blob's, and the converter refused the file).
+
+### F1 test (when deployed)
+
+1. Does the game start and the save load? (488 road pieces and 2,956 boxes are new.)
+2. Travel to the pier. Are there roads round V, where the map's flat roads are?
+3. Walk along one. Does the road type fit the street (lanes, width between the buildings)?
+4. At a junction: does the side road stop at the main road's edge, with a gap no wider than the main road?
+5. Where is it wrong: roads buried, floating, climbing, cutting through buildings?
+6. Does the frame rate hold?
+
 ## MS1: a place V can stand in Hong Kong (proposed)
 
 Proposed by Claude on 2026-11-28 in answer to the owner's "V is on one map at a time". **Not agreed, nothing built, and every line below is unverified.**
