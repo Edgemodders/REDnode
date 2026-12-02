@@ -721,6 +721,19 @@ Asked for by the owner on 2026-12-02 ("can you map the road tiles to the roads o
 
 **Also seen:** the collision file's new handle ids must be clear of every id in the file it starts from (the first build reused 8426, the render blob's, and the converter refused the file).
 
+### F1: first run (2026-12-02, `hong-kong-roads-4`)
+
+By the owner, dev PC. The game starts and the save loads. Two things seen:
+
+| Seen | Cause |
+|---|---|
+| No road at the pier, and V dropped under the city model (z 30.3 at scene 849, -96) | Not the roads. This build has no road at the pier (the nearest is Salisbury Road, 75 m east), and the landing is 1 m from the edge of its 100 m ground cell: the cell to the west is 8.2 m lower (a sea cell, its top at 30.3). The R3 test road had bridged that edge. The stepped ground again |
+| On Salisbury Road (reached by a Console teleport): a road under V, but further on the pieces break apart, do not line up, and a few float off to the side | The pieces were written as one bended road node per run (54 nodes). On paper every piece meets the next (`tools/fill-check.mjs`: no gap, no heading jump) and the file reads back as written. The game's own sectors hold **one** bended node for every road piece in the sector, of any mesh (20 pieces of 6 meshes under node 6 in the sector read). Likely cause, unverified: with several such nodes in a sector, pieces read another node's cross-sections |
+
+Read from the game's own node on the way (`tools/game-matrices.mjs`): a piece's cross-sections need not start at its entry's place nor number five (a 12 m template stretched over 26.7 m with nine, about 3.3 m apart, in a frame shared along the road), and on a slope the Y and Z rows tilt with the road.
+
+**Second build** (packed, to deploy as `hong-kong-roads-5`): every piece of every run in one bended road node (487 pieces, 2,435 cross-sections).
+
 ### F1 test (when deployed)
 
 1. Does the game start and the save load? (488 road pieces and 2,956 boxes are new.)
