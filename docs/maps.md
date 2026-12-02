@@ -668,6 +668,18 @@ The owner on `hong-kong-map-16` the same day: no hub flash seen on travelling in
 4. With V in Hong Kong, open Hong Kong's map: where does it open? Then Night City's map: where does it open?
 5. On Night City's map, click a fast travel pin. Does V travel back?
 
+**Results (the owner, 2026-12-02, dev PC, `hong-kong-map-17`, `hong-kong-roads-3`): all five passed.**
+
+| Step | Result |
+|---|---|
+| 1 | The map opens on the pier, zoomed out better. So `JumpToZoomLevel` after the game's own move holds. Whether the pier's pin shows at that level was not said |
+| 2 | The footsteps sound right on the road and the sidewalk: they follow the collider's physical material. No bare ground was found beside the road to compare (the ground is unseen; what shows there is the map's own model) |
+| 3 | Hits look and sound right |
+| 4 | With V in Hong Kong, Hong Kong's map opens on V's marker, and Night City's opens on the city's middle |
+| 5 | A click on a Night City fast travel pin takes V back |
+
+With the owner's "no hub flash" on `-16`, every fault left from MS1 e and f's fourth run is fixed: **MS1 e and f are done.** The three guesses in `-16` held: a hub scenario answers a script-added event, a focus set at opening is honoured with V in either city, and the game's `PerformFastTravelRequest` works outside fast travel mode.
+
 ## MS1: a place V can stand in Hong Kong (proposed)
 
 Proposed by Claude on 2026-11-28 in answer to the owner's "V is on one map at a time". **Not agreed, nothing built, and every line below is unverified.**
