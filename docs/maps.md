@@ -600,6 +600,36 @@ Not reported: the control piece (step 4) and the look of the textures (step 5).
 
 **What it settles:** an author's road can be a line and a template name, written as a bended road node in a mod's own sector. **Next for roads:** collision (read how Night City's `worldCookedCollisionNode`s carry a road, or bake a collision mesh from the bent pieces), so V stands on the road's surface and its sidewalks.
 
+### Road spike R3: the road's collision (built, not deployed)
+
+Built on 2026-12-02 while the owner retested the sidewalk. Read from the game's files first:
+
+| Found | Meaning |
+|---|---|
+| The road templates carry no collision (`parameters` is empty on `br_…_rt_1x1_with_sidewalks_12m`) | A bended road is drawn only; its collision is elsewhere |
+| Night City's sectors hold `worldCookedCollisionNode`s (140 in the sector read) | Their shapes are cooked data; not read further, and not something a tool can write for a new road yet |
+| `physicsColliderBox` has a `localToBody` transform with an orientation | A box collider can be turned, so boxes can follow a curve. Whether the game honours the turn is what R3 tests |
+| The template's cross-section, from its vertices | Roadway from x -5.6 to 5.6 at height 0; a kerb at 5.6 to 5.8 rising 0.2 m; sidewalk from 5.8 to 11.8 at about 0.2 |
+
+**The build** (project `Projects\HongKongRoads`): `tools/makecollision.mjs` writes `mod\hongkong\roads\hk_road_r3_col.mesh`, whose collision is 369 boxes: every metre of the centre line (`tools/line.mjs`, shared with the bended road) one box for the roadway and one per sidewalk, 1 m thick, turned to the road's heading and lengthened on the turn's outer side. The entity `hk_road_r3_col.ent` carries it unseen, as the Hong Kong ground's entity does (both files start from the ground's). The bake puts the entity in the road's sector as a `worldEntityNode` at the road's start. Packed; the game still has R2's build.
+
+| Unverified | |
+|---|---|
+| An entity node in a mod's sector holds a solid, unseen physical mesh | The ground's entity works when spawned by an app; as a sector node it is untried |
+| Turned boxes | The ground's boxes are all unturned |
+| The node names the appearance `default`, which the entity does not have | Likely ignored |
+
+### R3 test
+
+`hong-kong-roads` (R3's build) deployed with the game closed, then as R2's test: a save loaded, **Map place spike** on with **Keep Hong Kong in the world** on.
+
+1. Travel to Hong Kong (hub, MAPS, HONG KONG, click **Star Ferry Pier**). Does V stand on the road's surface, feet on the asphalt and not sunk into it?
+2. Walk onto a sidewalk. Does V step up the kerb and stand on the sidewalk?
+3. Walk north along a sidewalk, round the turn and to the road's east end. Any hole, bump or invisible wall, mostly in the turn?
+4. Cross the road in the middle of the turn, from the inner sidewalk to the outer one. Solid all the way?
+5. Walk off the road's end and off a sidewalk's outer edge. Does V drop to the ground below (about 0.3 to 0.5 m)?
+6. Fire at the road and the sidewalk. Do bullets hit the surface (marks, sparks)?
+
 ## MS1: a place V can stand in Hong Kong (proposed)
 
 Proposed by Claude on 2026-11-28 in answer to the owner's "V is on one map at a time". **Not agreed, nothing built, and every line below is unverified.**
