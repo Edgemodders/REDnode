@@ -532,6 +532,28 @@ A first look at the game's files (2026-12-02, file names only, nothing opened; w
 
 So the game's roads look authored as splines with a template each, and intersections as one-off meshes. Questions for the spike: is a `bended` mesh a straight tile bent by the node at run time, or already bent; what a sector's road node holds (curve, template, collision); how intersections were made and whether a few can be reused; what the traffic lanes (the GPS and cars) need.
 
+The owner, 2026-12-02: EDGEmap does most of the map editing for laying roads onto the full-scale map (the copy V walks).
+
+### Road spike R1: reading the game's files (2026-12-02)
+
+Read with REDbridge from game 2.5, nothing run in the game. One sector read: `base\worlds\03_night_city\_compiled\default\exterior_-1_0_0_1.streamingsector`.
+
+| Question | Answer |
+|---|---|
+| Is a `bended` mesh straight or already bent? | **Straight.** Three meshes read all have a stock box: the length along Y, the road's width along X (`rt_1x1_with_sidewalks_12m`: X ±11.8 m; `rt_2lanes_highway_12m`: X -5.5 to 7.0 m), Z ±5. Materials are local instances (`ml_street_a_…_masksset`, `cracks_1x1`, `clean`). Three LODs (0, 36, 60 m) |
+| What bends it? | The sector node `worldCookedBendedMeshNode`. One node holds a buffer for a whole run of road: `InnerNodes` (one per piece: mesh, appearance, `deformationDataStartIndex`, `deformationDataCount`, shadows, `removeFromRainMap`), `DeformationData` (matrices) and `DeformedBoxes` (one box per piece). Each piece is also a node data entry of its own (position, rotation, `instanceIndex` naming its inner node, flag `FLAG_Road`, streaming distance 187.5) |
+| What are the matrices? | A chain of cross-sections along the piece, about one every 3 m, in the piece's own space: a 12 m piece has 5 (at Y 0, 3, 6, 9, 12), a 6 m piece 3, a 30 m metro piece 11. Each is a rotation and a place: the mesh is bent like a skinned strip. A straight road has identity rotations |
+| How is a road tiled? | By pieces in a row along the curve: a `…_start` piece, the plain piece repeated, an `…_end` piece (seen: `rt_2lanes_with_median_6m_rodeo_pl_both_start`, four plain, `_end`), each entry about 6 m on from the last |
+| The uncooked form | The class `worldBendedMeshNode` (mesh, `deformationData`, `deformedBox`, `isBendedRoad`, `navigationSetting`) exists beside the cooked one. Which of the two a mod's sector can use is not known |
+| Intersections | Each is its own baked mesh: a folder `i_roadintersection_<n>_<hash>` holds `s0_re.mesh` (the surface) and `prx.mesh` (the far proxy). 2,231 files, so about 1,100 intersections. They are plain meshes, usable whole where the angles fit; none was opened yet |
+| Far view | `r_roadsplinenode_…\prx<n>.mesh` are proxies per road spline, drawn from about 1 km (`worldCookedGenericProxyMeshNode`); `r_roadspline_…_occ<n>.mesh` are occluders |
+| Collision | Not on the bended node. The sector has 140 `worldCookedCollisionNode`s; which hold the road's surface is not read yet |
+| Traffic lanes | No node with Traffic in its class in this sector: the lanes live elsewhere (not found yet) |
+
+**What it means.** The palette exists: 1,038 straight road templates, and a node type whose whole job is bending them along a curve. An author's road is then a line and a template name; a tool works out the pieces and their matrices. Open before a build: whether a mod's sector may hold a bended node (cooked or not) that the game draws, how the road's collision is made, and what to do at intersections (reuse the game's, or generate a patch from the meeting roads).
+
+**Next (R2):** one road in Hong Kong: a sector with a single bended node (a straight run, then a curve) at a Hong Kong road line, added through ArchiveXL, with V standing on it. It answers the first two open points at once, and is also MS1's step d in small.
+
 ## MS1: a place V can stand in Hong Kong (proposed)
 
 Proposed by Claude on 2026-11-28 in answer to the owner's "V is on one map at a time". **Not agreed, nothing built, and every line below is unverified.**
