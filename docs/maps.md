@@ -647,6 +647,27 @@ Run by the owner on 2026-12-02, dev PC (`hong-kong-roads-2`). **Passed.**
 
 **Raised by the owner: footstep sounds.** The game picks footstep and bullet-hit sounds and marks by the collider's physical material (`material` on each collider, a name from `base\physics\physicsmaterials.physmatlib`, 83 of them: `asphalt.physmat`, `concrete.physmat`, `tarmac.physmat`, `metal_road.physmat`, `plastic_road.physmat`, `dirt.physmat`, `grass.physmat`, `sand.physmat`, `water.physmat` and more). R3's boxes kept the copied prop's `metal_hollow.physmat`, and so does the whole Hong Kong ground, so V's steps there sound like hollow metal. `makecollision.mjs` now gives the roadway `asphalt.physmat` and the sidewalks `concrete.physmat` (packed in the project, **not deployed**; that the sounds follow is unverified until heard). The shoe side of the sound is the game's own and needs nothing from a map. The ground's material is still to change (`makeground.mjs`, the Hong Kong map's archive).
 
+### Surfaces, and the map's opening (deployed 2026-12-02, awaiting a look)
+
+Deployed with the game closed as `hong-kong-roads-3` and `hong-kong-map-17`:
+
+| Change | Where |
+|---|---|
+| The road's boxes: roadway `asphalt.physmat`, sidewalks `concrete.physmat` | `hong-kong-roads-3` |
+| The ground's 4,211 boxes: `concrete.physmat` (`tools/groundmaterial.mjs` on the built ground; `makeground.mjs` sets it on a rebuild) | `hong-kong-map-17` |
+| Hong Kong's map, with V elsewhere, opens on the Star Ferry Pier, not the city's origin (which is in the harbour: the owner saw it open on water, zoomed in) | The script's `OnEntityAttached` focus |
+| The same opening is zoomed out: `JumpToZoomLevel(1)` on the map's preview after the game's own move (`OnMapNavigationDelay` wrapped). The settings record's zoom levels run from 0, districts (farthest), to 5; 1 is sub-districts. Unverified that the jump holds, and that the pier's pin shows at that level | The script |
+
+The owner on `hong-kong-map-16` the same day: no hub flash seen on travelling in (still watching for it). Not yet reported: where each map opens with V in Hong Kong, and the way back by a Night City fast travel pin.
+
+**The look:**
+
+1. In Night City, open Hong Kong's map (hub, MAPS, HONG KONG). Does it open on the Star Ferry Pier, zoomed out enough to see the city round it? Is the pier's pin showing?
+2. Travel in. Walk on the road, then a sidewalk, then the bare ground beside the road. Three different footstep sounds (asphalt, concrete, concrete), and none like hollow metal?
+3. Fire at the road and at the ground. Do the hits look and sound like asphalt and concrete?
+4. With V in Hong Kong, open Hong Kong's map: where does it open? Then Night City's map: where does it open?
+5. On Night City's map, click a fast travel pin. Does V travel back?
+
 ## MS1: a place V can stand in Hong Kong (proposed)
 
 Proposed by Claude on 2026-11-28 in answer to the owner's "V is on one map at a time". **Not agreed, nothing built, and every line below is unverified.**
