@@ -600,7 +600,7 @@ Not reported: the control piece (step 4) and the look of the textures (step 5).
 
 **What it settles:** an author's road can be a line and a template name, written as a bended road node in a mod's own sector. **Next for roads:** collision (read how Night City's `worldCookedCollisionNode`s carry a road, or bake a collision mesh from the bent pieces), so V stands on the road's surface and its sidewalks.
 
-### Road spike R3: the road's collision (built, not deployed)
+### Road spike R3: the road's collision (built, deployed as `hong-kong-roads-2`)
 
 Built on 2026-12-02 while the owner retested the sidewalk. Read from the game's files first:
 
@@ -611,7 +611,7 @@ Built on 2026-12-02 while the owner retested the sidewalk. Read from the game's 
 | `physicsColliderBox` has a `localToBody` transform with an orientation | A box collider can be turned, so boxes can follow a curve. Whether the game honours the turn is what R3 tests |
 | The template's cross-section, from its vertices | Roadway from x -5.6 to 5.6 at height 0; a kerb at 5.6 to 5.8 rising 0.2 m; sidewalk from 5.8 to 11.8 at about 0.2 |
 
-**The build** (project `Projects\HongKongRoads`): `tools/makecollision.mjs` writes `mod\hongkong\roads\hk_road_r3_col.mesh`, whose collision is 369 boxes: every metre of the centre line (`tools/line.mjs`, shared with the bended road) one box for the roadway and one per sidewalk, 1 m thick, turned to the road's heading and lengthened on the turn's outer side. The entity `hk_road_r3_col.ent` carries it unseen, as the Hong Kong ground's entity does (both files start from the ground's). The bake puts the entity in the road's sector as a `worldEntityNode` at the road's start. Packed; the game still has R2's build.
+**The build** (project `Projects\HongKongRoads`): `tools/makecollision.mjs` writes `mod\hongkong\roads\hk_road_r3_col.mesh`, whose collision is 369 boxes: every metre of the centre line (`tools/line.mjs`, shared with the bended road) one box for the roadway and one per sidewalk, 1 m thick, turned to the road's heading and lengthened on the turn's outer side. The entity `hk_road_r3_col.ent` carries it unseen, as the Hong Kong ground's entity does (both files start from the ground's). The bake puts the entity in the road's sector as a `worldEntityNode` at the road's start. Deployed through EDGEdeck on 2026-12-02 as `hong-kong-roads-2`, in place of R2's build.
 
 | Unverified | |
 |---|---|
