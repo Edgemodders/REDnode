@@ -134,6 +134,10 @@ contextBridge.exposeInMainWorld('rednode', {
     mcpClients: () => ipcRenderer.invoke('rednode:connect:clients'),
     /** Revokes a signed-in MCP client: its tokens stop working. */
     revokeMcpClient: (id) => ipcRenderer.invoke('rednode:connect:revoke', id),
+    /** Running test sessions (#57 step 2): [{ id, assistant, why, ends, leftMs, calls }]. */
+    testSessions: () => ipcRenderer.invoke('rednode:tests:list'),
+    /** Ends a test session at once: the assistant's next test_call is refused. */
+    endTestSession: (id) => ipcRenderer.invoke('rednode:tests:end', id),
   },
   /** The Connect window (#19): the MCP sign-in waiting for the player, and the answer. Built-in only. */
   connect: {
@@ -169,6 +173,11 @@ contextBridge.exposeInMainWorld('rednode', {
   editorask: {
     pending: () => ipcRenderer.invoke('rednode:editorask:pending'),
     answer: (aid, allow) => ipcRenderer.invoke('rednode:editorask:answer', aid, allow),
+  },
+  /** REDnode's Test session window only (#57 step 2): the waiting request, and the player's answer. */
+  testask: {
+    pending: () => ipcRenderer.invoke('rednode:testask:pending'),
+    answer: (aid, allow) => ipcRenderer.invoke('rednode:testask:answer', aid, allow),
   },
   /** The mod log, for apps built into REDnode. Other apps get an error. New lines arrive as {event: 'mod-log', entries}. */
   logs: {

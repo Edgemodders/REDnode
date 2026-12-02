@@ -43,6 +43,7 @@ const PARTS = [
   { name: 'Connect', ...json('packages/overlay/connect/rednode-app.json') },
   { name: 'Key request', ...json('packages/overlay/keyask/rednode-app.json') },
   { name: 'Editor request', ...json('packages/overlay/editorask/rednode-app.json') },
+  { name: 'Test session', ...json('packages/overlay/testask/rednode-app.json') },
   { name: 'Key binding', ...json('packages/overlay/keybind/rednode-app.json') },
   { name: 'World pins', ...json('packages/overlay/pins/rednode-app.json') },
   { name: 'Pins window', ...json('packages/overlay/pinwindow/rednode-app.json') },

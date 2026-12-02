@@ -82,6 +82,8 @@ const BUILTIN_ROOTS = [
   { dir: path.join(__dirname, 'keyask'), single: true, builtin: true, prompt: true },
   // The Editor request window (#44): open only while a tool on the PC waits for the player's Allow.
   { dir: path.join(__dirname, 'editorask'), single: true, builtin: true, prompt: true },
+  // The Test session window (#57 step 2): open only while an assistant asks for a test session.
+  { dir: path.join(__dirname, 'testask'), single: true, builtin: true, prompt: true },
   // The Key binding window: open while the player picks a key for an app (its title bar's Key binding).
   { dir: path.join(__dirname, 'keybind'), single: true, builtin: true, prompt: true },
   // World pins (#43): the hidden page that draws the pins' labels, open while any pin is dropped.
@@ -1642,6 +1644,7 @@ function shouldOpen(entry) {
   if (entry.prompt) {
     if (entry.manifest.id === 'keyask') return keyAsks.length > 0;
     if (entry.manifest.id === 'editorask') return editorAsks.length > 0;
+    if (entry.manifest.id === 'testask') return testAsks.length > 0;
     if (entry.manifest.id === 'keybind') return !!bindAsk;
     return !!oauth?.pending();
   }
@@ -1880,6 +1883,7 @@ function connect() {
       log('Disconnected from the game');
       toAllPages({ event: 'link', connected: false });
     }
+    for (const token of [...testSessions.keys()]) endTestSession(token, "the game's link dropped");
     connected = false;
     stateChanged();
     pendingFrames.clear();
@@ -5289,6 +5293,133 @@ function fromEditorAsk(event) {
   if (w?.app.manifest.id !== 'editorask' || !w.app.builtin) throw new Error("Only REDnode's Editor request window answers editor requests");
 }
 
+// ---------- Test sessions (#57 step 2, docs/game-tests.md) ----------
+//
+// REDnode's tools that change the game carry Claude Code's ask flag, so the player answers in
+// VS Code before every call. For a test an assistant runs, the player can allow a test session
+// instead, once and in the game: for that assistant's token only, for at most 60 minutes. While
+// it runs, the MCP tool test_call runs those same tools by name without asking; the tools
+// themselves still ask. The check is REDnode's own (Claude Code keeps a tool's ask flag from its
+// first tool list, the step 2 spike), so an end counts from the next call. A session ends with
+// End in the launcher, at its time, when the assistant's sign-in is revoked, when the game's link
+// drops, and with the host.
+
+const TEST_MAX_MINUTES = 60;
+const TEST_ASK_MS = 2 * 60 * 1000;
+const TEST_DENY_MS = 5 * 60 * 1000;
+const testSessions = new Map(); // token -> { sid, name, client, why, started, ends, calls, timer }
+const testAsks = []; // waiting requests, the first one shown
+const testDenied = new Map(); // token -> until (ms): a Deny holds new asks off for 5 minutes
+let nextTestId = 1;
+
+function testSessionView(s) {
+  return { id: s.sid, assistant: s.name, why: s.why, started: s.started, ends: s.ends, leftMs: Math.max(0, s.ends - Date.now()), calls: s.calls };
+}
+
+function testAskView(a) {
+  if (!a) return null;
+  return { aid: a.aid, assistant: a.name, minutes: a.minutes, why: a.why, waiting: testAsks.length - 1 };
+}
+
+function showTestAsk() {
+  const entry = apps.get('testask');
+  if (!entry) return;
+  if (testAsks.length) {
+    openApp(entry);
+    const w = windowOfApp('testask');
+    if (w) toPage(w, { event: 'testask', request: testAskView(testAsks[0]) });
+  } else {
+    closeApp('testask');
+  }
+}
+
+function endTestSession(token, why) {
+  const s = testSessions.get(token);
+  if (!s) return false;
+  clearTimeout(s.timer);
+  testSessions.delete(token);
+  log(`Test session: ${s.name}'s session ended (${why}) after ${Math.round((Date.now() - s.started) / 60000)} min and ${s.calls} call${s.calls === 1 ? '' : 's'}`);
+  notifyLauncher();
+  return true;
+}
+
+function finishTestAsk(a, allowed, why) {
+  const i = testAsks.indexOf(a);
+  if (i < 0) return;
+  testAsks.splice(i, 1);
+  clearTimeout(a.timer);
+  log(`Test session: ${a.name}'s request for ${a.minutes} min: ${why}`);
+  let answer;
+  if (allowed === true) {
+    endTestSession(a.token, 'replaced');
+    const started = Date.now();
+    const s = { sid: nextTestId++, name: a.name, client: a.client, why: a.why, started, ends: started + a.minutes * 60000, calls: 0 };
+    s.timer = setTimeout(() => endTestSession(a.token, 'its time is up'), a.minutes * 60000);
+    testSessions.set(a.token, s);
+    notifyLauncher();
+    answer = { allowed: true, session: testSessionView(s) };
+  } else {
+    if (allowed === false) testDenied.set(a.token, Date.now() + TEST_DENY_MS);
+    answer = { allowed: false, reason: allowed === false ? 'The player denied the test session' : 'No answer in the game within 2 minutes' };
+  }
+  for (const r of a.waiting) r(answer);
+  showTestAsk();
+}
+
+/**
+ * An assistant asks for a test session: shown in REDnode's Test session window in the game, and
+ * answered there only. Resolves { allowed, session } or { allowed: false, reason }.
+ */
+function askTestSession(ctx, who, minutes, why) {
+  const token = ctx?.token;
+  if (!token) return Promise.resolve({ allowed: false, reason: 'This request has no token of its own' });
+  const running = testSessions.get(token);
+  if (running) return Promise.resolve({ allowed: true, already: true, session: testSessionView(running) });
+  const denied = testDenied.get(token);
+  if (denied && denied > Date.now()) {
+    return Promise.resolve({ allowed: false, reason: `The player denied a test session ${Math.round((Date.now() - (denied - TEST_DENY_MS)) / 60000)} min ago; ask again after ${new Date(denied).toLocaleTimeString()}` });
+  }
+  const same = testAsks.find((a) => a.token === token);
+  if (same) return new Promise((resolve) => same.waiting.push(resolve));
+  const mins = Math.min(TEST_MAX_MINUTES, Math.max(1, Math.round(Number(minutes) || 30)));
+  const reason = String(why ?? '').trim().slice(0, 300);
+  return new Promise((resolve) => {
+    const a = { aid: nextTestId++, token, client: ctx.client ?? null, name: who?.name ?? 'An assistant', minutes: mins, why: reason, waiting: [resolve] };
+    a.timer = setTimeout(() => finishTestAsk(a, null, 'no answer in 2 minutes'), TEST_ASK_MS);
+    testAsks.push(a);
+    log(`Test session: ${a.name} asks for ${mins} min${reason ? ` (${reason})` : ''}`);
+    showTestAsk();
+  });
+}
+
+function answerTestAsk(aid, allow) {
+  const a = testAsks.find((x) => x.aid === aid);
+  if (!a) throw new Error('That request is no longer waiting');
+  finishTestAsk(a, allow, allow ? 'allowed' : 'denied');
+  return true;
+}
+
+/** The running session of a token, its call counted, or null. */
+function testSessionCall(token, tool) {
+  const s = token ? testSessions.get(token) : null;
+  if (!s || s.ends <= Date.now()) return null;
+  s.calls++;
+  log(`Test session: ${s.name} ran ${tool}`);
+  notifyLauncher();
+  return s;
+}
+
+// A recent call for the Tools Manager, marked as a test session's.
+function noteTestCall(who, tool, ok, ms, detail) {
+  toolCalls.push({ at: Date.now() - ms, assistant: who.name, kind: 'assistant', tool: `test_call: ${tool}`, pkg: 'rednode', fn: tool, ok, ms, detail: `test session${detail ? ` · ${detail}` : ''}`.slice(0, 200) });
+  if (toolCalls.length > 200) toolCalls.shift();
+}
+
+function fromTestAsk(event) {
+  const w = windowFor(event.sender);
+  if (w?.app.manifest.id !== 'testask' || !w.app.builtin) throw new Error("Only REDnode's Test session window answers test session requests");
+}
+
 /** The kernel MCP server's address and a token for one package, if the player granted it. */
 function mcpFor(id) {
   if (!isGranted(id, 'mcp')) {
@@ -6271,6 +6402,13 @@ function mcpHost() {
     },
     toolOff: (key) => toolKeyOff(key),
     seen: seenToken,
+    // #57 step 2: test sessions, allowed by the player in the game.
+    testSession: {
+      ask: askTestSession,
+      end: (ctx) => endTestSession(ctx?.token, 'the assistant ended it'),
+      call: testSessionCall,
+      note: noteTestCall,
+    },
     logs: () => mods.recentLog(),
     apps: () =>
       appList().map((a) => ({
@@ -6395,6 +6533,24 @@ function fromKeyAsk(event) {
   const w = windowFor(event.sender);
   if (w?.app.manifest.id !== 'keyask' || !w.app.builtin) throw new Error("Only REDnode's Key request window answers key requests");
 }
+ipcMain.handle('rednode:testask:pending', (event) => {
+  fromTestAsk(event);
+  return testAskView(testAsks[0]);
+});
+ipcMain.handle('rednode:testask:answer', (event, aid, allow) => {
+  fromTestAsk(event);
+  return answerTestAsk(Number(aid), allow === true);
+});
+// The launcher's line for each running test session, with End.
+ipcMain.handle('rednode:tests:list', (event) => {
+  fromLauncher(event);
+  return [...testSessions.values()].map(testSessionView);
+});
+ipcMain.handle('rednode:tests:end', (event, id) => {
+  fromLauncher(event);
+  for (const [token, s] of testSessions) if (s.sid === Number(id)) endTestSession(token, 'the player pressed End');
+  return [...testSessions.values()].map(testSessionView);
+});
 ipcMain.handle('rednode:editorask:pending', (event) => {
   fromEditorAsk(event);
   return editorAskView(editorAsks[0]);
@@ -6420,6 +6576,7 @@ ipcMain.handle('rednode:connect:clients', (event) => {
 ipcMain.handle('rednode:connect:revoke', (event, id) => {
   fromLauncher(event);
   oauthFor().revoke(String(id));
+  for (const [token, s] of testSessions) if (s.client && s.client === String(id)) endTestSession(token, 'its sign-in was revoked');
   return oauthFor().clients();
 });
 

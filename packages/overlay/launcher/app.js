@@ -259,6 +259,29 @@ function showMcpClients(list) {
   );
 }
 
+// Test sessions (#57 step 2): an assistant the player allowed, in the game, to change the game
+// for a test without asking each step. A line each, with the time left and End.
+function showTestSessions(list) {
+  $('tests').hidden = !list.length;
+  $('tests').replaceChildren(
+    ...list.map((s) => {
+      const line = el('div', 'test');
+      const what = el('span', 'what');
+      const mins = Math.max(1, Math.ceil(s.leftMs / 60000));
+      what.append(el('b', '', 'TEST'), ` ${s.assistant} · ${mins} min left · ${s.calls} call${s.calls === 1 ? '' : 's'}`);
+      what.title = `${s.assistant} can change the game for a test without asking each step, until ${new Date(s.ends).toLocaleTimeString()}.${s.why ? `\nFor: ${s.why}` : ''}`;
+      const end = document.createElement('rn-button');
+      end.textContent = 'End';
+      end.addEventListener('click', async () => {
+        showTestSessions(await window.rednode.apps.endTestSession(s.id));
+        RednodeUI.notify(`${s.assistant}'s test session ended`, { title: 'Test session' });
+      });
+      line.append(what, end);
+      return line;
+    }),
+  );
+}
+
 // Developer mode: a debug button on every window's title bar, next to close.
 $('dev').addEventListener('change', async (e) => {
   const on = await window.rednode.apps.developer(e.detail.checked);
@@ -381,6 +404,7 @@ async function refresh() {
     $('pausehide').checked = await window.rednode.apps.hidePauseMenu();
     $('clickhide').checked = await window.rednode.apps.hideOnClickAway();
     $('plainmodded').checked = await window.rednode.apps.plainModdedLoad();
+    showTestSessions(await window.rednode.apps.testSessions().catch(() => []));
     const state = await window.rednode.state();
     $('version').textContent = `Version ${state.version}`;
     // Solo mode: which package has the screen, and a way out.

@@ -12,7 +12,7 @@ REDcode's request [#57](https://github.com/Edgemodders/REDnode/issues/57), agree
 | 2 | **Asking every time.** Each changing MCP tool carries `anthropic/requiresUserInteraction`, so Claude Code asks before every call: twenty calls are twenty answers | A test session the player starts once, in the game, for one assistant |
 | 3 | **Input.** An assistant cannot press a key or move the mouse in the game | `game_input`: keys, holds, mouse moves and clicks with times, reaching the game without the focus |
 
-Step 4 in the order agreed with the owner on 2026-11-23 ("several days"). Started on 2026-11-25 with step 1's spike, while the owner was away. Steps 2 and 3 are proposed below, not agreed.
+Step 4 in the order agreed with the owner on 2026-11-23 ("several days"). Started on 2026-11-25 with step 1's spike, while the owner was away. Step 1 passed in game on 2026-12-01. The owner said yes to steps 2 and 3 on 2026-12-01 and agreed step 2's shape on 2026-12-02; step 2 is built in REDnode 0.86.0, and step 3 starts with a spike.
 
 ## Step 1: saves and loading
 
@@ -160,7 +160,7 @@ Checks: the scripts with redscript-cli alone and beside Codeware and with the ga
 
 **Retest result**: **passed**, all 4 steps, on 2026-12-01 on the Windows laptop (REDnode 0.83.4). A load from the main menu itself, without the Load menu's transition, ends its loading screen and reaches the world. With steps 1 to 7 of the first run, **57b is done**. Next for #57: the owner's word on steps 2 and 3.
 
-## Step 2: a test session (proposed)
+## Step 2: a test session
 
 The ask before each changing call is Claude Code's own: REDnode marks those tools with `anthropic/requiresUserInteraction`, and Claude Code asks in VS Code before every one, in every mode. A test session would leave that mark off for one assistant, for a while, after the player said yes **in the game**, so no assistant can start one for itself.
 
@@ -207,6 +207,42 @@ What it means for step 2. Changing the ask flag is a weak switch: REDnode's stat
 | Its end | Takes effect on the next call, since the check is REDnode's and not the client's |
 
 No list change, no sessions on the MCP server, no reconnect, and it works the same in any MCP client. The rest of the proposed shape stands: who, how it starts, how long, shown, ended.
+
+The owner agreed this shape on 2026-12-02 ("let's try your design and recommendation").
+
+### Step 2: built
+
+Built in REDnode 0.86.0 on 2026-12-02.
+
+| Part | What it does |
+|---|---|
+| `test_session_start { minutes, why }` | An MCP tool with no ask flag. It opens REDnode's **Test session** window in the game (`packages/overlay/testask`, a built-in prompt window like the Editor request), naming the assistant, the minutes (1 to 60, 30 by default) and the reason. It waits up to 2 minutes for **Allow** or **Deny**. Asking again during a session answers the running one, with no window. After a Deny, that assistant's asks are refused for 5 minutes, so it cannot keep the window up |
+| The session | Belongs to the token of the assistant that asked. For Claude Code that is its sign-in; for a package such as REDagent it is the package's token. Another assistant's `test_call` is refused. Sessions are kept in the host's memory only |
+| `test_call { tool, args }` | An MCP tool with no ask flag. It runs one of REDnode's own tools that ask first, by name, with that tool's own arguments checked as the tool checks them. It is refused with no session, and from the next call after a session ends. It covers whatever REDnode tool carries the ask flag, except `mod_call`: today `api_call`, `archives_reload`, `game_load`, `game_teleport`, `game_facts_set`, `game_journal_set`, `world_spawn`, `world_remove`, `world_load`, `world_animate` and `world_weather_set`. A tool the player switched off in the Tools Manager stays off. The covered tools still ask when called themselves |
+| `test_session_end` | The assistant ends its own session |
+| The launcher | A red **TEST** line above the mod list for each session: the assistant, the minutes left, the calls made, and **End** |
+| Ends | **End**, `test_session_end`, the session's time, a **Revoke** of the assistant's sign-in in the launcher's Settings, the game's link dropping, and the host stopping |
+| Logs and the Tools Manager | Each ask, answer, call and end is a `Test session:` line in the host's log. Each call is in the Tools Manager's recent calls as `test_call: <tool>`, marked "test session" |
+
+Code: the "Test sessions" section in `main.js` (`askTestSession`, `testSessionCall`, `endTestSession`, the IPC calls `rednode:testask:*` and `rednode:tests:*`), the three tools at the end of `build` in `mcp.js`, the launcher's `showTestSessions`. Claude Code's own permission prompt is a separate thing: in its default mode it may ask once before the first `test_call`, as for any tool, and offers "don't ask again".
+
+Checked in the mock game with two packages as two assistants, the Test session window and the launcher driven through DevTools (scratchpad `s2b/run.sh`, 29 checks, dev host and packaged host).
+
+### Step 2 test
+
+On the dev PC. Claude drives it through REDnode's MCP server while you play, and the steps say what you do and what you should see.
+
+1. Claude deploys REDnode 0.86.0, with your OK. Start the game and load a save. In the launcher's Settings, **MCP server** is on, and Claude's session is connected to REDnode.
+2. Claude calls `test_call` with `game_teleport`, before any session. It is refused, and V does not move.
+3. Claude calls `test_session_start` for 10 minutes, with a reason. Within a few seconds the **Test session** window shows in the game: Claude Code's name, "10 minutes", the reason and what a session allows. Press **F10**, then **Allow**. The window closes.
+4. Open the launcher with **F10**. A red **TEST** line above the mod list says "Claude Code · 10 min left · 0 calls", with **End**.
+5. Claude moves V a few metres with `test_call` and `game_teleport`, and calls a game function with `test_call` and `api_call`. No ask shows in VS Code for these calls, unless Claude Code asks its own question once for the `test_call` tool. V moves, and the launcher's line counts the calls.
+6. Name a save to Claude, and Claude loads it with `test_call` and `game_load`. The save loads, and the session goes on (the launcher's line is still there).
+7. Press **End** on the launcher's line. The line goes. Claude's next `test_call` is refused. Claude then calls `game_teleport` itself, and VS Code asks you as before: answer No.
+8. Claude asks for a session again. In the game's window, press **Deny**. Claude's ask is refused, and the window closes.
+9. Optional, with the Admin Tools pack: the Tools Manager's recent calls list `test_call: game_teleport` and the others, each marked "test session".
+
+Claude reads the `Test session:` lines in the host's log afterwards.
 
 ## Step 3: input (proposed, a spike first)
 

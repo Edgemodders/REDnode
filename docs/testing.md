@@ -1501,6 +1501,15 @@ Every player app's title bar offers **Edit in Mod Editor** when the Mod Editor i
 | Mock game, dev host and packaged 0.85.0 host, 2026-12-01, by Claude | **Pass**: 16 checks each (scratchpad `te/run.sh`): the item on an installed page app and its copy, none on the Mod Manager or the Mod Editor, the action refused for the Mod Manager, the copy made with no question and opened, one copy only; ME1's 24 checks pass as before (the Mod Manager's Edit still asks) |
 | In the game | Not run |
 
+## Test sessions (#57 step 2, REDnode 0.86.0)
+
+An assistant asks with `test_session_start`; the player allows it in REDnode's Test session window; `test_call` then runs REDnode's asking tools without asking, for that assistant only, until End in the launcher, its time, a revoke, or the game's link dropping (docs/game-tests.md, "Step 2: built"). Steps: [docs/game-tests.md, "Step 2 test"](game-tests.md#step-2-test) (9 steps; Claude drives through MCP). Needs REDnode 0.86.0 deployed.
+
+| Run | Result |
+|---|---|
+| Mock game, dev host and packaged 0.86.0 host, 2026-12-02, by Claude | **Pass**: 29 checks each (scratchpad `s2b/run.sh`, two packages as two assistants, the Test session window and the launcher driven through DevTools): the three tools listed with no ask flag while the covered tools keep it; `test_call` refused with no session, for a read tool, for `mod_call` and an unknown tool; the window names the assistant, minutes and reason; Deny refuses and holds new asks off; Allow starts 60 minutes and lists the covered tools; `game_load` runs through `test_call`; another assistant is refused; the tool's own arguments are checked; asking again answers the running session; the launcher's TEST line and End; `test_session_end`; the link dropping ends it |
+| In the game | Not run |
+
 ## Save Manager: SM1 (REDnode 0.84.0, pack 0.1.0)
 
 The Save Manager for REDnode pack's first phase (docs/save-manager.md, "SM1: built"): `game.save()` and `game.deleteSave()` in REDnode 0.84.0, and the explorer window. Steps: [docs/save-manager.md, "SM1 test"](save-manager.md#sm1-test) (11 steps). Needs REDnode 0.84.0 and the pack's `save-manager` app copied into the game's apps folder, and a throwaway manual save made first.

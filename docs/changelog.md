@@ -15,6 +15,7 @@ How to keep it:
 ### New
 
 - **Edit in a window's title bar**: with Mod Editor for REDnode installed, every app's title bar (its ⋯ menu, or the pencil icon when there is room) has **Edit in Mod Editor**. It opens the app's files in the Mod Editor at once; an installed app is first copied to `Documents\REDnode\Mods`, and the copy runs instead of it. REDnode's own windows and the Mod Editor itself have none. A page can leave it out of a window with the `no-edit` attribute on `rn-window`.
+- **Test sessions for assistants** (#57: https://github.com/Edgemodders/REDnode/issues/57): an assistant such as Claude Code can ask, with the MCP tool `test_session_start`, to run a test in your game. REDnode's new **Test session** window shows which assistant, for how long (up to 60 minutes) and why, with Allow and Deny. While a session runs, that assistant's `test_call` runs REDnode's tools that change the game (loading a save, moving V, spawning, game calls and the rest) without asking you each time. The launcher shows a red TEST line with the time left and **End**. The session also ends at its time, when the assistant's sign-in is revoked, and when the game closes. Outside a session, those tools ask as before.
 
 ## 0.84.0 (2026-12-01)
 

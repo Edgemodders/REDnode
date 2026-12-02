@@ -37,6 +37,7 @@ REDnode runs overlay apps (web pages drawn on top of the game) and Node mods (No
 - api_read, api_call, api_get: live calls into the game. Game objects come back as {"$ref": n, "$type": "..."}; pass {"$ref": n} back as self. Most functions take the game instance first: pass {}. 64-bit numbers are strings. References die when a save loads.
 For a quest: game_facts and game_journal read facts and journal entries; game_facts_set, game_journal_set and game_teleport change the player's save or move V, and ask first.
 For tests: game_saves lists the player's saves (read only, from the main menu too); game_load loads one by name or index, or the last save, waits until V is in the world, and asks first.
+For a test of many steps: test_session_start asks the player, in the game, for a test session of up to 60 minutes; while it runs, test_call runs the tools that ask first (game_load, game_teleport, api_call, the world_* changes and the rest) by name without asking. test_session_end ends it when the test is done.
 Use api_read for reads: it runs functions named like reads (Get, Is, Has, Can, Find) and a TweakDB record's methods, and refuses the rest. api_call runs any function and can change the player's game, such as their money or health; archives_reload replaces files in the game's mod folder. Both ask the player before every call.
 Installed mods offer tools of their own, named <package>__<function>, described by the mod's author: those marked read-only run without asking, the rest ask the player first. mod_services lists every mod's tools, including ones started after this list was read; mod_read and mod_call call them by package and function.
 For in-game assistants, REDnode also runs EDGEmat's tools, named edgemat__mat_*: find a garment's materials by its in-game name, describe and recolor its layers, and make new materials, saving into the player's WolvenKit project. Its searches and descriptions run without asking; edits, new materials and library builds ask the player first.
@@ -184,11 +185,18 @@ function createMcp(host) {
 
   // who: the assistant making this request, { name, kind }, from its token (SV3). With
   // all, REDnode's own tools are built even when switched off: the Tools Manager lists them.
-  function build(who = { name: 'An assistant', kind: 'unknown' }, all = false) {
+  // ctx: the request's own { token, client }, for test sessions (#57 step 2).
+  function build(who = { name: 'An assistant', kind: 'unknown' }, all = false, ctx = null) {
     const mcp = new McpServer({ name: 'rednode', version: host.version }, { instructions: INSTRUCTIONS });
     // The player's switches in the Tools Manager: a REDnode tool switched off is not offered.
+    // REDnode's own tools offered are kept by name, for test_call.
     const registerTool = mcp.registerTool.bind(mcp);
-    mcp.registerTool = (name, ...rest) => (!all && host.toolOff?.(`rednode:${name}`) ? null : registerTool(name, ...rest));
+    const own = new Map();
+    mcp.registerTool = (name, config, cb) => {
+      if (!all && host.toolOff?.(`rednode:${name}`)) return null;
+      own.set(name, { config, cb });
+      return registerTool(name, config, cb);
+    };
 
     mcp.registerTool(
       'logs',
@@ -1224,6 +1232,91 @@ function createMcp(host) {
       );
     }
 
+    // ---------- test sessions (#57 step 2, docs/game-tests.md) ----------
+
+    // The tools test_call runs: REDnode's own that ask the player first, but not mod_call (mods'
+    // tools stay outside test sessions). Each still asks when called itself.
+    const testable = () =>
+      [...own].filter(([name, t]) => name !== 'mod_call' && t.config._meta?.['anthropic/requiresUserInteraction']).map(([name]) => name);
+
+    if (host.testSession) {
+      mcp.registerTool(
+        'test_session_start',
+        {
+          title: 'Ask for a test session',
+          description:
+            'For a test you run in the game: asks the player, in the game, to allow a test session for you, for up to 60 minutes. ' +
+            "While it runs, test_call runs REDnode's tools that change the game (api_call, game_load, game_teleport, the world_* changes, " +
+            'archives_reload and the rest that ask first) without the player answering each call. Waits up to 2 minutes for the answer. ' +
+            'Answers the session (its end, its calls) when one already runs. The player sees it in the REDnode launcher and can end it at any time.',
+          inputSchema: {
+            minutes: z.number().int().min(1).max(60).optional().describe('How long, 1 to 60 minutes (30 by default)'),
+            why: z.string().max(300).describe('What the test is, in a short sentence the player reads in the game'),
+          },
+          annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        },
+        async ({ minutes, why }) => {
+          const r = await host.testSession.ask(ctx, who, minutes ?? 30, why);
+          if (!r.allowed) return fail(r.reason);
+          return text({ ...r, tools: testable() });
+        },
+      );
+
+      mcp.registerTool(
+        'test_session_end',
+        {
+          title: 'End the test session',
+          description: 'Ends your test session, when your test is done. test_call is refused after it.',
+          annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        },
+        async () => text(host.testSession.end(ctx) ? 'Test session ended.' : 'No test session was running.'),
+      );
+
+      mcp.registerTool(
+        'test_call',
+        {
+          title: 'Call a tool in a test session',
+          description:
+            "Runs one of REDnode's tools that change the game, by name, without asking the player, while the player allowed you a test session " +
+            "(test_session_start). Refused without one, and from the next call after it ends. The tool's own arguments go in args, as the tool takes them. " +
+            'Outside a test, call the tool itself, which asks the player.',
+          inputSchema: {
+            tool: z.string().describe('The tool\'s name, such as "game_load", "game_teleport" or "api_call"'),
+            args: z.record(z.string(), z.unknown()).optional().describe("The tool's arguments"),
+          },
+          annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+        },
+        async ({ tool, args }, extra) => {
+          const t = own.get(tool);
+          const names = testable();
+          if (!t) return fail(`No REDnode tool "${tool}" is offered now (no such tool, or the player switched it off). test_call runs: ${names.join(', ')}`);
+          if (tool === 'mod_call') return fail("Mods' tools are outside test sessions: call mod_call itself, which asks the player");
+          if (!names.includes(tool)) {
+            return fail(`${tool} ${t.config.annotations?.readOnlyHint ? 'only reads' : 'does not ask the player'}, so call it directly. test_call runs: ${names.join(', ')}`);
+          }
+          let input = args ?? {};
+          if (t.config.inputSchema) {
+            const parsed = z.object(t.config.inputSchema).safeParse(input);
+            if (!parsed.success) return fail(`${tool}'s arguments: ${parsed.error.message}`);
+            input = parsed.data;
+          }
+          if (!host.testSession.call(ctx?.token, tool)) {
+            return fail(`No test session for ${who.name}: call test_session_start, and the player allows it in the game. Or call ${tool} itself, which asks the player.`);
+          }
+          const started = Date.now();
+          let out;
+          try {
+            out = await (t.config.inputSchema ? t.cb(input, extra) : t.cb(extra));
+          } catch (err) {
+            out = fail(err.message);
+          }
+          const said = (out?.content ?? []).map((c) => (c.type === 'text' ? c.text : `[${c.type}]`)).join(' ');
+          host.testSession.note(who, tool, !out?.isError, Date.now() - started, said.slice(0, 160));
+          return out;
+        },
+      );
+    }
+
     return mcp;
   }
 
@@ -1305,7 +1398,7 @@ function createMcp(host) {
     }
     const who = host.seen?.(token) ?? { name: 'An assistant', kind: 'unknown' };
     await host.prepare?.(who);
-    const mcp = build(who);
+    const mcp = build(who, false, { token, client: signedIn?.client ?? null });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
