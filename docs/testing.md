@@ -1858,6 +1858,14 @@ A new sector with one of the game's bended road nodes: 123 m of a Night City roa
 |---|---|
 | 2026-12-02, by the owner, dev PC | **Pass with findings.** The game loads the sector, the road shows and bends as laid out. V stands about 0.3 m under the road's surface (the road has no collision; V walks on the unseen ground), and V fell through at a sidewalk (cause unverified). The control piece and the textures were not reported. Details: [maps.md](maps.md), "R2 test: results" |
 
+## Maps: the road's collision (road spike R3)
+
+Unseen box colliders along the test road's centre line, turned with the curve: one for the roadway and one per sidewalk for every metre, in an entity placed by the road's sector. It needs the **Hong Kong roads** mod (`hong-kong-roads-2`) and the same setup as R2. Its six steps: [maps.md](maps.md), "R3 test".
+
+| Run | Result |
+|---|---|
+| 2026-12-02, by the owner, dev PC | **Pass.** V steps up the kerb, the road and sidewalks are solid through the turn, V drops off the edges to the ground, bullets hit. Seen: a pink wall at the end of the turn that V walks through (likely one of the map's own meshes, unverified). Raised: footstep sounds, which follow the collider's physical material; a build with asphalt and concrete is packed, not deployed. Details: [maps.md](maps.md), "R3 test: results" |
+
 ## Maps: pins on the Hong Kong map (MN1)
 
 Three pins of Hong Kong's own (a fast travel point, a vendor, a quest marker), registered by script while its screen is open, with Night City's pins filtered out. It needs the **Hong Kong map** mod (archive and script) and the **Maps test** script, through EDGEdeck. What it holds and its eight steps: [maps.md](maps.md), "MN1: pins, built" and "MN1 test".

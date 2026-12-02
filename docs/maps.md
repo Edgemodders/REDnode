@@ -630,6 +630,23 @@ Built on 2026-12-02 while the owner retested the sidewalk. Read from the game's 
 5. Walk off the road's end and off a sidewalk's outer edge. Does V drop to the ground below (about 0.3 to 0.5 m)?
 6. Fire at the road and the sidewalk. Do bullets hit the surface (marks, sparks)?
 
+### R3 test: results
+
+Run by the owner on 2026-12-02, dev PC (`hong-kong-roads-2`). **Passed.**
+
+| Step | Result |
+|---|---|
+| 1 | Not reported on its own; V walked the road and sidewalks in the steps after it |
+| 2 | V steps up the kerb onto the sidewalk |
+| 3 | No hole or bump. A pink wall stands at the end of the turn; V walks through it and the road goes on. The owner's reading: one of the map's own meshes standing in the road (unverified) |
+| 4 | Solid across the middle of the turn |
+| 5 | V drops to the ground off the road's end and off a sidewalk's edge |
+| 6 | Bullets hit the surface |
+
+**What it settles:** turned box colliders work, and a sector's entity node may hold an unseen solid. A road's collision can be generated from the same centre line as the road, with the template's cross-section.
+
+**Raised by the owner: footstep sounds.** The game picks footstep and bullet-hit sounds and marks by the collider's physical material (`material` on each collider, a name from `base\physics\physicsmaterials.physmatlib`, 83 of them: `asphalt.physmat`, `concrete.physmat`, `tarmac.physmat`, `metal_road.physmat`, `plastic_road.physmat`, `dirt.physmat`, `grass.physmat`, `sand.physmat`, `water.physmat` and more). R3's boxes kept the copied prop's `metal_hollow.physmat`, and so does the whole Hong Kong ground, so V's steps there sound like hollow metal. `makecollision.mjs` now gives the roadway `asphalt.physmat` and the sidewalks `concrete.physmat` (packed in the project, **not deployed**; that the sounds follow is unverified until heard). The shoe side of the sound is the game's own and needs nothing from a map. The ground's material is still to change (`makeground.mjs`, the Hong Kong map's archive).
+
 ## MS1: a place V can stand in Hong Kong (proposed)
 
 Proposed by Claude on 2026-11-28 in answer to the owner's "V is on one map at a time". **Not agreed, nothing built, and every line below is unverified.**
