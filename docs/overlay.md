@@ -1207,6 +1207,35 @@ The player's path then is: install RED4ext and REDnode, add any REDnode apps, la
 | Colors | Match the game's palette. In HDR, match the game HUD's brightness (O7) | |
 | Sound | Play UI sounds through the game's audio system with a bridge call, so they mix with the game | Unverified |
 
+### A window's page on a mesh (#67): research plan (proposed)
+
+EDGEmobile's #67 (2026-12-02) asks for a window's page drawn on the screen of the phone in V's hand during REDcode's phone clip. The issue asks for an investigation before any API is decided. This plan is proposed and needs the owner's agreement before anything is built.
+
+**What the 2.5 type dump shows** (read from `gameapi/2.5/rtti.json` on 2026-12-02 with no game running; nothing below has been tried):
+
+| Type | What it suggests |
+|---|---|
+| `WorldWidgetComponent` (parent `IWorldWidgetComponent`: `meshTargetBinding`, `screenAreaMultiplier`, `isEnabled`) | How the game draws ink onto in-world screens (computers, ads, street signs). `worlduiMeshTargetBinding` names the mesh component it draws on. This is route A |
+| `DynamicTexture` (`width`, `height`, `dataFormat`, `generator`) and `CMaterialParameterDynamicTexture` | A material parameter can take a texture that is generated rather than loaded. This is route B |
+| `IDynamicTextureGenerator` children: `ImageTextureGenerator`, `CRenderTextureMaterial`, the water simulations | No generator takes outside pixels. REDnode would have to fill the texture itself in native code |
+| `inkDynamicTextureSlot` (`texture`, `parts`) | An ink atlas can point at a dynamic texture, which would join routes A and B |
+
+**Routes.** These are the three from the issue, all unverified:
+
+| Route | Cost to try | Hidden by V's thumb | Lit by the game |
+|---|---|---|---|
+| C. The overlay draws the window warped to the screen's four corners | Small. The pins' projection and the slot or bone reads already exist; the compositor needs a four-corner quad | No | No |
+| A. `WorldWidgetComponent` on the prop, with ink showing a dynamic texture | Large. Native code has to feed the texture every frame | Yes | Yes |
+| B. The prop's screen material takes a `DynamicTexture` that REDnode fills | Large. Same as A, with no ink between | Yes | Yes |
+
+**Proposed order:**
+
+1. **R67-0, static reading** (no game needed): how a `DynamicTexture` gets its render-side texture on D3D12, and whether REDnode can copy its shared window texture into it on the game's queue. Also find which mesh the clip's phone is (REDcode #41) and its screen material.
+2. **R67-1, an in-game spike of route C.** Draw a test window warped to the phone in V's hand. This answers questions 3 and 4: finding the item in V's hand each frame, and whether the first-person camera's own field of view throws the corners off.
+3. **R67-2, a spike of route A or B,** chosen from what R67-0 finds.
+
+**Open:** whether route C's lack of occlusion is acceptable for a first release of EDGEphone.
+
 ### Known limits and research items
 
 | Item | Notes |
