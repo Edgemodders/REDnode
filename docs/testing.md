@@ -1867,6 +1867,15 @@ Unseen box colliders along the test road's centre line, turned with the curve: o
 |---|---|
 | 2026-12-02, by the owner, dev PC | **Pass.** V steps up the kerb, the road and sidewalks are solid through the turn, V drops off the edges to the ground, bullets hit. Seen: a pink wall at the end of the turn that V walks through (likely one of the map's own meshes, unverified). Raised: footstep sounds, which follow the collider's physical material; a build with asphalt and concrete is packed, not deployed. Details: [maps.md](maps.md), "R3 test: results" |
 
+## Maps: real streets round the pier, filled automatically (road fill spike F1)
+
+54 runs of real Tsim Sha Tsui streets within 600 m of the Star Ferry Pier (5.9 km, 487 road pieces), laid from OpenStreetMap centre lines with a Night City road template picked by lanes, and box colliders along each. It needs the **Hong Kong roads** mod (`hong-kong-roads`, deployed through EDGEdeck) and the Hong Kong map mod. Steps: [maps.md](maps.md), "F1 test". The pier itself has no road in this build: reach Salisbury Road with the Console, `await game.player.teleport({ x: -11073, y: -137, z: 41 })`.
+
+| Run | Result |
+|---|---|
+| 2026-12-02, by the owner, dev PC, `hong-kong-roads-4` | **Failed** at step 3. The game starts and the save loads; on Salisbury Road there is a road under V, but further on the pieces break apart, do not line up, and a few float off to the side. That build wrote one bended road node per run (54); the game's own sectors hold one for every piece (likely cause, unverified). Also seen: V drops 8 m just west of the pier landing, at the edge of a ground cell (the stepped ground, not the roads) |
+| `hong-kong-roads-5` (every piece in one road node), deployed 2026-12-04 | Not run yet |
+
 ## Maps: pins on the Hong Kong map (MN1)
 
 Three pins of Hong Kong's own (a fast travel point, a vendor, a quest marker), registered by script while its screen is open, with Night City's pins filtered out. It needs the **Hong Kong map** mod (archive and script) and the **Maps test** script, through EDGEdeck. What it holds and its eight steps: [maps.md](maps.md), "MN1: pins, built" and "MN1 test".

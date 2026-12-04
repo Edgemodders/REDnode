@@ -732,12 +732,12 @@ By the owner, dev PC. The game starts and the save loads. Two things seen:
 
 Read from the game's own node on the way (`tools/game-matrices.mjs`): a piece's cross-sections need not start at its entry's place nor number five (a 12 m template stretched over 26.7 m with nine, about 3.3 m apart, in a frame shared along the road), and on a slope the Y and Z rows tilt with the road.
 
-**Second build** (packed, to deploy as `hong-kong-roads-5`): every piece of every run in one bended road node (487 pieces, 2,435 cross-sections).
+**Second build** (deployed through EDGEdeck on 2026-12-04 as `hong-kong-roads-5`, awaiting its run): every piece of every run in one bended road node (487 pieces, 2,435 cross-sections).
 
-### F1 test (when deployed)
+### F1 test
 
 1. Does the game start and the save load? (488 road pieces and 2,956 boxes are new.)
-2. Travel to the pier. Are there roads round V, where the map's flat roads are?
+2. Travel to the pier, then go to Salisbury Road with the Console (the pier has no road in this build): `await game.player.teleport({ x: -11073, y: -137, z: 41 })`. Are there roads round V, where the map's flat roads are, and do the pieces meet each other along a street?
 3. Walk along one. Does the road type fit the street (lanes, width between the buildings)?
 4. At a junction: does the side road stop at the main road's edge, with a gap no wider than the main road?
 5. Where is it wrong: roads buried, floating, climbing, cutting through buildings?
