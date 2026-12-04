@@ -1,4 +1,4 @@
-// world.writeWorkspot (#46, for EDGEdir): a workspot of a package's own for one actor's clips,
+// world.writeWorkspot (#46, for EDGEdirector): a workspot of a package's own for one actor's clips,
 // written through REDbridge from one of the game's workspots on the player's PC, packed into the
 // package's own archive and swapped into the running game with REDswap. The recipe is what the
 // Director spike found in game on 2026-11-16 (docs/world.md, "A written workspot (#46)"):

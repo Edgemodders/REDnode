@@ -71,7 +71,7 @@ export interface ServiceCaller {
   /** The assistant's MCP client name, when an assistant calls. */
   assistant?: string;
   /**
-   * The tool's name, such as `"EDGEdir"`, when a tool on the player's PC calls through the
+   * The tool's name, such as `"EDGEdirector"`, when a tool on the player's PC calls through the
    * editor channel's `service.call` (the player allowed that tool to call this package).
    */
   editor?: string;

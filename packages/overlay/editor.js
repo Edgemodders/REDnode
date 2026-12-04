@@ -23,7 +23,7 @@
 //   POST /editor/quickhacks.refresh { editor }              -> { ok }   V's cached quickhack list cleared
 //   POST /editor/player.give       { editor, item, count? } -> { ok }
 //
-// A tool's call to a package's service (#48), such as EDGEdir handing its player package a cue
+// A tool's call to a package's service (#48), such as EDGEdirector handing its game app a cue
 // sheet. Any function the service file exports, as for another mod; the first call to a package
 // waits for the player's Allow of that tool and package. Capped at 30 s, so answer at the start
 // and ask for the state with another call. service.caller() answers { editor, name: "editor:<tool>" }.

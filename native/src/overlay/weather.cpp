@@ -1,4 +1,4 @@
-// Weather (#46, for EDGEdir; docs/world.md "Weather (#46)"): set the weather, give it back to the
+// Weather (#46, for EDGEdirector; docs/world.md "Weather (#46)"): set the weather, give it back to the
 // game's own cycle, and read what it is. On the game thread, while V is in the world.
 //
 // Game 2.5 has no script call that sets the weather (worldWeatherScriptInterface only reads the

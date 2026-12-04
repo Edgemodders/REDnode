@@ -751,10 +751,10 @@ await rednode('tweakdb.reset', { editor: 'EDGEhack' }); // { ok, restored }
 
 A tool the player denied gets 403 at once until REDnode restarts. Every tool's changes are undone when REDnode stops. What shows live was settled by EDGEhack's H4.1 spike: a changed number on the next scan, an added effect after a refresh, a renamed item at once, a quickhack made live working.
 
-A tool can also call a package's [service](#calling-other-packages), as another package would: EDGEdir's **Play in game** hands its player package a cue sheet. REDnode 0.70.0 ([#48](https://github.com/Edgemodders/REDnode/issues/48)). Any function the service file exports can be called. The first call from a tool to a package opens the **Editor request** window, which names the tool and the package; the Allow covers that tool and that package only, apart from its Try Live changes, and lasts until REDnode restarts. Inside the function, `service.caller()` is `{ editor: "EDGEdir", name: "editor:EDGEdir" }`.
+A tool can also call a package's [service](#calling-other-packages), as another package would: EDGEdirector's **Play in game** hands its game app a cue sheet. REDnode 0.70.0 ([#48](https://github.com/Edgemodders/REDnode/issues/48)). Any function the service file exports can be called. The first call from a tool to a package opens the **Editor request** window, which names the tool and the package; the Allow covers that tool and that package only, apart from its Try Live changes, and lasts until REDnode restarts. Inside the function, `service.caller()` is `{ editor: "EDGEdir", name: "editor:EDGEdir" }`.
 
 ```js
-const r = await rednode('service.call', { editor: 'EDGEdir', package: 'edgedir-player', call: 'play', args: [cueSheet] });
+const r = await rednode('service.call', { editor: 'EDGEdirector', package: 'edgedirector', call: 'play', args: [cueSheet] });
 // { ok: true, result } or { ok: false, reason }
 ```
 

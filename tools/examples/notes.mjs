@@ -485,7 +485,7 @@ export const NOTES = {
   },
   'director-spike': {
     group: 'tests',
-    summary: 'Write a workspot of your own for one actor\'s animation clips, swap it into the running game, play it on two people, jump between clips and time the jumps (#46\'s spike, for EDGEdir).',
+    summary: 'Write a workspot of your own for one actor\'s animation clips, swap it into the running game, play it on two people, jump between clips and time the jumps (#46\'s spike, for EDGEdirector).',
     teaches: ['kernel.bridge', 'archives.reload', 'world.spawn', 'world.useWorkspot', 'world.workspotState', 'world.setWeather', 'world.resetWeather', 'game.call', 'WorkspotGameSystem'],
     how: [
       '**Build** reads one of the game\'s workspots through REDbridge and writes two of its own into the app\'s data folder: each test clip becomes a sequence whose idle is the clip. **Swap in** loads them into the running game with REDswap.',
@@ -498,7 +498,7 @@ export const NOTES = {
   },
   'v-acting-test': {
     group: 'tests',
-    summary: 'V acts out a workspot of your own: write one on V\'s own skeleton, play it on V with `world.useWorkspot("player")`, jump between its clips, raise the scene tier while it plays, and try a third-person camera on V (#47, for REDcode\'s Animation Tools and EDGEdir).',
+    summary: 'V acts out a workspot of your own: write one on V\'s own skeleton, play it on V with `world.useWorkspot("player")`, jump between its clips, raise the scene tier while it plays, and try a third-person camera on V (#47, for REDcode\'s Animation Tools and EDGEdirector).',
     teaches: ['world.writeWorkspot', 'world.useWorkspot', 'world.jumpWorkspot', 'world.stopWorkspot', 'world.workspotState', 'world.spawn', 'world.move', 'game.player.body', 'api.$new', 'ui.select'],
     how: [
       '**Write V\'s workspot** writes `v_acting_wa` or `v_acting_ma` on V\'s own skeleton with three clips from V\'s own animation sets: an idle, a wave and a "me" gesture. Clips made on the NPC rig give V a T pose.',
@@ -523,7 +523,7 @@ export const NOTES = {
   },
   'actor-spike': {
     group: 'tests',
-    summary: 'Can V act out an animation? Play the game\'s own player workspots on V through a device at V\'s feet, switch V\'s third-person body on, or spawn a photo mode copy of V in V\'s clothes and play it there (#47\'s spike, for EDGEdir).',
+    summary: 'Can V act out an animation? Play the game\'s own player workspots on V through a device at V\'s feet, switch V\'s third-person body on, or spawn a photo mode copy of V in V\'s clothes and play it there (#47\'s spike, for EDGEdirector).',
     teaches: ['game.player.body', 'world.spawn', 'world.useWorkspot', 'world.writeWorkspot', 'world.jumpWorkspot', 'WorkspotGameSystem', 'api.$new', 'api.GameInstance', 'ui.select'],
     how: [
       'V carries no workspot, so **Make the device at V** spawns a bare entity at V\'s feet carrying the chosen one, as the game\'s own devices do. **Play on V** puts V in it with `PlayInDeviceSimple` and reads whether V is in, V\'s workspot tags and the scene tier.',
@@ -547,7 +547,7 @@ export const NOTES = {
   },
   'scene-spike': {
     group: 'tests',
-    summary: 'The pieces of a directed scene: walk a spawned person to a mark with the game\'s AI, time the gaps between a workspot, a walk and a workspot, move a person while they act, play a workspot on someone who does not carry it, and spawn the game\'s cutscene copy of V (the scene spike, SC1, for EDGEdir).',
+    summary: 'The pieces of a directed scene: walk a spawned person to a mark with the game\'s AI, time the gaps between a workspot, a walk and a workspot, move a person while they act, play a workspot on someone who does not carry it, and spawn the game\'s cutscene copy of V (the scene spike, SC1, for EDGEdirector).',
     teaches: ['world.spawn', 'world.writeWorkspot', 'world.useWorkspot', 'world.stopWorkspot', 'world.jumpWorkspot', 'world.move', 'world.near', 'world.pin', 'api.$new', 'WorkspotGameSystem'],
     how: [
       '**Walk to the target** cancels the person\'s hold command and sends the game\'s `AIMoveToCommand` through their AI component, with the target as a place (a `WorldPosition` in fixed point) or a marker entity, then follows the command\'s state and the distance left each second.',
