@@ -176,6 +176,26 @@ Claude then reads `redscript_rCURRENT.log` and the `[vats-spike]` lines in `redn
 
 **First run, 2026-11-14** (the owner, dev PC, two screenshots): the VATS tab showed, with the six parts and their chances fed by the spike app (100, 90, 30, 100, 60, 100). With its header moved after Data, the bodies were crossed: the Hacking body (the quickhack's description) opened under the VATS header, and VATS's list under the Hacking header; the bottom lines were off; the list touched the panel's edges. Cause (from the screenshots): the game's tab animations find the headers by place, not by name. Fixed in the VATS repo the same day: the headers stay in the game's order, VATS last (Data, Hacking, VATS), and the game's own three-tab bottom lines apply once both extra tabs are counted; the list has a margin and the chances their own column. Steps 2 to 4 above are for the retest.
 
+### V15 test: the lit part's line under the enemy's name
+
+The lit part's name and hit chance shown as a line of the game's own UI, under the scanned enemy's name above the crosshair, in VATS's green (the VATS repo's `scripts/VATS/PartLine.reds`, the owner's idea of 2026-11-14). It replaces the floating label beside the body, which the owner could not see in game; that label stays behind a switch, off by default. Written 2026-12-04; the scripts are already in the dev PC's game (they match the repo and compiled with no errors on 2026-12-04).
+
+Needs: VATS's scripts in `r6/scripts/VATS` (`PartLine.reds` and `Panel.reds`), VATS spike 0.7.1 in the game's apps folder, REDnode 0.65.1 or later, game 2.5, and a controller (the right trigger).
+
+| Step | Do | Expect, and what to note |
+|---|---|---|
+| 1 | Start the game and load a save near enemies. In F10, switch on **VATS spike**; leave **Floating label beside the body (V15)** off. Switch on **Right trigger VATS**, then F10 to close | No VATS line among the errors in `r6/logs/redscript_rCURRENT.log` (Claude reads it after) |
+| 2 | Hold the scanner on an enemy who can be hacked, without the trigger | The game's own name row above the crosshair, and no VATS line under it |
+| 3 | Still scanning, hold the right trigger and move the crosshair over the enemy's body | One row below the name, in green, the lit part's name; within about a second its hit chance beside it (`--` until the first exposure reading). Note whether it lines up under the name and whether it is easy to read |
+| 4 | Move the crosshair from part to part | The line follows the lit part, and its number changes with the part |
+| 5 | Move the crosshair off the body, still holding the trigger | The line goes, and comes back on the next part |
+| 6 | Move to another enemy, still holding the trigger | The line clears, then shows the new enemy's parts. Note whether a part of the first enemy stays on it |
+| 7 | Let go of the trigger, then of the scanner | The line goes with VATS; the name row goes with the scanner |
+| 8 | Scan an enemy with a long name, or a named one, and hold the trigger | The line sits below the name even when the name takes more room |
+| 9 | Scan a civilian who cannot be hacked, and hold the trigger | No line (it shows only while the quickhack list does). Note whether this is what you want, or whether the line should show for anyone VATS can target |
+
+Claude then reads `redscript_rCURRENT.log` and the `[vats-spike]` lines in `rednode-mods.log` (each `VATS: crosshair on` line names the part sent to the line).
+
 ## Picking a part
 
 | Where | How |
