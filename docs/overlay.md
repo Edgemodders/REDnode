@@ -1280,7 +1280,7 @@ The owner's report and the logs (14:09 to 14:13):
 | 3 | Passed **with F10 open only**: the page followed the pistol (`gameweaponObject` in `WeaponRight`), and was gone once F10 closed. Cause: in passive mode the plugin lists only HUD windows, and the surface draw skipped a window not in that list. Not intended: a surface is part of the world, as pins are |
 | 4, 5 | Sliders moved; the face settled at offset 0.06, 0.22, 0.05 and size 7 x 14 cm; **Its own field of view** tried at 53 |
 | 6 | Passed: "Lost entity to follow (right): nothing in that slot" at each holster, followed again when drawn |
-| 7 to 9 | Not reported |
+| 7 to 9 | Passed (the owner's report, given after the first): the phone clip followed, **Also draw the window flat** then **Stop**, and turning the spike off |
 
 Cost: 14.3 to 15.9 us a frame for the camera and one transform read.
 
@@ -1299,7 +1299,6 @@ Cost: 14.3 to 15.9 us a frame for the camera and one transform read.
 | 2 | F10, **Follow**: **V's right hand**, **Start**, close F10, draw a pistol | The page follows the pistol with F10 closed |
 | 3 | Walk, aim and reload | Note whether the page keeps up with the gun or trails a frame behind |
 | 4 | Look at the page near the edges of the screen with **Its own field of view** at 0, then at 50, 60, 70, 80 | Which value keeps the page on the gun's side at the edges |
-| 5 | Steps 7 to 9 of the first test (the phone clip if you have it, **Also draw the window flat** then **Stop**, turning the spike off) | As written there |
 
 ### Known limits and research items
 
