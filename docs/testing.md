@@ -1287,6 +1287,15 @@ Steps: [docs/world.md, "SC1 test"](world.md#sc1-test).
 | Game 2.5, dev PC, 2026-11-30 (reported to Claude on 2026-12-01), the same build | 9b ran again: the move did not hold. 15 ran again: the copy reaches the pin but slides (its root runs the paperdoll graph, with no locomotion). 17 **passes**. Every step has a result |
 | The owner's call, 2026-12-01 | **Done**: a spike whose every question has an answer, with EDGEdir agreeing. Its "no" answers are findings, carried as new items: a move that holds on a spawned person (EDGEdir's first need), the blend and brief T pose at a workspot's start and clip change (#46c), a copy of V that walks (only if the copy is chosen over the real V), and whether the game's crowd people can be directed |
 
+## A move that holds (#50)
+
+Section 6 of the Scene spike (0.2.0), for EDGEdirector's Adjust: four ways to move a spawned person a step aside with a quarter turn so the move holds (the AI's own `AITeleportCommand`, the game's teleport after the stop, `world.move` after a longer wait, a respawn). Steps: [docs/world.md, "A move that holds: test"](world.md#a-move-that-holds-test).
+
+| Run | Result |
+|---|---|
+| Stand-in `rednode`, 2026-12-04, Scene spike 0.2.0, by Claude | **Pass**: 8 checks (scratchpad `hold/check.mjs`): each route runs with no failure line, stops the workspot, cancels and gives back the hold, and is judged HELD from the stand-in's place and facing |
+| Game | Not run |
+
 ## Bones (#62, 0.76.0, 0.76.1)
 
 `world.bones` and MCP `world_bones` read the live pose of an entity's animated components: the body's rig and the deformation helpers, local and model space, from a static reading of 2.5's exe. Steps: [docs/world.md, "Bones test"](world.md#bones-test).

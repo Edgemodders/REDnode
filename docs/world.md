@@ -2765,6 +2765,40 @@ What it settles: a copy of V for scenes is the cutscene record, spawned plain, w
 
 **Why the copy slides** (read with REDbridge on 2026-11-30): the copy's `root` animated component (`player_wa_tpp_cutscene.ent`, component 12) runs `base\gameplay\anim_graphs\player_paperdoll.animgraph`, the inventory paperdoll's graph, with four vehicle sets (driver and passengers); its other animation setups add only UI and photo sets. A citizen's `root` (`citizen__biker_wa.ent`) runs `humanoid.animgraph` with 38 sets, locomotion among them (`generic_average_female_locomotion.anims`, crowd and exploration sets). So the copy's AI moves it, but nothing in its graph steps. A copy that walks needs an entity file of REDnode's own: the cutscene copy with its `root` on `humanoid.animgraph` and a citizen's locomotion sets, written into an archive as `world.writeWorkspot` writes workspots (not built; unverified that the character customization still dresses it as V on that graph).
 
+## A move that holds (#50): spike
+
+The first of the items SC1 left, and the one that blocks EDGEdirector's Adjust: moving a spawned person so the move holds. The owner agreed on 2026-12-04 to build it next (their reply on EDGEweb's Overnight Results page). SC1's 9b showed `world.move` (Codeware's `SetWorldTransform`) answering true and moving nothing, even just out of the workspot.
+
+Built as section 6 of the **Scene spike** (0.2.0, `packages/overlay/apps/scene-spike`, api and world only, runs on REDnode 0.73.1 or later, no REDnode change). Each button stops the workspot when one runs, waits a chosen time more, cancels the hold command (a switch), moves the walker a step aside with a quarter turn, reads where he is 0.3 s later, plays the workspot again (a switch) and reads it again 2 s later. The log line ends **HELD** when he is within 0.3 m and 15 degrees of the aim, else **did not hold**.
+
+| Route | What it calls |
+|---|---|
+| The AI's teleport | `AITeleportCommand { position, rotation, doNavTest: false }` sent through the person's AI component, as quests move people (the game's `TeleportCommandHandler`). New: not tried in SC1 |
+| The game's teleport | `TeleportationFacility.Teleport`, now after the stop and the wait (SC1 tried it only during a workspot) |
+| world.move | As in 9b, after the longer wait and with the hold cancelled |
+| Respawn there | The fallback: remove the walker and spawn him again at the aim with the same record, workspot and hold |
+
+Checked against a stand-in `rednode` (scratchpad `hold/check.mjs`, 8 checks: each route runs, logs no failure, and judges HELD from the stand-in's place and facing). Nothing is checked in the game yet.
+
+What it decides: the route that holds becomes `world.move` for a person (or a new call beside it), and EDGEdirector's Adjust uses it. If only the respawn holds, a person's move is a respawn, and its cost (time in and out of the world, any flash) decides whether Adjust can drag or only drop.
+
+### A move that holds: test
+
+Needs REDnode 0.73.1 or later and Scene spike 0.2.0 in the game's apps folder. Turn on the spike in the launcher (F10) with its **bridge** and **archives** permissions allowed, and load a save outdoors on open ground.
+
+| Step | Do | Expect |
+|---|---|---|
+| 1 | Press **Write the workspots**, then **Spawn the walker**, then **Play the workspot here** | A man stands 3 m in front of V |
+| 2 | In section 6, leave **Wait after the stop** at 1 s and both switches on. Press **The AI's teleport**. Wait for the line that ends with "Say whether" (about 4 to 6 s) | He leaves the workspot, ends a step to the side turned a quarter, and stands again. Say whether he moved, whether he stayed there, and whether there was a T pose, a slide or a pause. The log line says HELD or did not hold |
+| 3 | Press **Play the workspot here** if he is not standing in it, then **The game's teleport** | As step 2 |
+| 4 | **Play the workspot here**, then **world.move** | As step 2 |
+| 5 | **Play the workspot here**, then **Respawn there** | He goes and comes back a step aside. Say whether you saw him vanish, and for how long |
+| 6 | For the first route that held, run it again with **Wait after the stop** set to None | Whether it still holds without the wait |
+| 7 | For the same route, switch **Cancel the hold first** off and run it again | Whether the hold command undoes the move |
+| 8 | Press **Remove everything** | The walker and his device are gone |
+
+Report which routes said HELD, and anything seen on screen. Claude reads the log lines from `red4ext/logs/rednode-mods.log`.
+
 ## Scene format 3 read (#51 step 1; 0.74.0)
 
 EDGEbuilder writes scene format 3 for a scene that changes the game's own world: format 2's objects, unchanged, plus a `worldEdits` list (its [scene format](https://edgemodders.github.io/EDGEbuilder/scene.html#format-3-draft-world-edits), a draft until EDGEbuilder pins it). REDnode's reader refused format 3 before (`scene format 3 is newer than REDnode reads (1 and 2)`). Built on 2026-11-25 in REDnode 0.74.0, step 1 of #51 as asked:

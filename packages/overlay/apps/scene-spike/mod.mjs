@@ -455,6 +455,121 @@ const stopMovePlay = () =>
     return `stop ${out.toFixed(0)} ms, move at ${moved.toFixed(0)} ms, play ${back.toFixed(0)} ms. Say whether he ends a step aside and turned, and whether there was a T pose or a pause`;
   });
 
+// ---- 6. A move that holds (#50, 0.2.0) -----------------------------------------------------
+//
+// SC1's 9b: world.move answered true on a spawned person just out of the workspot and moved
+// nothing; the hold command or the move landing before the exit finished were the suspects. Each
+// route here stops the workspot when one runs, waits `settle` ms more, cancels the hold (unless
+// switched off), moves the walker a step aside with a quarter turn by one of four routes, reads
+// where he is 0.3 s later, plays the workspot again (unless switched off) and reads it again 2 s
+// later. The routes:
+//   ai        the AI's own teleport: AITeleportCommand { position, rotation, doNavTest } through
+//             the AI component, as quests move people (TeleportCommandHandler)
+//   facility  the game's teleport, TeleportationFacility.Teleport, now after the stop
+//   move      world.move (Codeware's SetWorldTransform), after the longer wait
+//   respawn   the fallback: remove the walker and spawn him again at the aim with the same
+//             record, workspot and hold
+
+let settle = 1000;
+let cancelHold = true;
+let playAgain = true;
+
+async function aimAside(e) {
+  const p = await walkerPlace(e);
+  const f = await e.GetWorldForward();
+  return { position: { x: p.position.x + f.Y * 1, y: p.position.y - f.X * 1, z: p.position.z }, yaw: p.yaw + 90 };
+}
+
+// Where the walker is against the aim; `held` when within 0.3 m and 15 degrees of it.
+let lastHeld = false;
+async function nearAim(aimed) {
+  const e = await world.entity(walker.id);
+  lastHeld = false;
+  if (!e) return 'not in the world';
+  const q = await placeOf(e);
+  const yaw = yawOf(await e.GetWorldForward());
+  const off = flat(q, aimed.position);
+  const turn = Math.abs(((yaw - aimed.yaw + 540) % 360) - 180);
+  lastHeld = off < 0.3 && turn < 15;
+  return `${off.toFixed(2)} m from the aim, yaw ${yaw.toFixed(0)} (aimed ${aimed.yaw.toFixed(0)}, ${turn.toFixed(0)} off), height ${(q.z - aimed.position.z).toFixed(2)} m, in workspot ${await inWorkspot(e)}`;
+}
+
+const ROUTES = {
+  ai: "The AI's teleport",
+  facility: "The game's teleport",
+  move: 'world.move',
+  respawn: 'Respawn there',
+};
+
+const holdRun = (route) =>
+  step(`A move that holds: ${ROUTES[route]}`, async () => {
+    let e = await entityOf(walker, 'walker');
+    const aimed = await aimAside(e);
+    const t0 = performance.now();
+    const was = await inWorkspot(e);
+    let out = 0;
+    if (was) {
+      await world.stopWorkspot(walker.id, { fast: fastExit });
+      while (performance.now() - t0 < 10000 && (await inWorkspot(e))) await wait(50);
+      out = performance.now() - t0;
+    }
+    if (settle) await wait(settle);
+    const ai = await e.GetAIControllerComponent();
+    let hold = 'kept';
+    if (cancelHold && route !== 'respawn') {
+      const had = await quiet(ai.IsCommandExecuting('AIHoldPositionCommand', true));
+      await quiet(ai.CancelOrInterruptCommand('AIHoldPositionCommand', true, true));
+      hold = had === true ? 'was running, cancelled' : `not running (${had})`;
+    }
+    say(`  ${was ? `out of the workspot after ${out.toFixed(0)} ms (${fastExit ? 'fast exit' : "the game's own stop"})` : 'not in a workspot'}, waited ${settle} ms more; hold ${hold}`);
+    const tm = performance.now();
+    let answer = '';
+    if (route === 'ai') {
+      const cmd = await api.$new('AITeleportCommand', {
+        position: { X: aimed.position.x, Y: aimed.position.y, Z: aimed.position.z, W: 1 },
+        rotation: aimed.yaw,
+        doNavTest: false,
+      });
+      await ai.SendCommand(cmd);
+      let s = '';
+      while (performance.now() - tm < 3000) {
+        s = await commandState(ai, cmd);
+        if (/Success|Failure|Cancelled|Interrupted/.test(s)) break;
+        await wait(50);
+      }
+      answer = `AITeleportCommand ${s} after ${(performance.now() - tm).toFixed(0)} ms`;
+    } else if (route === 'facility') {
+      const tf = await api.GameInstance.GetTeleportationFacility(game.instance);
+      await tf.Teleport(e, { X: aimed.position.x, Y: aimed.position.y, Z: aimed.position.z, W: 1 }, { Roll: 0, Pitch: 0, Yaw: aimed.yaw });
+      answer = 'Teleport sent';
+    } else if (route === 'move') {
+      answer = `world.move answered ${await world.move(walker.id, aimed.position, undefined, aimed.yaw)}`;
+    } else {
+      const w = writtenFor('ma');
+      await world.remove(walker.id).catch(() => false);
+      const { id, position } = await world.spawn({ record: WALKER, ...aimed, workspot: w.path, npc: { hold: true }, ground: false });
+      walker = { id };
+      while (performance.now() - tm < 10000 && !(await world.entity(walker.id))) await wait(50);
+      e = await world.entity(walker.id);
+      answer = `spawned again (${id.hash}) at ${position ? fmt(position) : 'a place not read'}, in the world after ${(performance.now() - tm).toFixed(0)} ms`;
+    }
+    await wait(300);
+    say(`  ${answer}; 0.3 s later ${await nearAim(aimed)}`);
+    if (route !== 'respawn' && cancelHold) await quiet(ai.SendCommand(await api.$new('AIHoldPositionCommand', { duration: 3600 })));
+    let back = 0;
+    if (playAgain) {
+      const t1 = performance.now();
+      const u = await world.useWorkspot(walker.id, { waitMs: 5000 });
+      walker.id = u.id;
+      back = performance.now() - t1;
+      say(`  ${u.started ? `in the workspot again after ${back.toFixed(0)} ms` : `not started: ${u.why}`}; then ${await nearAim(aimed)}`);
+    }
+    await wait(2000);
+    const last = await nearAim(aimed);
+    say(`  2 s later: ${last}`);
+    return `${lastHeld ? 'HELD' : 'did not hold'}: stop ${out.toFixed(0)} ms, settle ${settle} ms, move ${(performance.now() - tm).toFixed(0)} ms in all${playAgain ? `, play ${back.toFixed(0)} ms` : ''}. Say whether he ends a step aside and turned, and whether there was a T pose, a slide or a pause`;
+  });
+
 // ---- 4. Directing a person through a device ----------------------------------------------
 
 // Spawns a bare device at the person's feet, facing their way, carrying the workspot, and plays it
@@ -668,7 +783,19 @@ ui.window({
     ui.heading('5. A copy of V (#47)'),
     ui.select('Copy', COPIES.map(([value, label]) => ({ value, label })), { value: copyKind, onChange: (v) => (copyKind = v) }),
     ui.row(ui.button('Spawn the copy', spawnCopy), ui.button('Dress the copy', dressCopy), ui.button('Direct the copy', directCopy), ui.button('Walk the copy to the target', walkCopy)),
+    ui.heading('6. A move that holds (#50)'),
+    ui.row(
+      ui.select('Wait after the stop', opt([['0', 'None'], ['500', '0.5 s'], ['1000', '1 s'], ['2000', '2 s']]), { value: String(settle), onChange: (v) => (settle = Number(v)) }),
+      ui.toggle('Cancel the hold first', (on) => (cancelHold = on), { checked: true }),
+      ui.toggle('Play the workspot again', (on) => (playAgain = on), { checked: true }),
+    ),
+    ui.row(
+      ui.button("The AI's teleport", () => holdRun('ai')),
+      ui.button("The game's teleport", () => holdRun('facility')),
+      ui.button('world.move', () => holdRun('move')),
+      ui.button('Respawn there', () => holdRun('respawn'), { variant: 'ghost' }),
+    ),
     log,
   ],
 });
-say('Scene spike 0.1.2 ready');
+say('Scene spike 0.2.0 ready');
