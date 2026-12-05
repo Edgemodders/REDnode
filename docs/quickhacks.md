@@ -78,7 +78,7 @@ From the spike, still unverified:
 |---|---|
 | Does a status effect from a function work? | Step 9: **yes** (0.61.1) |
 | Does a kill by `target.damage` count as V's (experience, the kill feed)? | Step 10: the kill worked as expected (0.61.1) |
-| Does spread reach `onLand`, with `hack.spread`? | Step 11, if V has a way to spread Overheat. **Not run yet: unverified** |
+| Does spread reach `onLand`, with `hack.spread`? | Step 11, if V has a way to spread Overheat. **Partly answered on 2026-12-04** by EDGEhack's H3c.1 spike (its own script, not this API, on REDnode 0.86.0): a spread Overheat gave a Landed line for each enemy it reached, so the game completes the action on them. Whether `hack.spread` is set there is still **unverified** |
 | Do Boss and Chimera versions reach both? | Not in this test unless a boss is handy. **Unverified** |
 
 ## Quickhack functions: test
