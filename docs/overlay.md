@@ -1300,6 +1300,14 @@ Cost: 14.3 to 15.9 us a frame for the camera and one transform read.
 | 3 | Walk, aim and reload | Note whether the page keeps up with the gun or trails a frame behind |
 | 4 | Look at the page near the edges of the screen with **Its own field of view** at 0, then at 50, 60, 70, 80 | Which value keeps the page on the gun's side at the edges |
 
+### R67-1 retest: results (2026-12-05, dev PC, REDnode 0.87.1)
+
+**Passed** (the owner: "the retests work"). The suitcase is the game's own (`LootContainerObjectAnimatedByTransform` in the log) with the page on it, and the page stays on the suitcase and on the pistol with F10 closed; 14.3 to 15.5 us a frame. Which field of view suited the edges (step 4, question 4) was not reported.
+
+Found on the way: with **Follow** on **V**, the page was seen mirrored, from behind. The spike's preset for V turned the face 180° as the suitcase's does, but the picture faces its own −Y: on the suitcase (spawned facing V) that turn faces V, on V it faces away. Surface spike 0.1.2 starts V's face at 0°. Not a REDnode fault; a page is drawn from both sides by design (step 1 of the first test).
+
+R67-1 is done: route C draws a window on an item in V's hand, in perspective, every frame, at about 15 us. Next for #67: EDGEphone builds on `world.surface`; R67-0 and R67-2 later.
+
 ### Known limits and research items
 
 | Item | Notes |

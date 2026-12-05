@@ -27,7 +27,7 @@ const STARTS = {
   right: { offset: [0, 0, 0.05], euler: [0, 0, 0], size: [7, 14] },
   left: { offset: [0, 0, 0.05], euler: [0, 0, 0], size: [7, 14] },
   box: { offset: [0, 0, 0.45], euler: [180, 0, 0], size: [30, 60] },
-  v: { offset: [0, 1.2, 1.5], euler: [180, 0, 0], size: [30, 60] },
+  v: { offset: [0, 1.2, 1.5], euler: [0, 0, 0], size: [30, 60] }, // 0.1.2: the picture faces -Y, back at V (0.1.1's 180 showed V its back)
 };
 
 let follow = 'right';
@@ -245,4 +245,4 @@ ui.window({
     log,
   ],
 });
-say('Surface spike 0.1.0 ready: draw a weapon, then Start');
+say('Surface spike 0.1.2 ready: draw a weapon, then Start');
