@@ -117,6 +117,25 @@ If the game is not at the default path, pass it to the deploy script: `.\tools\d
 
 The game needs about 12 to 16 GB of RAM. On a 16 GB machine, close other apps before testing.
 
+### Crashes with no dialog (Windows Error Reporting)
+
+Keep Windows Error Reporting on with its window hidden. With it off, Windows shows a "System Error" dialog for some crashes (a stack overflow says "A new guard page for the stack cannot be created"), and the crashed process waits until someone clicks OK. Unattended test runs then leave a pile of dialogs, and a crashed REDbridge hangs instead of ending. A process cannot turn that dialog off for itself: `SetErrorMode` and `WerSetFlags` were tried on 2026-12-05 and the dialog still came.
+
+On the dev PC on 2026-12-05 it was off (`Disabled` = 1, its service disabled) and was turned back on. From an elevated PowerShell:
+
+```powershell
+Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting' -Name Disabled -Value 0 -Type DWord
+Set-Service WerSvc -StartupType Manual
+```
+
+and as the user, with no elevation:
+
+```powershell
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\Windows Error Reporting' -Name DontShowUI -Value 1 -Type DWord
+```
+
+Checked with a small program that overflows its stack: before, a dialog and 6 to 20 s until it ended; after, no dialog, ended in 0.2 s. Each dialog shown is in the System event log as event 26 ("Application popup").
+
 ## 5. Reference sources
 
 Read-only clones used for research. They live outside the repo and are never committed.
