@@ -13,8 +13,10 @@
 
 import { api, game, ui, world } from 'rednode';
 
-// 0.1.1: the game's own suitcase; 0.1.0's suitcase_small_placeholder.ent has no mesh, so nothing showed.
-const SUITCASE = 'base\\gameplay\\loot\\containers\\common_suitcases\\common_suitcase_small.ent';
+// 0.1.2: the suitcase's own mesh through world.spawn's `mesh` (0.8 m tall, standing, its front +Y).
+// 0.1.0's suitcase_small_placeholder.ent has no mesh, and 0.1.1's loot container
+// (common_suitcase_small.ent) spawned with no visible mesh either.
+const SUITCASE_MESH = 'base\\environment\\gameplay\\lootable_containers\\lootable_common_suitcase\\lootable_common_suitcase_medium_kitsch_a.mesh';
 const FOLLOW = [
   ['right', "V's right hand (AttachmentSlots.WeaponRight)"],
   ['left', "V's left hand (AttachmentSlots.WeaponLeft)"],
@@ -26,7 +28,7 @@ const FOLLOW = [
 const STARTS = {
   right: { offset: [0, 0, 0.05], euler: [0, 0, 0], size: [7, 14] },
   left: { offset: [0, 0, 0.05], euler: [0, 0, 0], size: [7, 14] },
-  box: { offset: [0, 0, 0.45], euler: [180, 0, 0], size: [30, 60] },
+  box: { offset: [0, 0.11, 0.45], euler: [180, 0, 0], size: [30, 60] }, // on its front, facing V
   v: { offset: [0, 1.2, 1.5], euler: [0, 0, 0], size: [30, 60] }, // 0.1.2: the picture faces -Y, back at V (0.1.1's 180 showed V its back)
 };
 
@@ -95,7 +97,7 @@ async function followed() {
       const p = await v.GetWorldPosition();
       const f = await v.GetWorldForward();
       const yaw = (Math.atan2(f.Y, f.X) * 180) / Math.PI - 90;
-      const r = await world.spawn({ template: SUITCASE, position: { x: p.X + f.X * 1.5, y: p.Y + f.Y * 1.5, z: p.Z }, yaw: yaw + 180, tags: ['surface-spike'] });
+      const r = await world.spawn({ mesh: SUITCASE_MESH, position: { x: p.X + f.X * 1.5, y: p.Y + f.Y * 1.5, z: p.Z }, yaw: yaw + 180, tags: ['surface-spike'] });
       box = { id: r.id };
       say(`Spawned a suitcase (${r.id.hash}) 1.5 m in front of V`);
     }

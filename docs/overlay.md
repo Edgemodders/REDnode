@@ -1302,11 +1302,11 @@ Cost: 14.3 to 15.9 us a frame for the camera and one transform read.
 
 ### R67-1 retest: results (2026-12-05, dev PC, REDnode 0.87.1)
 
-**Passed** (the owner: "the retests work"). The suitcase is the game's own (`LootContainerObjectAnimatedByTransform` in the log) with the page on it, and the page stays on the suitcase and on the pistol with F10 closed; 14.3 to 15.5 us a frame. Which field of view suited the edges (step 4, question 4) was not reported.
+**Passed for REDnode; the spike's suitcase failed again.** The page stays on its place and on the pistol with F10 closed (the 0.87.1 fix); 14.3 to 15.5 us a frame. The suitcase entity spawned (`LootContainerObjectAnimatedByTransform` in the log) and the page stood and stayed where it was put, but again no suitcase mesh showed: the game's loot container template, spawned bare, draws nothing (cause unverified). Surface spike 0.1.2 spawns the suitcase's own mesh instead (`world.spawn({ mesh })`, `lootable_common_suitcase_medium_kitsch_a.mesh`, 0.8 m tall, standing), with the page 0.11 m out on its front; a look at it is the only check left. Which field of view suited the edges (step 4, question 4) was not reported.
 
 Found on the way: with **Follow** on **V**, the page was seen mirrored, from behind. The spike's preset for V turned the face 180° as the suitcase's does, but the picture faces its own −Y: on the suitcase (spawned facing V) that turn faces V, on V it faces away. Surface spike 0.1.2 starts V's face at 0°. Not a REDnode fault; a page is drawn from both sides by design (step 1 of the first test).
 
-R67-1 is done: route C draws a window on an item in V's hand, in perspective, every frame, at about 15 us. Next for #67: EDGEphone builds on `world.surface`; R67-0 and R67-2 later.
+What R67-1 set out to learn is answered: route C draws a window on an item in V's hand, in perspective, every frame, at about 15 us. Left: a look at the suitcase in Surface spike 0.1.2. Next for #67: EDGEphone builds on `world.surface`; R67-0 and R67-2 later.
 
 ### Known limits and research items
 
