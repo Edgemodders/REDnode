@@ -559,6 +559,18 @@ export const NOTES = {
     tryThis: ['Press Write the workspots, Set the target here, walk away, then Spawn the walker and Walk to the target.', 'Press Spawn the copy, Dress the copy, then Direct the copy.'],
     preview: 'The preview\'s game has no player, AI or workspots, so the buttons log a failure here: the app is meant for the game.',
   },
+  'surface-spike': {
+    group: 'tests',
+    summary: 'Draw one of a mod\'s windows as a picture on a rectangle that follows something in the world, such as the phone in V\'s hand (spike R67-1 of #67, for EDGEmobile\'s EDGEphone).',
+    teaches: ['world.surface', 'world.clearSurface', 'world.spawn', 'TransactionSystem.GetItemInSlot', 'ui.slider'],
+    how: [
+      'Every 250 ms it reads what V holds in the chosen hand slot (`GetItemInSlot` with `AttachmentSlots.WeaponRight`), or uses a suitcase it spawned, or V, and gives that entity to `world.surface` with the window `screen`.',
+      'The plugin then reads the entity\'s place and turn and the camera every frame, places the rectangle\'s four corners in the entity\'s frame and draws the window\'s picture onto them with perspective.',
+      'The sliders move, turn and size the rectangle, and give it a field of view of its own, to find where a phone\'s screen sits in the hand and whether the first-person view draws hands with another field of view.',
+    ],
+    tryThis: ['Choose A suitcase in front of V and press Start.', 'Draw a weapon, choose V\'s right hand, press Start, then move the sliders until the page sits on the weapon.'],
+    preview: 'The preview\'s game has no world or camera, so nothing is drawn on a surface: the app is meant for the game. Needs REDnode 0.87.0.',
+  },
   'bones-test': {
     group: 'tests',
     summary: 'Read the live pose of a person\'s skeleton: every bone of their body\'s rig and of the muscle and twist helpers their deformation graph moves, relative to the parent and to the body (#62, for REDcode).',

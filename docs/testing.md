@@ -1287,6 +1287,15 @@ Steps: [docs/world.md, "SC1 test"](world.md#sc1-test).
 | Game 2.5, dev PC, 2026-11-30 (reported to Claude on 2026-12-01), the same build | 9b ran again: the move did not hold. 15 ran again: the copy reaches the pin but slides (its root runs the paperdoll graph, with no locomotion). 17 **passes**. Every step has a result |
 | The owner's call, 2026-12-01 | **Done**: a spike whose every question has an answer, with EDGEdir agreeing. Its "no" answers are findings, carried as new items: a move that holds on a spawned person (EDGEdir's first need), the blend and brief T pose at a workspot's start and clip change (#46c), a copy of V that walks (only if the copy is chosen over the real V), and whether the game's crowd people can be directed |
 
+## A window on a surface (#67, R67-1)
+
+The Surface spike (0.1.0, REDnode 0.87.0): one of its windows drawn by the overlay as a picture on a rectangle that follows the item in V's hand, a suitcase or V (`world.surface`). Steps: [docs/overlay.md, "R67-1: test"](overlay.md#r67-1-test).
+
+| Run | Result |
+|---|---|
+| Unit test, shader and mock game, 2026-12-05, REDnode 0.87.0, by Claude | **Pass**: `REDnode_surface_tests` 19; the overlay's shader compiled with `fxc` for both stages; the mock game (scratchpad `r67/run.sh`) 9: `surface.set` reaches the plugin with the package's own window, the entity as text, offset, turn, size, field of view and flat; a window the package does not have and a missing entity refused; the clear sends an empty list |
+| Game | Not run |
+
 ## A move that holds (#50)
 
 Section 6 of the Scene spike (0.2.0), for EDGEdirector's Adjust: four ways to move a spawned person a step aside with a quarter turn so the move holds (the AI's own `AITeleportCommand`, the game's teleport after the stop, `world.move` after a longer wait, a respawn). Steps: [docs/world.md, "A move that holds: test"](world.md#a-move-that-holds-test).

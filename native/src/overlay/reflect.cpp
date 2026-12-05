@@ -2610,6 +2610,38 @@ bool EntityPosition(uint64_t aHash, float aOut[3], std::string& aError)
     return true;
 }
 
+// #67 (R67-1): EntityPosition with the entity's turn too (GetWorldOrientation, a Quaternion).
+bool EntityTransform(uint64_t aHash, float aPos[3], float aTurn[4], std::string& aError)
+{
+    Value hash;
+    hash.kind = Value::Kind::Object;
+    hash.fields.emplace_back("hash", Text(std::to_string(aHash)));
+    Value args = NullArgs(1);
+    args.items.push_back(std::move(hash));
+    Handle<IScriptable> none;
+    Handle<IScriptable> entity;
+    if (!CallNative(none, "ScriptGameInstance", "FindEntityByID", args, &entity, aError))
+        return false;
+    if (!entity)
+    {
+        aError = "not in the world";
+        return false;
+    }
+    std::unique_ptr<Slot> pos;
+    if (!RunPlain(entity, nullptr, "GetWorldPosition", 0, pos, aError) || pos->type->GetSize() < 12)
+        return false;
+    std::unique_ptr<Slot> turn;
+    if (!RunPlain(entity, nullptr, "GetWorldOrientation", 0, turn, aError) || turn->type->GetSize() < 16)
+    {
+        if (aError.empty())
+            aError = "GetWorldOrientation answered no Quaternion";
+        return false;
+    }
+    std::memcpy(aPos, pos->mem, 3 * sizeof(float));
+    std::memcpy(aTurn, turn->mem, 4 * sizeof(float));
+    return true;
+}
+
 // WP2: a ray cast against the world's static collision, from aFrom to aTo
 // (SpatialQueriesSystem.SyncRaycastByCollisionGroup with "Static", as WP1's test tried through
 // the Console). aHit says whether it hit; aPoint is where.

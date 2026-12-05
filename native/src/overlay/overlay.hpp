@@ -373,6 +373,21 @@ uint32_t CollectPinDraws(float aWidth, float aHeight, std::vector<PinDraw>& aOut
 void NotePinsShown(bool aShown);
 uint32_t PinAt(float aX, float aY);
 void ClearPins();
+// surfaces.cpp: a window drawn on a surface in the world (#67, R67-1). HandleSurfaceCommand takes
+// the host's "surface.set"; UpdateSurfaces places each face on the game thread each frame;
+// CollectSurfaceDraws gives the compositor each face's corners in clip space (x, y, w; strip
+// order: top left, top right, bottom left, bottom right).
+struct SurfaceDraw
+{
+    uint32_t window = 0;
+    float x[4]{}, y[4]{}, w[4]{};
+    bool shown = false; // false: not drawn on its surface this frame
+    bool flat = false;  // also drawn flat where the window is
+};
+bool HandleSurfaceCommand(const std::string& aJson);
+void UpdateSurfaces(uint64_t aFrame);
+void CollectSurfaceDraws(std::vector<SurfaceDraw>& aOut);
+void ClearSurfaces();
 } // namespace detail
 namespace pins
 {
@@ -387,6 +402,8 @@ bool GameProjectPoint(float aX, float aY, float aZ, float aOut[4], std::string& 
 bool GameCameraForward(float aOut[3], std::string& aError);
 // WP2: where a followed entity is now, and a ray cast against static collision for "behind a wall".
 bool EntityPosition(uint64_t aHash, float aOut[3], std::string& aError);
+// #67: where an entity is and how it is turned (a quaternion: i, j, k, r).
+bool EntityTransform(uint64_t aHash, float aPos[3], float aTurn[4], std::string& aError);
 bool RaycastStatic(const float aFrom[3], const float aTo[3], bool& aHit, float aPoint[3], std::string& aError);
 // The same cast over any collision group, such as "Dynamic" or "Terrain" (#60).
 bool Raycast(const float aFrom[3], const float aTo[3], const char* aGroup, bool& aHit, float aPoint[3], std::string& aError);

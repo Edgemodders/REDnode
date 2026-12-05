@@ -1236,6 +1236,40 @@ EDGEmobile's #67 (2026-12-02) asks for a window's page drawn on the screen of th
 
 **Decided (2026-12-04):** route C's lack of occlusion is acceptable for EDGEphone's first release. Next: R67-1, after the move that holds (#50) is built (done: Scene spike 0.2.0).
 
+### R67-1: built (REDnode 0.87.0)
+
+Built on 2026-12-05. Found first (with REDcode #41): the phone clip puts the phone in V's hand as a game item, `Items.crowd_cellphone` equipped into `AttachmentSlots.WeaponRight` by the clip's own events. So the phone is an entity with a transform of its own, and the item in that slot is what to follow. V's drawn weapon sits in the same slot, which tests the same path without the clip.
+
+| Part | What it does |
+|---|---|
+| `world.surface(options)`, `world.clearSurface(window)` in the package (`world.ts`, experimental) | A window of this package (a `ui.window`'s `id`, or the page) drawn on a rectangle in an entity's frame: `offset` (metres), `euler` (yaw, pitch, roll, degrees) or `rotation` (a quaternion), `size` (metres), `fov` (degrees, in place of the camera's), `flat` (also drawn where it is) |
+| The host (`surfaceCall` in main.js) | Finds the package's own window, keeps each surface per package and window, sends the whole list to the plugin as `surface.set`, clears a stopped package's, sends it again when the game connects |
+| The plugin (`surfaces.cpp`, `surface.hpp`) | Each game frame: the camera (`ReadCamera`) and each entity's place and turn (`EntityTransform` in reflect.cpp: `FindEntityByID`, `GetWorldPosition`, `GetWorldOrientation`), the four corners in the world, projected to clip space with each corner's depth as its w. A face with a corner behind the camera is not drawn. A "Surfaces:" log line every 600 frames gives the cost |
+| The compositor | Draws the window's whole picture onto the four corners (the shader's `quad` constants), under the flat windows, as pins are. The GPU interpolates with each corner's w, so the picture keeps its perspective. A window on a surface is not drawn flat unless `flat` is set, even while its face is out of view |
+| **Surface spike** (`packages/overlay/apps/surface-spike` 0.1.0) | A `screen` window (300 x 600, a clock and a counter that change each second) drawn on V's right or left hand item, a suitcase it spawns in front of V, or V; it reads the slot every 250 ms, so a drawn weapon or the clip's phone is picked up. Sliders for the face's offset, turn and size, and a field of view of its own |
+
+Checks: `REDnode_surface_tests` (19: the turns, the corners in the entity's frame, the clip-space places, the deeper far edge drawn narrower, a narrower field of view drawing larger, faces behind the camera or through the near plane not drawn); the shader compiled offline with the Windows SDK's `fxc` (it is compiled at run time, where an error would switch off the overlay); the mock game (scratchpad `r67/run.sh`, 9: what reaches the plugin, a refused window and a missing entity, the clear, a second call replacing the first). Nothing is checked in the game yet.
+
+Unverified until the test: whether an item's entity follows the hand each frame (an attached item's transform may lag a frame or update only with its slot); the first-person view's own field of view for hands (question 4); how the face is turned in the phone's frame (the spike's sliders find it). Picture only, no input on the surface.
+
+### R67-1: test
+
+Needs REDnode 0.87.0 and the Surface spike in the game's apps folder. Turn on **Surface spike (R67-1)** in the launcher (F10). It asks for no permission.
+
+| Step | Do | Expect, and what to note |
+|---|---|---|
+| 1 | Load a save outdoors. In the spike's window, set **Follow** to **A suitcase in front of V**, press **Start**, then F10 to close | A suitcase 1.5 m in front of V, and the **EDGEphone test** page standing upright on it, its clock ticking. The page's own window is gone from the side of the screen. Walk round it: the page stays on the suitcase, in perspective, and is seen mirrored from behind |
+| 2 | Walk close and far, and look up and down | The page keeps its place and shape on the suitcase. Note any shaking or lag when you turn quickly |
+| 3 | F10. Set **Follow** to **V's right hand**. Close F10, draw a pistol, F10, press **Start** if it is not running | The page follows the pistol. Note whether it keeps up with the hand when V walks, aims and reloads, or trails a frame behind |
+| 4 | Move the sliders (F10 open; each change shows at once) until the page sits on the side of the pistol's slide | Note the slider values (the log's "the face" line has them). Say whether the page's size and corners match the gun at the edges of the screen as well as in the middle |
+| 5 | If the corners drift as the gun moves across the screen, try **Its own field of view** at 50, 60, 70 and 80 | Note which value keeps the page on the gun; 0 means the camera's own (question 4) |
+| 6 | Holster the weapon | The log says "Lost entity to follow" and the page goes; draw it again and the page comes back |
+| 7 | If you have REDcode's phone clip playing on V: Start with **V's right hand** while the clip plays | Whether the phone is followed from the moment it appears, and the slider values that put the page on its screen |
+| 8 | Switch on **Also draw the window flat**, then press **Stop** | The page shows on the side of the screen too; after Stop only there |
+| 9 | Turn off the spike in the launcher | The page is gone from the world |
+
+Claude reads the "Surfaces:" lines in `red4ext/logs/rednode-*.log` (cost a frame, why a face is not drawn) and the spike's lines in `rednode-mods.log`.
+
 ### Known limits and research items
 
 | Item | Notes |

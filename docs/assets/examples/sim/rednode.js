@@ -716,6 +716,14 @@ export const world = {
   async unload() {
     return 0;
   },
+  // #67: a window on a surface in the world. The preview has no 3D view: accepted and not drawn.
+  async surface(options) {
+    if (!options?.entity) throw new Error('world.surface needs the entity to follow (its id)');
+    return true;
+  },
+  async clearSurface() {
+    return false;
+  },
   // World pins (#43): kept and listed, not drawn (the preview has no 3D view). Distances are
   // from the simulated V; a pin on an entity stands where the preview spawned it.
   async pin(options) {

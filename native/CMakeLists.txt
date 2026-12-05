@@ -53,6 +53,7 @@ add_library(REDnode SHARED
   src/overlay/ink.cpp
   src/overlay/inkread.cpp
   src/overlay/pins.cpp
+  src/overlay/surfaces.cpp
   src/overlay/gamepad.cpp
   src/overlay/worldnodes.cpp
   src/overlay/weather.cpp
@@ -141,6 +142,9 @@ target_compile_options(REDswap_table_tests PRIVATE /W4 /utf-8)
 
 add_executable(REDnode_pins_tests tests/pins_test.cpp)
 target_compile_options(REDnode_pins_tests PRIVATE /W4 /utf-8)
+
+add_executable(REDnode_surface_tests tests/surface_test.cpp)
+target_compile_options(REDnode_surface_tests PRIVATE /W4 /utf-8)
 
 add_executable(REDnode_weather_tests tests/weather_test.cpp)
 target_compile_options(REDnode_weather_tests PRIVATE /W4 /utf-8)

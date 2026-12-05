@@ -1,0 +1,13 @@
+{
+  "id": "surface-spike",
+  "name": "Surface spike (R67-1)",
+  "version": "0.1.0",
+  "author": "Edgemodders",
+  "description": "The R67-1 spike for EDGEmobile's #67, route C: one of its windows drawn by the overlay as a picture on a rectangle that follows the item in V's hand (or a suitcase, or V), with sliders for the rectangle's place, turn and size and a field of view of its own, to see whether the phone in V's hand can be followed each frame and whether the first-person view's field of view throws the corners off.",
+  "main": "mod.mjs",
+  "open": false,
+  "permissions": [],
+  "requires": {
+    "rednode": ">=0.87.0"
+  }
+}

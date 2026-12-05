@@ -1197,6 +1197,7 @@ function checkSolo() {
   checkSounds();
   checkInk();
   checkPins();
+  checkSurfaces();
   if (keyView && !packageRunning(keyView)) endKeyView('the app stopped');
   for (const id of [...keyPanels]) if (!packageRunning(id)) keyPanels.delete(id);
   if (!soloOwner) return;
@@ -1852,6 +1853,7 @@ function connect() {
     if (startHold) log('Open at start is off: only HUD widgets show until the overlay is opened (F10)');
     for (const w of windows.values()) openInGame(w);
     pinsHost.resend();
+    if (surfaces.size) sendSurfaces();
     toAllPages({ event: 'link', connected: true });
     stateChanged();
   });
@@ -2439,6 +2441,8 @@ async function packageCallNow(id, method, params) {
   if (typeof method === 'string' && method.startsWith('weather.')) return weatherCall(id, method, params);
   // #47: V in a package's workspot, given back when the package stops (actorGone).
   if (method === 'actor.note') return noteActor(id, params);
+  // #67 (R67-1): a package's own window drawn as a picture on a surface in the world.
+  if (method === 'surface.set' || method === 'surface.clear') return surfaceCall(id, method, params);
   // World pins (#43): drawn by the overlay, so they change nothing in the game.
   if (method === 'pins.add') return pinsHost.add(id ?? null, params);
   if (method === 'pins.remove') return pinsHost.remove(id ?? null, params?.id);
@@ -3941,6 +3945,57 @@ function clearInk(id) {
   }
   if (!inkUsers.delete(id) || !connected) return;
   bridgeCall('ink.clear', { package: id }).catch(() => {});
+}
+
+// #67 (R67-1, experimental): a package's windows drawn as pictures on a surface in the world, a
+// rectangle held in an entity's frame (the phone in V's hand). Input stays with the window where it
+// is. Kept per package and window, cleared when the package stops; the plugin gets the whole list.
+const surfaces = new Map(); // `${package}\n${window key}` -> { pkg, key, spec }
+function surfaceCall(id, method, params) {
+  if (!id) throw new Error('world.surface is for packages');
+  const win = params?.window ? String(params.window) : null;
+  const key = win ? builtKey(id, win) : id;
+  const at = `${id}\n${key}`;
+  if (method === 'surface.clear') {
+    const had = surfaces.delete(at);
+    if (had) sendSurfaces();
+    return had;
+  }
+  if (!windowOfApp(key)) throw new Error(win ? `world.surface: this package has no open window "${win}"` : 'world.surface: this package has no open page window');
+  const entity = params?.entity?.hash ?? params?.entity;
+  if (!entity || !/^\d+$/.test(String(entity))) throw new Error('world.surface needs the entity to follow (its id)');
+  const nums = (v, n) => (Array.isArray(v) && v.length >= n && v.slice(0, n).every((x) => Number.isFinite(Number(x))) ? v.slice(0, n).map(Number) : undefined);
+  const spec = {
+    entity: String(entity),
+    offset: nums(params.offset, 3),
+    rotation: nums(params.rotation, 4),
+    euler: nums(params.euler, 3),
+    size: nums(params.size, 2),
+    fov: Number.isFinite(Number(params.fov)) && Number(params.fov) > 0 ? Number(params.fov) : undefined,
+    flat: params.flat === true,
+  };
+  const first = !surfaces.has(at);
+  surfaces.set(at, { pkg: id, key, spec });
+  if (first) log(`Surfaces: ${id} draws ${win ? `its window "${win}"` : 'its page'} on entity ${spec.entity}`);
+  sendSurfaces();
+  return true;
+}
+function sendSurfaces() {
+  const list = [];
+  for (const s of surfaces.values()) {
+    const w = windowOfApp(s.key);
+    if (w) list.push({ window: w.id, ...s.spec });
+  }
+  sendJson({ cmd: 'surface.set', surfaces: list });
+}
+function checkSurfaces() {
+  let changed = false;
+  for (const [at, s] of surfaces) {
+    if (packageRunning(s.pkg)) continue;
+    surfaces.delete(at);
+    changed = true;
+  }
+  if (changed) sendSurfaces();
 }
 
 // World pins (#43): a package's pins go when it stops, as its spawns do.

@@ -57,6 +57,11 @@ cbuffer Draw : register(b0)
     float nits;
     float alpha;   // the whole draw's opacity (world pins behind a wall are dimmed)
     float4 part;   // the part of the texture drawn: u0, v0, u1, v1 (0, 0, 1, 1 for all of it)
+    float4 qx;     // #67: a window on a surface in the world, when quad is 1: each corner's clip x,
+    float4 qy;     //      y and w (top left, top right, bottom left, bottom right); w per corner
+    float4 qw;     //      keeps the picture's perspective
+    float quad;
+    float3 pad;
 };
 Texture2D tex : register(t0);
 SamplerState smp : register(s0);
@@ -68,7 +73,15 @@ V vs(uint id : SV_VertexID)
     V o;
     o.uv = uv;
     o.tuv = lerp(part.xy, part.zw, uv);
-    o.pos = float4(lerp(rect.x, rect.z, uv.x), lerp(rect.y, rect.w, uv.y), 0, 1);
+    if (quad > 0.5)
+    {
+        float4 pick = float4(id == 0, id == 1, id == 2, id == 3);
+        o.pos = float4(dot(qx, pick), dot(qy, pick), 0, dot(qw, pick));
+    }
+    else
+    {
+        o.pos = float4(lerp(rect.x, rect.z, uv.x), lerp(rect.y, rect.w, uv.y), 0, 1);
+    }
     return o;
 }
 
@@ -144,7 +157,11 @@ struct Constants
     float nits;
     float alpha = 1;
     float part[4] = {0, 0, 1, 1};
+    float qx[4] = {}, qy[4] = {}, qw[4] = {}; // #67: a window on a surface (quad = 1)
+    float quad = 0;
+    float pad[3] = {};
 };
+static_assert(sizeof(Constants) == 28 * 4, "the shader's Draw buffer");
 
 using PresentFn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
 using Present1Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain1*, UINT, UINT, const DXGI_PRESENT_PARAMETERS*);
@@ -1193,6 +1210,7 @@ void ToNdc(float aX, float aY, float aW, float aH, float aScale, float aOut[4])
 void RenderFrame(IDXGISwapChain* aSwapChain);
 bool g_cursorDrawn = false; // RenderFrame drew the cursor this present
 std::vector<PinDraw> g_pinDraws; // this frame's world pins, kept to reuse its memory
+std::vector<SurfaceDraw> g_surfaceDraws; // #67: this frame's windows on surfaces
 
 // Times the overlay's CPU work on the present path.
 void Render(IDXGISwapChain* aSwapChain)
@@ -1378,11 +1396,40 @@ void RenderFrame(IDXGISwapChain* aSwapChain)
         }
     }
 
+    // #67 (R67-1): windows on a surface in the world, under every flat window, as pins are: the
+    // whole picture drawn onto the face's four corners. A window there is not drawn flat unless
+    // its surface asks for it ("flat"), even while its face is out of view.
+    CollectSurfaceDraws(g_surfaceDraws);
+    for (const auto& d : g_surfaceDraws)
+    {
+        if (!d.shown || std::none_of(views.begin(), views.end(), [&](const WindowView& v) { return v.id == d.window; }))
+            continue;
+        GpuWindow* w = FindGpu(d.window);
+        if (!w || !w->texReady)
+            continue;
+        c.kind = 0;
+        c.quad = 1;
+        for (int n = 0; n < 4; ++n)
+        {
+            c.qx[n] = d.x[n];
+            c.qy[n] = d.y[n];
+            c.qw[n] = d.w[n];
+        }
+        g.list->SetGraphicsRoot32BitConstants(0, sizeof(Constants) / 4, &c, 0);
+        g.list->SetGraphicsRootDescriptorTable(1, SrvGpu(w->srvIndex));
+        g.list->DrawInstanced(4, 1, 0, 0);
+        c.quad = 0;
+    }
+    auto onSurfaceOnly = [&](uint32_t aId) {
+        return std::any_of(g_surfaceDraws.begin(), g_surfaceDraws.end(),
+                           [&](const SurfaceDraw& d) { return d.window == aId && !d.flat; });
+    };
+
     // Windows, back to front. Their size comes from the frame, so a resize shows when the page repaints.
     for (const auto& v : views)
     {
         GpuWindow* w = FindGpu(v.id);
-        if (!w || !w->texReady || v.atlas)
+        if (!w || !w->texReady || v.atlas || onSurfaceOnly(v.id))
             continue;
         ToNdc(v.x, v.y, float(w->texWidth), float(w->texHeight), scale, c.rect);
         c.kind = 0;

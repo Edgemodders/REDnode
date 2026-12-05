@@ -537,6 +537,35 @@ export interface PinStyle {
   minScreenSize?: number;
 }
 
+/**
+ * What {@link world.surface} takes (#67, experimental): a rectangle held in an entity's own frame,
+ * such as the screen of the phone in V's hand, on which a window of this package is drawn.
+ */
+export interface SurfaceOptions {
+  /** The window to draw: a `ui.window`'s `id` in a Node mod. Leave it out for an overlay app's page. */
+  window?: string;
+  /** The entity whose frame holds the rectangle, such as the item in one of V's slots. */
+  entity: EntityId | string;
+  /** The rectangle's centre in the entity's frame, metres. Defaults to the entity's origin. */
+  offset?: [number, number, number];
+  /**
+   * The rectangle's turn in the entity's frame, degrees: yaw about +Z, then pitch about +X, then
+   * roll about +Y. Unturned, the picture faces the entity's -Y with its top towards +Z.
+   */
+  euler?: [number, number, number];
+  /** The same turn as a quaternion (i, j, k, r), in place of `euler`. */
+  rotation?: [number, number, number, number];
+  /** Width and height, metres. Defaults to 0.07 by 0.14, about a phone's screen. */
+  size?: [number, number];
+  /**
+   * A field of view of its own, degrees, in place of the camera's. The first-person view may draw
+   * V's arms and what V holds with a field of view of its own (unverified; the spike measures it).
+   */
+  fov?: number;
+  /** Also draw the window where it is on the screen. Off: only on the surface. */
+  flat?: boolean;
+}
+
 /** What {@link world.pin} takes (#43). */
 export interface PinOptions {
   /**
@@ -1075,6 +1104,31 @@ export const world = {
    */
   async pin(options: PinOptions): Promise<number> {
     return (await transport().call("pins.add", options)) as number;
+  },
+
+  /**
+   * Draws a window of this package as a picture on a rectangle in the world that follows an
+   * entity, each frame (#67, experimental). The overlay draws it, so nothing in the game covers it
+   * and the game does not light it; input stays with the window where it is on the screen. Call it
+   * again to change the rectangle or the entity; {@link world.clearSurface} ends it, and it ends
+   * when the package stops.
+   *
+   * @example
+   * // The page of window "screen" on whatever V holds in the right hand.
+   * const v = await api.GetPlayer(game.instance);
+   * const ts = await api.GameInstance.GetTransactionSystem(game.instance);
+   * const held = await ts.GetItemInSlot(v, "AttachmentSlots.WeaponRight");
+   * if (held) await world.surface({ window: "screen", entity: await held.GetEntityID(), offset: [0, 0, 0.05], size: [0.07, 0.14] });
+   */
+  async surface(options: SurfaceOptions): Promise<boolean> {
+    const { entity, ...rest } = options ?? ({} as SurfaceOptions);
+    if (!entity) throw new Error("world.surface needs the entity to follow (its id)");
+    return (await transport().call("surface.set", { ...rest, entity: idOf(entity) })) as boolean;
+  },
+
+  /** Ends {@link world.surface} for a window (`ui.window`'s `id`, or none for the page). */
+  async clearSurface(window?: string): Promise<boolean> {
+    return (await transport().call("surface.clear", { window })) as boolean;
   },
 
   /** Removes one of this package's pins. Answers false when there was none with that id. */
