@@ -1429,7 +1429,7 @@ void RenderFrame(IDXGISwapChain* aSwapChain)
     for (const auto& v : views)
     {
         GpuWindow* w = FindGpu(v.id);
-        if (!w || !w->texReady || v.atlas || onSurfaceOnly(v.id))
+        if (!w || !w->texReady || v.atlas || v.surfaceOnly || onSurfaceOnly(v.id))
             continue;
         ToNdc(v.x, v.y, float(w->texWidth), float(w->texHeight), scale, c.rect);
         c.kind = 0;

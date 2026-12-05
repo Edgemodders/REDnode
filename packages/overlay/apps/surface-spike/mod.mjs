@@ -13,7 +13,8 @@
 
 import { api, game, ui, world } from 'rednode';
 
-const SUITCASE = 'base\\gameplay\\loot\\containers\\common_suitcases\\appearances\\suitcase_small_placeholder.ent';
+// 0.1.1: the game's own suitcase; 0.1.0's suitcase_small_placeholder.ent has no mesh, so nothing showed.
+const SUITCASE = 'base\\gameplay\\loot\\containers\\common_suitcases\\common_suitcase_small.ent';
 const FOLLOW = [
   ['right', "V's right hand (AttachmentSlots.WeaponRight)"],
   ['left', "V's left hand (AttachmentSlots.WeaponLeft)"],

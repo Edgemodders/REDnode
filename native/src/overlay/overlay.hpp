@@ -87,6 +87,7 @@ struct WindowView // what the compositor needs, back to front
     float x, y;             // reference pixels, top-left
     uint32_t width, height; // page pixels
     bool atlas = false;     // never drawn itself: pins (#43) draw parts of it
+    bool surfaceOnly = false; // listed in passive mode only for its surface (#67): not drawn flat
 };
 // The changed part of a window's image, ready to upload.
 struct WindowFrame
@@ -387,6 +388,8 @@ struct SurfaceDraw
 bool HandleSurfaceCommand(const std::string& aJson);
 void UpdateSurfaces(uint64_t aFrame);
 void CollectSurfaceDraws(std::vector<SurfaceDraw>& aOut);
+// The windows on a surface: shown in passive mode like the HUD, as pins are (0.87.1).
+std::vector<uint32_t> SurfaceWindows();
 void ClearSurfaces();
 } // namespace detail
 namespace pins

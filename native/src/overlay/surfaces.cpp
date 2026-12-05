@@ -202,6 +202,15 @@ void CollectSurfaceDraws(std::vector<SurfaceDraw>& aOut)
     }
 }
 
+std::vector<uint32_t> SurfaceWindows()
+{
+    std::vector<uint32_t> out;
+    std::scoped_lock lock(g_mutex);
+    for (const auto& s : g_list)
+        out.push_back(s.window);
+    return out;
+}
+
 void ClearSurfaces()
 {
     std::scoped_lock lock(g_mutex);

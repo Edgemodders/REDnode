@@ -1270,6 +1270,37 @@ Needs REDnode 0.87.0 and the Surface spike in the game's apps folder. Turn on **
 
 Claude reads the "Surfaces:" lines in `red4ext/logs/rednode-*.log` (cost a frame, why a face is not drawn) and the spike's lines in `rednode-mods.log`.
 
+### R67-1 test: first run (2026-12-05, dev PC, REDnode 0.87.0)
+
+The owner's report and the logs (14:09 to 14:13):
+
+| Step | Result |
+|---|---|
+| 1, 2 | Partly. The page drew on its place every frame (350 of 350 frames shown, 15 us a frame), low near the bottom of the screen, but **no suitcase showed**: the spike spawned `suitcase_small_placeholder.ent`, a 453-byte entity with no mesh. The spike's fault, not REDnode's |
+| 3 | Passed **with F10 open only**: the page followed the pistol (`gameweaponObject` in `WeaponRight`), and was gone once F10 closed. Cause: in passive mode the plugin lists only HUD windows, and the surface draw skipped a window not in that list. Not intended: a surface is part of the world, as pins are |
+| 4, 5 | Sliders moved; the face settled at offset 0.06, 0.22, 0.05 and size 7 x 14 cm; **Its own field of view** tried at 53 |
+| 6 | Passed: "Lost entity to follow (right): nothing in that slot" at each holster, followed again when drawn |
+| 7 to 9 | Not reported |
+
+Cost: 14.3 to 15.9 us a frame for the camera and one transform read.
+
+### R67-1: fixes (REDnode 0.87.1, Surface spike 0.1.1)
+
+| Part | Change |
+|---|---|
+| Plugin (`SnapshotWindows` in windows.cpp, `SurfaceWindows` in surfaces.cpp) | A window on a surface stays listed in passive mode, marked `surfaceOnly`: it is drawn on its surface while F10 is closed, never flat. It still hides in the overlay's hidden mode and with its `hideWith` game screens. Unit test in `windows_test.cpp` |
+| Surface spike 0.1.1 | Spawns the game's own `common_suitcase_small.ent` |
+
+### R67-1: retest (0.87.1)
+
+| Step | Do | Expect, and what to note |
+|---|---|---|
+| 1 | Load a save outdoors. F10: in the Surface spike, **Stop** if it runs, **Remove the suitcase**, set **Follow** to **A suitcase in front of V**, press **Start**, then F10 to close | A suitcase 1.5 m in front of V with the page on it, still there with F10 closed. Note where the page sits against the suitcase (the sliders move it) |
+| 2 | F10, **Follow**: **V's right hand**, **Start**, close F10, draw a pistol | The page follows the pistol with F10 closed |
+| 3 | Walk, aim and reload | Note whether the page keeps up with the gun or trails a frame behind |
+| 4 | Look at the page near the edges of the screen with **Its own field of view** at 0, then at 50, 60, 70, 80 | Which value keeps the page on the gun's side at the edges |
+| 5 | Steps 7 to 9 of the first test (the phone clip if you have it, **Also draw the window flat** then **Stop**, turning the spike off) | As written there |
+
 ### Known limits and research items
 
 | Item | Notes |

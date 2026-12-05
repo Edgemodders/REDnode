@@ -55,6 +55,11 @@ uint32_t PinAt(float, float)
 {
     return 0; // no world pins here (pins.cpp, #43)
 }
+std::vector<uint32_t> g_surfaceWindows;
+std::vector<uint32_t> SurfaceWindows()
+{
+    return g_surfaceWindows; // surfaces.cpp: windows on a surface in the world (#67)
+}
 bool g_clickAwayHides = false;
 bool ClickAwayHides()
 {
@@ -244,6 +249,13 @@ int main()
     Check(View(5).id == 0, "a window not pinned to the HUD is hidden during gameplay");
     SetMode(Mode::Interactive);
     Check(View(5).id == 5, "and shown while the player interacts");
+    Check(!View(5).surfaceOnly, "an open window is drawn flat while the player interacts");
+    g_surfaceWindows = {5};
+    SetMode(Mode::Passive);
+    Check(View(5).id == 5 && View(5).surfaceOnly, "a window on a surface (#67) stays in the world during gameplay, not flat");
+    SetMode(Mode::Hidden);
+    g_surfaceWindows.clear();
+    SetMode(Mode::Interactive);
     HandleWindowCommand(R"({"cmd":"window.hud","window":5,"onHud":true})");
     SetMode(Mode::Passive);
     Check(View(5).id == 5, "pinned to the HUD, it stays during gameplay");

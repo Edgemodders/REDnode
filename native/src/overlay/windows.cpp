@@ -769,6 +769,9 @@ void CloseAllWindows()
 
 std::vector<WindowView> SnapshotWindows()
 {
+    // A window on a surface in the world (#67) shows there in passive mode too, as pins do; its
+    // flat copy only where the window itself would show. Read before the windows' lock.
+    const std::vector<uint32_t> onSurface = SurfaceWindows();
     std::scoped_lock lock(g_mutex);
     std::vector<WindowView> out;
     out.reserve(g_windows.size());
@@ -776,8 +779,12 @@ std::vector<WindowView> SnapshotWindows()
     const bool passive = GetMode() == Mode::Passive;
     for (const auto& w : g_windows)
     {
-        if (w.placed && !w.hidden && !(w.hideWith & state) && (w.onHud || !passive))
+        if (!w.placed || w.hidden || (w.hideWith & state))
+            continue;
+        if (w.onHud || !passive)
             out.push_back({w.id, w.x, w.y, w.width, w.height, w.atlas});
+        else if (std::find(onSurface.begin(), onSurface.end(), w.id) != onSurface.end())
+            out.push_back({w.id, w.x, w.y, w.width, w.height, w.atlas, true});
     }
     return out;
 }
