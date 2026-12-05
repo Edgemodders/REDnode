@@ -736,7 +736,7 @@ Read from the game's own node on the way (`tools/game-matrices.mjs`): a piece's 
 
 ### F1 test
 
-1. Does the game start and the save load? (488 road pieces and 2,956 boxes are new.)
+1. Does the game start and the save load? (487 road pieces and 2,956 boxes are new.)
 2. Travel to the pier, then go to Salisbury Road with the Console (the pier has no road in this build): `await game.player.teleport({ x: -11073, y: -137, z: 41 })`. Are there roads round V, where the map's flat roads are, and do the pieces meet each other along a street?
 3. Walk along one. Does the road type fit the street (lanes, width between the buildings)?
 4. At a junction: does the side road stop at the main road's edge, with a gap no wider than the main road?
