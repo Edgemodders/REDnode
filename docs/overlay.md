@@ -1207,9 +1207,9 @@ The player's path then is: install RED4ext and REDnode, add any REDnode apps, la
 | Colors | Match the game's palette. In HDR, match the game HUD's brightness (O7) | |
 | Sound | Play UI sounds through the game's audio system with a bridge call, so they mix with the game | Unverified |
 
-### A window's page on a mesh (#67): research plan (proposed)
+### A window's page on a mesh (#67): research plan (agreed)
 
-EDGEmobile's #67 (2026-12-02) asks for a window's page drawn on the screen of the phone in V's hand during REDcode's phone clip. The issue asks for an investigation before any API is decided. This plan is proposed and needs the owner's agreement before anything is built.
+EDGEmobile's #67 (2026-12-02) asks for a window's page drawn on the screen of the phone in V's hand during REDcode's phone clip. The issue asks for an investigation before any API is decided. **The owner agreed this plan on 2026-12-04**, and said route C (drawn by the overlay, so V's thumb cannot cover the screen) is enough for EDGEphone's first release (both replies on EDGEweb's Overnight Results page). So R67-1 comes first; R67-0 and R67-2 are for a later release, where the thumb and the game's light matter.
 
 **What the 2.5 type dump shows** (read from `gameapi/2.5/rtti.json` on 2026-12-02 with no game running; nothing below has been tried):
 
@@ -1234,7 +1234,7 @@ EDGEmobile's #67 (2026-12-02) asks for a window's page drawn on the screen of th
 2. **R67-1, an in-game spike of route C.** Draw a test window warped to the phone in V's hand. This answers questions 3 and 4: finding the item in V's hand each frame, and whether the first-person camera's own field of view throws the corners off.
 3. **R67-2, a spike of route A or B,** chosen from what R67-0 finds.
 
-**Open:** whether route C's lack of occlusion is acceptable for a first release of EDGEphone.
+**Decided (2026-12-04):** route C's lack of occlusion is acceptable for EDGEphone's first release. Next: R67-1, after the move that holds (#50) is built (done: Scene spike 0.2.0).
 
 ### Known limits and research items
 
