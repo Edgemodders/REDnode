@@ -570,6 +570,23 @@ const holdRun = (route) =>
     return `${lastHeld ? 'HELD' : 'did not hold'}: stop ${out.toFixed(0)} ms, settle ${settle} ms, move ${(performance.now() - tm).toFixed(0)} ms in all${playAgain ? `, play ${back.toFixed(0)} ms` : ''}. Say whether he ends a step aside and turned, and whether there was a T pose, a slide or a pause`;
   });
 
+// world.move as REDnode 0.88.0 has it for a person: one call, no stop or play by the spike.
+// REDnode leaves the workspot, sends the AI's teleport and plays the workspot again on the
+// entry last jumped to.
+const moveAsIs = () =>
+  step('A move that holds: world.move as it is (0.88.0)', async () => {
+    const e = await entityOf(walker, 'walker');
+    const aimed = await aimAside(e);
+    const was = await inWorkspot(e);
+    const t0 = performance.now();
+    const answer = await world.move(walker.id, aimed.position, undefined, aimed.yaw);
+    const ms = performance.now() - t0;
+    say(`  world.move answered ${answer} after ${ms.toFixed(0)} ms (was in the workspot: ${was}); then ${await nearAim(aimed)}`);
+    await wait(2000);
+    say(`  2 s later: ${await nearAim(aimed)}`);
+    return `${lastHeld ? 'HELD' : 'did not hold'} in ${ms.toFixed(0)} ms. Say whether he ends a step aside and turned, plays the same pose as before (stand or crossed), and whether there was a T pose, a slide or a pause`;
+  });
+
 // ---- 4. Directing a person through a device ----------------------------------------------
 
 // Spawns a bare device at the person's feet, facing their way, carrying the workspot, and plays it
@@ -795,6 +812,7 @@ ui.window({
       ui.button('world.move', () => holdRun('move')),
       ui.button('Respawn there', () => holdRun('respawn'), { variant: 'ghost' }),
     ),
+    ui.row(ui.button('world.move as it is (0.88.0)', moveAsIs)),
     log,
   ],
 });

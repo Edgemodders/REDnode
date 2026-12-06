@@ -18,6 +18,10 @@ How to keep it:
 - **Test sessions for assistants** (#57: https://github.com/Edgemodders/REDnode/issues/57): an assistant such as Claude Code can ask, with the MCP tool `test_session_start`, to run a test in your game. REDnode's new **Test session** window shows which assistant, for how long (up to 60 minutes) and why, with Allow and Deny. While a session runs, that assistant's `test_call` runs REDnode's tools that change the game (loading a save, moving V, spawning, game calls and the rest) without asking you each time. The launcher shows a red TEST line with the time left and **End**. The session also ends at its time, when the assistant's sign-in is revoked, and when the game closes. Outside a session, those tools ask as before.
 - **A window on a surface in the world** (experimental, #67: https://github.com/Edgemodders/REDnode/issues/67): `world.surface({ window, entity, offset, euler, size, fov })` draws one of a mod's windows as a picture on a rectangle that follows an entity each frame, such as the phone in V's hand, with perspective; `world.clearSurface` ends it, and it ends when the mod stops. The overlay draws it, so nothing in the game covers it, and input stays with the window where it is on the screen. It shows while the overlay is closed with F10, as pins do, and hides in the overlay's hidden mode.
 
+### Changed
+
+- **`world.move` on a person** (#50: https://github.com/Edgemodders/REDnode/issues/50): a person your mod spawned is now moved by their AI's own teleport, as the game's quests move people. Before, the move answered true and the person's AI put them back where they were. A person in a workspot leaves it, is moved and plays it again at the new place, on the entry `world.jumpWorkspot` last moved them to. The call answers once the person stands there, which takes as long as leaving the workspot (about 1 to 4 s), so move a person when a drag ends; a move asked for while one runs replaces its place. Props and other entities move as before.
+
 ## 0.84.0 (2026-12-01)
 
 <!-- nexus

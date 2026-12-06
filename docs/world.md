@@ -2819,7 +2819,30 @@ What it decides:
 - The respawn holds too, at about 0.7 s out of the world: kept as the fallback.
 - The brief T pose when the workspot starts again is #46c (the blend at a workspot's start), not the move.
 
-Next: `world.move` on a person (spawned with `npc`) sends the AI's teleport and, when the person plays a written workspot, stops it and plays it again at the new place. Agree it with the owner, then build it for EDGEdirector's Adjust (#50).
+Next: `world.move` on a person (spawned with `npc`) sends the AI's teleport and, when the person plays a written workspot, stops it and plays it again at the new place. Agreed with the owner the same day and built in REDnode 0.88.0 (below).
+
+### world.move on a person: built (REDnode 0.88.0)
+
+| Part | What it does |
+|---|---|
+| `world.move` in `packages/rednode/src/world.ts` | For a person this package spawned (a `Character.` record, or `npc`), `movePerson`: leaves a running workspot with the fast exit (waits up to 10 s, then the game's own stop), sends `AITeleportCommand { position, rotation, doNavTest: false }` through the AI component and waits for its state (3 s), falls back to the plain move (Codeware's `SetWorldTransform`) if the command fails, keeps the new place for respawns, and plays the workspot again, jumping to the entry `world.jumpWorkspot` last gave. The hold command is left alone (the test: it does not undo the move). Props and other entities move as before |
+| Moves during a move | One move at a time per person: a call made while one runs replaces its place and gets the same answer, so a drag's last place wins and the workspot is left and played once |
+| Scene spike 0.2.1 | **world.move as it is (0.88.0)** in section 6: one `world.move` call, no stop or play by the spike |
+
+Stand-in check: scratchpad `mv50/check.mjs` (24: the teleport's place and yaw, no plain move for a person, the order exit, teleport, play, back on the jumped entry, three moves during a move giving one exit and one play with the last place, the fallback, a prop's plain move, a person gone). The spike's own check (`hold/check.mjs`, 8) still passes.
+
+### world.move on a person: test
+
+Needs REDnode 0.88.0 and Scene spike 0.2.1. Turn on the spike in the launcher (F10) with its **bridge** and **archives** permissions allowed, and load a save outdoors on open ground.
+
+| Step | Do | Expect |
+|---|---|---|
+| 1 | Press **Write the workspots**, then **Spawn the walker**, then **Play the workspot here** | A man stands 3 m in front of V |
+| 2 | Press **crossed** (the walker's row in section 2) | He crosses his arms |
+| 3 | Press **world.move as it is (0.88.0)** (section 6) | He leaves the workspot, moves a step aside turned a quarter, and crosses his arms again there. The log line says HELD. Say whether there was a T pose, a slide or a pause |
+| 4 | Press **stand**, then **world.move as it is (0.88.0)** again | As step 3, standing with his arms at his sides at the end |
+| 5 | Press **world.move as it is (0.88.0)** once more, right away | As step 4 |
+| 6 | Press **Remove everything** | The walker and his device are gone |
 
 ## Scene format 3 read (#51 step 1; 0.74.0)
 

@@ -1308,6 +1308,15 @@ Section 6 of the Scene spike (0.2.0), for EDGEdirector's Adjust: four ways to mo
 | Stand-in `rednode`, by script, night of 2026-12-05, main 0fc2ca2, EDGEweb's session | **As expected**: 8 PASS, 0 FAIL (`node --import ./hooks.mjs check.mjs <REDnode>/packages/overlay/apps/scene-spike/mod.mjs` in scratchpad `hold`) |
 | 2026-12-06, REDnode 0.87.1, Scene spike 0.2.0, by the owner, dev PC | **Pass** (all 8 steps): the AI's teleport (`AITeleportCommand`) HELD with a 1 s wait, with none, and with the hold kept (under 200 ms, 0.00 m and 0° off); the respawn HELD (about 0.7 s out of the world); the game's teleport and `world.move` did not (`world.move` turned him for a moment, then the game put him back). A brief T pose each time the workspot started again (#46c). Details: [world.md](world.md#a-move-that-holds-results-2026-12-06-dev-pc-rednode-0871-scene-spike-020), "A move that holds: results" |
 
+## world.move on a person (#50, 0.88.0)
+
+`world.move` on a person a package spawned sends the AI's own teleport and plays a running workspot again at the new place, on the last jumped entry (the route the "A move that holds" test found). Scene spike 0.2.1's **world.move as it is (0.88.0)**. Steps: [docs/world.md, "world.move on a person: test"](world.md#worldmove-on-a-person-test).
+
+| Run | Result |
+|---|---|
+| Stand-in `rednode` transport, 2026-12-06, by Claude | **Pass**: 24 checks (scratchpad `mv50/check.mjs`, `node check.mjs <REDnode>/packages/rednode/dist`) |
+| Game | Not run |
+
 ## Bones (#62, 0.76.0, 0.76.1)
 
 `world.bones` and MCP `world_bones` read the live pose of an entity's animated components: the body's rig and the deformation helpers, local and model space, from a static reading of 2.5's exe. Steps: [docs/world.md, "Bones test"](world.md#bones-test).

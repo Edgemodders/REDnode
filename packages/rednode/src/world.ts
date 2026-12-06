@@ -844,6 +844,89 @@ async function playerRef(): Promise<Calls> {
 }
 const workspotSystem = async () => (await api.GameInstance.GetWorkspotSystem(game.instance)) as unknown as Calls;
 
+// ---- #50: moving a person --------------------------------------------------------------
+// A spawned person is held in place by their AI: Codeware's SetWorldTransform and the game's
+// TeleportationFacility move the body for a moment and the AI puts it back. The AI's own
+// teleport command, as quests move people, holds (the 2026-12-06 test: under 200 ms, no wait
+// after the workspot's stop, the hold command kept). A person in a workspot leaves it first and
+// plays it again at the new place, on the entry last jumped to.
+
+const MOVE_EXIT_MS = 10000;
+const MOVE_COMMAND_MS = 3000;
+const lastJump = new Map<string, string | number>();
+
+interface PersonMove {
+  aim: { position: WorldPoint; turn: WorldRotation };
+  done: Promise<boolean>;
+}
+const personMoves = new Map<string, PersonMove>();
+
+// The yaw, in degrees, of a rotation (Z up).
+function yawOf(q: WorldRotation): number {
+  const siny = 2 * (q.r * q.k + q.i * q.j);
+  const cosy = 1 - 2 * (q.j * q.j + q.k * q.k);
+  return (Math.atan2(siny, cosy) * 180) / Math.PI;
+}
+
+async function aiTeleport(person: Calls, position: WorldPoint, turn: WorldRotation): Promise<boolean> {
+  const ai = (await person.GetAIControllerComponent().catch(() => null)) as Calls | null;
+  if (!ai) return false;
+  const cmd = await api.$new("AITeleportCommand", { position: vector(position), rotation: yawOf(turn), doNavTest: false });
+  await ai.SendCommand(cmd);
+  for (const until = Date.now() + MOVE_COMMAND_MS; Date.now() < until; ) {
+    const state = String(await ai.GetCommandState(cmd).catch(() => ""));
+    if (/Success/.test(state)) return true;
+    if (/Failure|Cancelled|Interrupted/.test(state)) return false;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return false;
+}
+
+// One move at a time per person; a move asked for while one runs replaces its aim, so a drag's
+// last place wins and the workspot is left and played again once.
+function movePerson(entry: SpawnedEntry, position: WorldPoint, turn: WorldRotation): Promise<boolean> {
+  const key = entry.id.hash;
+  const running = personMoves.get(key);
+  if (running) {
+    running.aim = { position, turn };
+    return running.done;
+  }
+  const job: PersonMove = { aim: { position, turn }, done: Promise.resolve(false) };
+  personMoves.set(key, job);
+  job.done = (async () => {
+    try {
+      const person = (await world.entity(entry.id)) as unknown as Calls | null;
+      if (!person) return false;
+      const ws = await workspotSystem();
+      const inWorkspot = async () => (await ws.IsActorInWorkspot(person).catch(() => false)) === true;
+      const was = await inWorkspot();
+      if (was) {
+        await ws.SendFastExitSignal(person, { X: 0, Y: 0, Z: 0 }, false, true, false, false).catch(() => {});
+        for (const until = Date.now() + MOVE_EXIT_MS; Date.now() < until && (await inWorkspot()); ) {
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        if (await inWorkspot()) await ws.StopNpcInWorkspot(person).catch(() => {});
+      }
+      let moved = false;
+      let aim: PersonMove["aim"] | null = null;
+      while (aim !== job.aim) {
+        aim = job.aim;
+        moved = await aiTeleport(person, aim.position, aim.turn);
+        if (!moved) moved = (await script("Move", entry.id, vector(aim.position), aim.turn)) === true;
+      }
+      if (moved && aim) entry.options = { ...entry.options, position: { ...aim.position }, orientation: aim.turn, yaw: undefined };
+      if (was && entry.options.workspot) {
+        const to = lastJump.get(key);
+        await world.useWorkspot(entry.id, to === undefined ? {} : { entry: to }).catch(() => undefined);
+      }
+      return moved;
+    } finally {
+      personMoves.delete(key);
+    }
+  })();
+  return job.done;
+}
+
 // The scene tier as the game's quest nodes set it: a SceneTier holding the tier's data, put in
 // V's state machine as its permanent "SceneTier" parameter (read by the PSM's SceneTier states).
 async function setSceneTier(v: Calls, tier: number): Promise<void> {
@@ -1455,6 +1538,7 @@ export const world = {
     const known = typeof to === "string" && path ? writtenEntries(path)?.get(to) : undefined;
     if (typeof to === "number" || known) await ws.SendJumpCommandEnt(person, typeof to === "number" ? to : known!.entry, instant);
     else await ws.SendJumpToAnimEnt(person, to, instant);
+    if (!you) lastJump.set(hash, to);
     return true;
   },
 
@@ -1726,9 +1810,27 @@ export const world = {
    * Places an entity. Cheap enough for once a frame, while the player drags it. For this
    * package's own spawns it also keeps the new place, so a respawn after an archive swap
    * puts the entity where it was moved to.
+   *
+   * **A person this package spawned** (#50) is moved by their AI's own teleport, as quests move
+   * people, since their AI puts them back after any other move. In a workspot, they leave it
+   * (the fast exit), are moved, and play it again at the new place, on the entry
+   * {@link world.jumpWorkspot} last moved them to. That takes as long as leaving the workspot
+   * (about 0.7 to 4 s in the test, with a brief T pose as it starts again, #46c), so move a
+   * person when a drag ends, not on every frame; a move asked for while one runs replaces its
+   * place, so the last one wins. The answer comes when the person stands at the new place.
+   *
+   * @example
+   * ```ts
+   * const { id } = await world.spawn({ record: "Character.CitizenRichMale", position, workspot });
+   * await world.useWorkspot(id);
+   * // later: a step aside, a quarter turn; the workspot plays again there
+   * await world.move(id, { x: position.x + 1, y: position.y, z: position.z }, undefined, 90);
+   * ```
    */
   async move(id: EntityId | string, position: WorldPoint, orientation?: WorldRotation, yaw?: number): Promise<boolean> {
     const turn = rotation(orientation, yaw);
+    const own = mine.get(idOf(id).hash);
+    if (own && isPerson(own.options)) return movePerson(own, position, turn);
     const moved = (await script("Move", idOf(id), vector(position), turn)) === true;
     const entry = moved ? mine.get(idOf(id).hash) : undefined;
     if (entry) entry.options = { ...entry.options, position: { ...position }, orientation: turn, yaw: undefined };
@@ -1741,6 +1843,7 @@ export const world = {
     if (pin !== undefined) await world.unpin(pin).catch(() => false);
     mine.delete(idOf(id).hash);
     unsettled.delete(idOf(id).hash);
+    lastJump.delete(idOf(id).hash);
     return (await script("Delete", idOf(id))) === true;
   },
 
