@@ -2790,7 +2790,7 @@ Needs REDnode 0.73.1 or later and Scene spike 0.2.0 in the game's apps folder. T
 |---|---|---|
 | 1 | Press **Write the workspots**, then **Spawn the walker**, then **Play the workspot here** | A man stands 3 m in front of V |
 | 2 | In section 6, leave **Wait after the stop** at 1 s and both switches on. Press **The AI's teleport**. Wait for the line that ends with "Say whether" (about 4 to 6 s) | He leaves the workspot, ends a step to the side turned a quarter, and stands again. Say whether he moved, whether he stayed there, and whether there was a T pose, a slide or a pause. The log line says HELD or did not hold |
-| 3 | Press **Play the workspot here** if he is not standing in it, then **The game's teleport** | As step 2 |
+| 3 | Press **The game's teleport** (press **Play the workspot here** first if he is not standing in the workspot) | As step 2 |
 | 4 | **Play the workspot here**, then **world.move** | As step 2 |
 | 5 | **Play the workspot here**, then **Respawn there** | He goes and comes back a step aside. Say whether you saw him vanish, and for how long |
 | 6 | For the first route that held, run it again with **Wait after the stop** set to None | Whether it still holds without the wait |
@@ -2798,6 +2798,28 @@ Needs REDnode 0.73.1 or later and Scene spike 0.2.0 in the game's apps folder. T
 | 8 | Press **Remove everything** | The walker and his device are gone |
 
 Report which routes said HELD, and anything seen on screen. Claude reads the log lines from `red4ext/logs/rednode-mods.log`.
+
+### A move that holds: results (2026-12-06, dev PC, REDnode 0.87.1, Scene spike 0.2.0)
+
+**Passed: the AI's own teleport holds, with no wait and with the hold kept.** Every move aimed 1 m aside with a quarter turn; the log reads the walker 0.3 s after the move and 2 s after the workspot plays again.
+
+| Step | Route, settings | Log | Seen |
+|---|---|---|---|
+| 2 | The AI's teleport, wait 1 s, hold cancelled | **HELD**: `AITeleportCommand` Success after 182 ms; 0.00 m and 0° off; in the workspot again after 217 ms, still there 2 s later | He moved aside and turned, a brief T pose as the workspot started again |
+| 3 | The game's teleport, wait 1 s | did not hold: 1.00 m and 90° off, at 0.3 s and 2 s later | Not reported |
+| 4 | world.move, wait 1 s (run twice) | did not hold: 1.00 m and 90° off; `world.move` answered true | He turned round where he stood, a brief T pose, turned back and played the workspot: the move reaches the body for a moment and the game puts it back within 0.3 s |
+| 5 | Respawn there, wait 1 s | **HELD**: back in the world after 695 ms, 0.00 m and 0° off | He moved and played the workspot |
+| 6 | The AI's teleport, no wait | **HELD**: Success after 185 ms, 0.00 m and 0° off | As step 2 |
+| 7 | The AI's teleport, no wait, hold kept | **HELD**: Success after 175 ms, 0.00 m and 0° off; the hold command did not undo the move | As step 2 |
+| 8 | Remove everything | 1 removed | |
+
+What it decides:
+- A person's move is `AITeleportCommand { position, rotation, doNavTest: false }` through their AI component, right after the workspot stops: no wait, no cancel of the hold. Leaving the workspot (about 0.7 to 4 s with the fast exit, varying) is most of the time; the teleport itself answers in under 200 ms.
+- `TeleportationFacility.Teleport` and Codeware's `SetWorldTransform` do not move a spawned person held by the AI.
+- The respawn holds too, at about 0.7 s out of the world: kept as the fallback.
+- The brief T pose when the workspot starts again is #46c (the blend at a workspot's start), not the move.
+
+Next: `world.move` on a person (spawned with `npc`) sends the AI's teleport and, when the person plays a written workspot, stops it and plays it again at the new place. Agree it with the owner, then build it for EDGEdirector's Adjust (#50).
 
 ## Scene format 3 read (#51 step 1; 0.74.0)
 
