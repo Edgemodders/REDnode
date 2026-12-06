@@ -1296,7 +1296,7 @@ The Surface spike (0.1.0, REDnode 0.87.0): one of its windows drawn by the overl
 | Unit test, shader and mock game, 2026-12-05, REDnode 0.87.0, by Claude | **Pass**: `REDnode_surface_tests` 19; the overlay's shader compiled with `fxc` for both stages; the mock game (scratchpad `r67/run.sh`) 9: `surface.set` reaches the plugin with the package's own window, the entity as text, offset, turn, size, field of view and flat; a window the package does not have and a missing entity refused; the clear sends an empty list |
 | 2026-12-05, REDnode 0.87.0, by the owner, dev PC | **Partly run, two faults.** The page follows the pistol and a holster loses it (steps 3, 4, 6), at about 15 us a frame; but it showed only with F10 open (the plugin dropped non-HUD windows in passive mode), and no suitcase showed (the spike spawned a placeholder with no mesh). Steps 7 to 9 passed. Fixed in REDnode 0.87.1 and Surface spike 0.1.1; retest steps in [overlay.md](overlay.md#r67-1-retest-0871), "R67-1: retest (0.87.1)" |
 | 2026-12-05, REDnode 0.87.1, Surface spike 0.1.1, by the owner, dev PC | **Pass for REDnode, the spike's suitcase failed** (retest steps 1 to 4): the page holds its place and stays on the pistol with F10 closed; the loot container spawned but again showed no mesh (Surface spike 0.1.2 spawns the suitcase's mesh instead, and it showed with the page on its front the same day: **Pass**). The field of view for step 4 not reported. Following V showed the page mirrored: the spike's preset turned it away from V, fixed in Surface spike 0.1.2. Details: [overlay.md](overlay.md#r67-1-retest-results-2026-12-05-dev-pc-rednode-0871), "R67-1 retest: results" |
-| Game | Not run |
+| Native tests and mock game, by script, night of 2026-12-05, main 0fc2ca2 (REDnode 0.87.1), EDGEweb's session | **As expected**: `REDnode_surface_tests` 19 passed; `REDnode_tests` 76 with 0 failures, including "a window on a surface (#67) stays in the world during gameplay, not flat"; every other `REDnode_*_tests` and `REDswap_table_tests` exit 0; the mock game (scratchpad `r67/run.sh`) 9 PASS, 0 FAIL. A regression run, not a hand test |
 
 ## A move that holds (#50)
 
@@ -1305,6 +1305,7 @@ Section 6 of the Scene spike (0.2.0), for EDGEdirector's Adjust: four ways to mo
 | Run | Result |
 |---|---|
 | Stand-in `rednode`, 2026-12-04, Scene spike 0.2.0, by Claude | **Pass**: 8 checks (scratchpad `hold/check.mjs`): each route runs with no failure line, stops the workspot, cancels and gives back the hold, and is judged HELD from the stand-in's place and facing |
+| Stand-in `rednode`, by script, night of 2026-12-05, main 0fc2ca2, EDGEweb's session | **As expected**: 8 PASS, 0 FAIL (`node --import ./hooks.mjs check.mjs <REDnode>/packages/overlay/apps/scene-spike/mod.mjs` in scratchpad `hold`) |
 | Game | Not run |
 
 ## Bones (#62, 0.76.0, 0.76.1)
@@ -1519,6 +1520,7 @@ Every player app's title bar offers **Edit in Mod Editor** when the Mod Editor i
 | Run | Result |
 |---|---|
 | Mock game, dev host and packaged 0.85.0 host, 2026-12-01, by Claude | **Pass**: 16 checks each (scratchpad `te/run.sh`): the item on an installed page app and its copy, none on the Mod Manager or the Mod Editor, the action refused for the Mod Manager, the copy made with no question and opened, one copy only; ME1's 24 checks pass as before (the Mod Manager's Edit still asks) |
+| Mock game, dev host, by script, night of 2026-12-05, main 0fc2ca2, EDGEweb's session | **As expected**: 16 PASS, 0 FAIL. The script then named the real game folder in `--game` (read only); since the same night it names a stand-in folder (scratchpad `fakegame`), and the 16 checks pass with it (Claude) |
 | In the game | Not run |
 
 ## Test sessions (#57 step 2, REDnode 0.86.0)
@@ -1528,6 +1530,7 @@ An assistant asks with `test_session_start`; the player allows it in REDnode's T
 | Run | Result |
 |---|---|
 | Mock game, dev host and packaged 0.86.0 host, 2026-12-02, by Claude | **Pass**: 29 checks each (scratchpad `s2b/run.sh`, two packages as two assistants, the Test session window and the launcher driven through DevTools): the three tools listed with no ask flag while the covered tools keep it; `test_call` refused with no session, for a read tool, for `mod_call` and an unknown tool; the window names the assistant, minutes and reason; Deny refuses and holds new asks off; Allow starts 60 minutes and lists the covered tools; `game_load` runs through `test_call`; another assistant is refused; the tool's own arguments are checked; asking again answers the running session; the launcher's TEST line and End; `test_session_end`; the link dropping ends it |
+| Mock game, dev host and packaged host, by script, night of 2026-12-05, main 0fc2ca2, EDGEweb's session | **As expected**: 29 PASS, 0 FAIL on each. The script then named the real game folder in `--game` (read only); since the same night it names a stand-in folder (scratchpad `fakegame`), and the 29 checks pass with it on the dev host (Claude) |
 | In the game | Not run |
 
 ## Save Manager: SM1 (REDnode 0.84.0, pack 0.1.0)
