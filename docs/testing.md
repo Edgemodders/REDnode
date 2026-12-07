@@ -1318,7 +1318,7 @@ Section 6 of the Scene spike (0.2.0), for EDGEdirector's Adjust: four ways to mo
 |---|---|
 | Stand-in `rednode` transport, 2026-12-06, by Claude | **Pass**: 24 checks (scratchpad `mv50/check.mjs`, `node check.mjs <REDnode>/packages/rednode/dist`) |
 | Stand-in `rednode` transport, by script, night of 2026-12-06, main 2669d7a (REDnode 0.88.0), EDGEweb's session | **As expected**: 24 PASS, 0 FAIL (person 8, workspot 7, drag 6, refused, prop, gone), after `npm run build` in packages/rednode |
-| Game | Not run |
+| Game, 2026-12-07, dev PC, REDnode 0.88.0 and Scene spike 0.2.1, by the owner (run twice) | **Pass**: every move held at the aim, turned as aimed, the workspot played again on the last entry. Step 4's "stand" was a hello wave: `AnimProbeD.archive` (the owner's REDcode animation probe, 2026-12-02) replaces the game's male standing set, so its stand clip waves; not REDnode. docs/world.md, "world.move on a person: results" |
 
 ## Bones (#62, 0.76.0, 0.76.1)
 

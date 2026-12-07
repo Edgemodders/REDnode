@@ -2884,6 +2884,20 @@ Needs REDnode 0.88.0 and Scene spike 0.2.1. Turn on the spike in the launcher (F
 | 5 | Press **world.move as it is (0.88.0)** once more, right away | As step 4 |
 | 6 | Press **Remove everything** | The walker and his device are gone |
 
+### world.move on a person: results
+
+Run by the owner on 2026-12-07 on the dev PC (REDnode 0.88.0, Scene spike 0.2.1), then run again. **Passed.**
+
+| Step | Result |
+|---|---|
+| 1 to 3 | As written. Each move: HELD, 0.00 m from the aim, turned as aimed, in the workspot again, the pose before the move played again (crossed) |
+| 4 | Moved and held, but he waved hello instead of standing. Not the move: see below |
+| 5, 6 | As written |
+
+The log (`rednode-mods.log`, 15:33 to 15:34): the moves held in 6343, 1511 and 2027 ms (the first longer: a second press while it ran, and the stop from crossed). The stand press jumped (`Walker: stand: jumped`) before step 4's move.
+
+**The wave** came from a mod, not from REDnode: `AnimProbeD.archive` in the game's `archive\pc\mod` (2026-12-02, from the owner's animation work with REDcode) replaces the game's `generic_male_average__stand__2h_on_sides__01.anims`, and its `stand__2h_on_sides__01` is a hello. The base game's set has no wave (read with REDbridge). Every "stand" in the spike, **Play the workspot here** too, plays it while that archive is in. Remove or turn off the probe for a plain stand.
+
 ## Scene format 3 read (#51 step 1; 0.74.0)
 
 EDGEbuilder writes scene format 3 for a scene that changes the game's own world: format 2's objects, unchanged, plus a `worldEdits` list (its [scene format](https://edgemodders.github.io/EDGEbuilder/scene.html#format-3-draft-world-edits), a draft until EDGEbuilder pins it). REDnode's reader refused format 3 before (`scene format 3 is newer than REDnode reads (1 and 2)`). Built on 2026-11-25 in REDnode 0.74.0, step 1 of #51 as asked:
