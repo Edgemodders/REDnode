@@ -1534,7 +1534,7 @@ Every player app's title bar offers **Edit in Mod Editor** when the Mod Editor i
 | Mock game, dev host and packaged 0.85.0 host, 2026-12-01, by Claude | **Pass**: 16 checks each (scratchpad `te/run.sh`): the item on an installed page app and its copy, none on the Mod Manager or the Mod Editor, the action refused for the Mod Manager, the copy made with no question and opened, one copy only; ME1's 24 checks pass as before (the Mod Manager's Edit still asks) |
 | Mock game, dev host, by script, night of 2026-12-05, main 0fc2ca2, EDGEweb's session | **As expected**: 16 PASS, 0 FAIL. The script then named the real game folder in `--game` (read only); since the same night it names a stand-in folder (scratchpad `fakegame`), and the 16 checks pass with it (Claude) |
 | Mock game, dev host, by script, night of 2026-12-06, main 2669d7a (REDnode 0.88.0), EDGEweb's session | **As expected**: 16 PASS |
-| In the game | Not run |
+| In the game, 2026-12-07, dev PC, REDnode 0.88.0, Mod Editor 0.3.1, by the owner | **Pass**, all 7 steps (docs/mod-editor.md, "Edit in a title bar: results") |
 
 ## Test sessions (#57 step 2, REDnode 0.86.0)
 

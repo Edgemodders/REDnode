@@ -178,6 +178,10 @@ REDnode 0.85.0 deployed, and Mod Editor 0.3.1 in the game's apps folder, in a lo
 6. In the Mod Manager, select **Hello mod** and press its **Edit** button. Expect: the Mod Editor still asks before copying, as before. Press **Only read it**.
 7. Close the game, delete `Documents\REDnode\Mods\kit` in File Explorer, and start the game again. Expect: UI kit is the installed one again (no DEV tag, its old title).
 
+### Edit in a title bar: results
+
+Run by the owner on 2026-12-07 on the dev PC (REDnode 0.88.0, Mod Editor 0.3.1). **Passed, all 7 steps**: Edit in Mod Editor in UI kit's ⋯, the copy made and opened with no question, a saved title change shown at once, no second question, no Edit on REDnode's own windows or the editor, the Mod Manager's Edit still asking, and the installed UI kit back once the copy was deleted.
+
 ## Notes: the Mod Editor with the UI Workbench (not planned)
 
 Raised by the owner on 2026-11-30: is there a preview, and should the Mod Editor and the UI Workbench work together? The owner agrees in principle but wants to use both tools in the game first, so nothing here is planned yet and it may change after that.
