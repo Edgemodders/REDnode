@@ -244,6 +244,24 @@ On the dev PC. Claude drives it through REDnode's MCP server while you play, and
 
 Claude reads the `Test session:` lines in the host's log afterwards.
 
+### Step 2 test: results
+
+Run on 2026-12-07 on the dev PC with REDnode 0.88.0 (0.86.0's test sessions, unchanged since), Claude Code driving through MCP, the owner playing. **Passed, all 9 steps.**
+
+| Step | Result |
+|---|---|
+| 1 | REDnode 0.88.0 linked, V in the world (Dogtown). Claude Code's MCP link had failed at its start, with the game closed; the owner reconnected it |
+| 2 | `test_call` with `game_teleport` refused: "No test session for Claude Code (plugin:edge:rednode)". V did not move |
+| 3 | The Test session window showed; Allow. The answer listed the 11 covered tools |
+| 4 | The launcher's red TEST line: "Claude Code (plugin:edge:rednode) · 10 min left · 0 calls", with End |
+| 5 | `game_teleport` moved V 3 m, `api_call` played a UI sound on V (`GameObject.PlaySoundEvent`). No ask in VS Code. The line read 2 calls |
+| 6 | `game_load` of ManualSave-1591 (the owner's choice) loaded in 5.1 s; the line read 9 min left, 3 calls |
+| 7 | End: the line went. The next `test_call` was refused; `game_teleport` called directly asked in VS Code, and the owner's No stopped it |
+| 8 | A second ask; Deny refused it and the window closed |
+| 9 | The Tools Manager (Admin Tools 0.2.0) listed the three calls, each marked "test session" |
+
+The host log (`rednode-overlay.log`) has every step: the ask, `allowed`, `ran game_teleport`, `ran api_call`, `ran game_load`, `session ended (the player pressed End) after 2 min and 3 calls`, the second ask and `denied`.
+
 ## Step 3: input (proposed, a spike first)
 
 REDcode's docked game often has no focus, so input sent to Windows' focus misses it. REDnode's plugin is inside the game and already reads and blocks its input for the overlay (`input.cpp`), so the recommended route is the plugin putting key and mouse events into the game's own input, which needs no focus. A spike answers first: where the game takes its input (raw input messages, the input system's event queue), whether a synthetic event there moves V, opens a menu and fires, and whether the game reads input at all while it is not in front.

@@ -1545,7 +1545,7 @@ An assistant asks with `test_session_start`; the player allows it in REDnode's T
 | Mock game, dev host and packaged 0.86.0 host, 2026-12-02, by Claude | **Pass**: 29 checks each (scratchpad `s2b/run.sh`, two packages as two assistants, the Test session window and the launcher driven through DevTools): the three tools listed with no ask flag while the covered tools keep it; `test_call` refused with no session, for a read tool, for `mod_call` and an unknown tool; the window names the assistant, minutes and reason; Deny refuses and holds new asks off; Allow starts 60 minutes and lists the covered tools; `game_load` runs through `test_call`; another assistant is refused; the tool's own arguments are checked; asking again answers the running session; the launcher's TEST line and End; `test_session_end`; the link dropping ends it |
 | Mock game, dev host and packaged host, by script, night of 2026-12-05, main 0fc2ca2, EDGEweb's session | **As expected**: 29 PASS, 0 FAIL on each. The script then named the real game folder in `--game` (read only); since the same night it names a stand-in folder (scratchpad `fakegame`), and the 29 checks pass with it on the dev host (Claude) |
 | Mock game, dev host and packaged host, by script, night of 2026-12-06, main 2669d7a (REDnode 0.88.0), EDGEweb's session | **As expected**: 29 PASS |
-| In the game | Not run |
+| In the game, 2026-12-07, dev PC, REDnode 0.88.0, Claude Code driving, the owner playing | **Pass**, all 9 steps: docs/game-tests.md, "Step 2 test: results" |
 
 ## Save Manager: SM1 (REDnode 0.84.0, pack 0.1.0)
 
