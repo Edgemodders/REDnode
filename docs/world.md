@@ -2169,9 +2169,9 @@ REDnode 0.66.1 (0.66.0 crashed at step 2, above), game 2.5, REDbridge found (the
 10. Switch it on again, **Start**, **20 picks (timing)**. Expected: a median and worst time in the game.
 11. Quit the game. Claude reads the plugin log's `World nodes:` lines (where each hook went, where the buffer was found) and the host log.
 
-### N2: plan (proposed 2026-12-06, for the owner to read)
+### N2: plan (agreed 2026-12-07)
 
-The owner asked for this plan on EDGEweb's Overnight Results page (2026-12-06). N2 is item 7 in the order agreed on 2026-11-23, together with #52 and #51 step 2. Nothing here is agreed yet.
+The owner asked for this plan on EDGEweb's Overnight Results page (2026-12-06). N2 is item 7 in the order agreed on 2026-11-23, together with #52 and #51 step 2. **Agreed with the owner on 2026-12-07 with every recommendation** ("All as recommended"): the order N2a to N2e; the registry on demand plus `"worldNodes": true` in a manifest; a new `stream` permission for `world.observer`; MCP reads with no ask, hide and outline asking first.
 
 **What is left after S24**, from three requests:
 
