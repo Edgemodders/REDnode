@@ -2169,6 +2169,46 @@ REDnode 0.66.1 (0.66.0 crashed at step 2, above), game 2.5, REDbridge found (the
 10. Switch it on again, **Start**, **20 picks (timing)**. Expected: a median and worst time in the game.
 11. Quit the game. Claude reads the plugin log's `World nodes:` lines (where each hook went, where the buffer was found) and the host log.
 
+### N2: plan (proposed 2026-12-06, for the owner to read)
+
+The owner asked for this plan on EDGEweb's Overnight Results page (2026-12-06). N2 is item 7 in the order agreed on 2026-11-23, together with #52 and #51 step 2. Nothing here is agreed yet.
+
+**What is left after S24**, from three requests:
+
+| From | Need |
+|---|---|
+| #24 (EDGEbuilder's world inspector) | Pick entity nodes such as street lamps (S24's step 5). Filter picks by node type: `world.nodeKinds()` and `exclude`, the owner's idea for EDGEbuilder's picker. Outline and hide entities. List what is streamed in near a point. Look a node up by its reference. Stream the world around EDGEbuilder's free camera instead of V. MCP tools |
+| #51 step 2 (scene format 3) | A scene's `remove` edits hidden through the registry, shown again at `world.unload` and when the package stops; a removal whose sector is not loaded yet is hidden when it loads |
+| #52 (EDGEbuilder's D1a) | An entity node hidden across a save load comes back only as its proxy when shown again; the working entity should come back too, or `world.node` should say it is not attached |
+
+**What makes it feasible on 2.5:** the two game functions RED Hot Tools uses for the hard parts are in 2.5's address list (checked on 2026-12-06 against `bin\x64\cyberpunk2077_addresses.json`):
+
+| Function | Hash | For |
+|---|---|---|
+| `PhysicsProxy_GetHitObject` | 2394822845 | A physics hit answers its node instance or its entity. This finds entity nodes: their collision is their entity's, so S24's static ray went through the lamp |
+| `StreamingSystem_CollectNodeParallel` | 288107567 | A hook before it replaces the point the world streams around: `world.observer` |
+
+Their argument layouts are RED Hot Tools' for 2.31 and unverified on 2.5 until a static reading or the spike.
+
+**Phases (recommended order).** Each stops for an in-game test.
+
+| Phase | What | Test |
+|---|---|---|
+| **N2a Entities and the type filter** | The physics hit mapped to its node or entity (`GetHitObject`), with the dynamic collision cast as well, so a pick finds a street lamp's entity. An entity's box from its visual components. `world.nodeKinds()`: the node classes the registry has seen, with counts. `exclude` on `world.pick` beside `kinds`. `world.highlight` and `world.setVisible` on entities: `entRenderHighlightEvent` outlines an entity (it worked in VATS), and hiding switches its visual components off | S24's step 5 again (the lamp picked, outlined and hidden), plus a pick with decals excluded |
+| **N2b Scene removals (#51 step 2)** | `world.load` applies a format 3 scene's `remove` edits through `world.setVisible`, starting the registry if needed, shows them again at `world.unload` and when the package stops, and answers `removed` and `pending` counts. A removal in a sector that is not loaded is hidden when the sector loads (the hidden list already does this) | A scene with a door's removal, loaded, unloaded and the package stopped |
+| **N2c Lists, lookups, speed, MCP** | `world.nodes({ at, radius, kinds, exclude })` nearest first; `world.lookup(text)` (a node reference, `#name` or `$/...`, or a hash) through the global node ids the registry already records; a grid of the nodes by place so a pick costs under 5 ms instead of about 25 ms on the game thread; MCP tools: `world_pick`, `world_nodes`, `world_node` (reads, no ask) and `world_set_visible`, `world_highlight` (ask first, as other tools that change the game) | Lists near V and around a point, a lookup of a known node, 20 picks for timing, the MCP tools from Claude Code |
+| **N2d Streaming around a point** | `world.observer(point or null)`: a hook before `CollectNodeParallel` makes the world stream around a point instead of V; null, or the package stopping, gives it back to V. One package at a time | Stream an area 1 km from V, look at it with EDGEbuilder's camera, give it back; watch V's own area |
+| **N2e #52 research** | A static reading of how the game attaches an entity node's entity after a load, then a spike that asks the streaming system to attach it again when its node is shown. If it cannot be done: `world.node(id)` answers `entityAttached: false`, and EDGEbuilder tells the player the working door comes back once its area loads again | The door from D1a, hidden across a load and shown again |
+
+**Why this order:** N2a unblocks EDGEbuilder's picker and fixes the one step S24 left. N2b is small and finishes #51, since the registry already hides nodes. N2c and N2d are new ground for EDGEbuilder's inspector. N2e is research with an uncertain end, and #52 has a workaround meanwhile.
+
+**Questions for the owner:**
+
+1. **The order above**, or another?
+2. **When the registry starts.** Today it starts on demand, so a player who never uses it pays nothing, but it only knows the sectors that load after it starts: a removal or a pick in an area already loaded waits until the area loads again. Recommended: keep on demand, and add `"worldNodes": true` in a package's manifest, which starts the registry with the game when such a package is switched on. The other way is to start it with every game, at about 117 ms for 1,000 sectors at a load (S24's measure).
+3. **Who may stream the world elsewhere** (N2d). It can leave V's own area unloaded while V stands there. World calls need no permission today. Recommended: a new `stream` permission switch, named in the Mod Manager with what it can do, one package at a time, given back when the package stops, and a line in the launcher while it is on, as for test sessions. The other way is no switch, like the rest of `world`.
+4. **The MCP tools** (N2c): reads without asking, hide and outline asking first. Recommended as written.
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.
