@@ -2424,6 +2424,37 @@ Claude then reads the host's `Pins:` lines (drops, Go there, clicks) and the plu
 | Step 11 again, 2026-11-14, by the owner, same session | **Pass** once the Console had a pin of its own: the first two saves wrote 0 pins (the Console pin of step 4 went at step 12's save load, as designed, and only the save was run again); with the pin command and the save in one line, `count: 1`, and Open listed the set "console" with its pink pin, beside My pins (Start) and Scene B (B1), all shown. Found on the way: the Pins window cannot list a switched-off set's pins, and ✕ removes a set's pin from its file at once with no undo (both to improve) |
 | Step 13, 2026-11-14, by the owner, dev PC, after a restart of the game | **Pass**: the new host (18:36:18) logged "3 of the player's pin set(s) shown" at its start, and the owner saw the sets and their pins after loading a save. **WP3 passed; #43 closed** |
 
+### Drop where I click: built (REDnode 0.90.0)
+
+Asked for by the owner on 2026-12-08: Drop a pin here puts a pin only at V's feet; the Pins window needed a way to put one where the player clicks. Built on 2026-12-08.
+
+| Part | Where | What |
+|---|---|---|
+| The button | `packages/overlay/pinwindow` | **Drop where I click** beside Drop a pin here, sharing its name box. While a pin is being placed it reads **Stop dropping** and a note says what the clicks do |
+| The moving pin | `pins.js`, `main.js` (`startPlacing`, `onPinPlace`, `endPlacing`) | A yellow pin, scale `screen`, owner `place:pinwindow`, marked `"place": true` in `pins.set` with no place of its own. Only an owner starting `place:` can make one, so a package's `world.pin` never does. It is not listed in the window, and it shows under Hide all |
+| Where it stands | `pins.cpp` `PlaceUnderCursor`, `pins.hpp` `RayThrough` | Each frame, on the game thread, the line from the camera through the overlay's cursor (ToScreen's inverse, checked by `pins_test`), up to 1 km, cast against Static, Terrain and Dynamic (EDGEbuilder's bakes are Dynamic), the nearest hit winning. Over a window, with the cursor outside the game's window, or with nothing hit, it is not drawn |
+| The click | `windows.cpp` `OnMouseButton`, `pins.cpp` `PinPlaceClick` | A press on empty screen while the pin shows sends `{"event":"pin-place","pin":N,...}`: left with a hit `at` and `facing` (from the camera to the place), and `keep` with Shift held; left with no hit `miss`; right `cancel: "right"`. The overlay stays interactive. Leaving interactive mode (Esc, F10) sends `cancel: "mode"` |
+| The drop | `main.js` `onPinPlace` | The pin goes into the set in use as Drop a pin here's do (`pinSets.drop`), its `yaw` the way the camera looked. With a name, Shift+click's later pins are numbered ("Row 2", "Row 3"); with none, the set's "Pin N". The window's call answers the pins dropped when placing ends |
+
+Checks: unit test `pins_test` (the line through a screen point, with a turned and moved camera, lands back on that point); mock game, 19 checks on the dev and packaged host (scratchpad `pc/run.sh`: the place pin in `pins.set` with its label and no place, the note and the button, a miss and the middle button, Shift+click and a plain click into the set file with their names and yaws, a cancel, an event for an ended pin, the button again). The ray from the cursor and the click in the game are not checkable outside the game.
+
+### Drop where I click: test
+
+In the game, REDnode 0.90.0. A loaded save, outdoors, with buildings in view.
+
+| Step | Do | Expect |
+|---|---|---|
+| 1 | Press **F10**, switch on **Pins** in the launcher. Type `Corner` in its name box and press **Drop where I click** | The button reads **Stop dropping** and a note under it says what the clicks do |
+| 2 | Move the mouse over the game, onto the road ahead | A yellow **CORNER** pin follows the cursor. **Look:** does its foot stay under the cursor's tip on the ground? |
+| 3 | Move the cursor onto a building's wall, then up into the sky, then over the Pins window | On the wall it stands on the wall at the cursor; in the sky and over the window it goes |
+| 4 | Move it near a corner of the screen, then click on the ground there | **Look:** is the pin still under the cursor near the screen's edge? A cyan **Corner** pin stays there, the yellow one goes, the button reads **Drop where I click** again, a notice says "Corner" dropped, and the list shows Corner with its distance |
+| 5 | Type `Row`, press **Drop where I click**, then **Shift+click** three places on the ground, then click a fourth without Shift | Four pins: Row, Row 2, Row 3, Row 4. The yellow pin keeps following after each Shift+click and goes after the last click. A notice says 4 pins dropped |
+| 6 | Press **Drop where I click**, then right-click on the game | The yellow pin goes, nothing is dropped, the overlay stays open |
+| 7 | Press **Drop where I click**, then press **Esc** | The overlay closes, the yellow pin goes, nothing is dropped |
+| 8 | **F10**, then **Go there** on **Corner** | V stands beside the Corner pin, facing it |
+
+Claude then reads the host's `Pins: Drop where I click` lines and the plugin's `Pins: Drop where I click cast ... lines` cost line (written about every 30 s while placing).
+
 ## The WL build: scene filters, editor service calls, a pin's id and facing (0.70.0)
 
 Agreed with the owner on 2026-11-17 and 2026-11-18, built on 2026-11-21: EDGEbuilder's [#49](https://github.com/Edgemodders/REDnode/issues/49) and EDGEdir's [#48](https://github.com/Edgemodders/REDnode/issues/48) part 1, with [#50](https://github.com/Edgemodders/REDnode/issues/50) part 3 folded in. #48 part 2 (directing a person who does not carry the workspot) and #50 part 2 (a walk) wait for the scene spike that follows.

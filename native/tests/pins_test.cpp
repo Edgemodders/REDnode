@@ -139,6 +139,35 @@ int main()
         Check(!Blocked(true, 49.5f, 50), "a hit at the pin's own place: in view");
     }
 
+    {
+        // Drop where I click: the line through a screen point goes back through the place drawn there.
+        float dx, dy, dz;
+        RayThrough(Straight(), 500, 500, 1000, 1000, FovMode::Vertical, dx, dy, dz);
+        Check(Near(dx, 0) && Near(dy, 1) && Near(dz, 0), "the middle of the screen: straight ahead");
+        RayThrough(Straight(), 1000, 0, 1000, 1000, FovMode::Vertical, dx, dy, dz);
+        Check(Near(dx, 1 / std::sqrt(3.0f)) && Near(dz, 1 / std::sqrt(3.0f)), "the top right corner at 90 degrees: 45 degrees right and up");
+        Camera c = Yawed(30);
+        c.px = 5;
+        c.py = -2;
+        c.pz = 1;
+        c.aspect = 16.0f / 9.0f;
+        c.fovDeg = 70;
+        const float W = 1920, H = 1080;
+        const float sxs[] = {100, 960, 1700}, sys[] = {80, 540, 1000};
+        bool ok = true;
+        for (float sx : sxs)
+            for (float sy : sys)
+            {
+                RayThrough(c, sx, sy, W, H, FovMode::Vertical, dx, dy, dz);
+                const auto p = Project(c, c.px + dx * 37, c.py + dy * 37, c.pz + dz * 37, FovMode::Vertical);
+                float px, py;
+                int side;
+                ToScreen(p, W, H, 0, px, py, side);
+                ok = ok && side == 0 && Near(px, sx, 0.05f) && Near(py, sy, 0.05f) && Near(p.distance, 37, 1e-2f);
+            }
+        Check(ok, "a turned, moved camera: a point 37 m along the line is drawn back where it was picked");
+    }
+
     std::printf(g_failed ? "%d failed\n" : "all passed\n", g_failed);
     return g_failed ? 1 : 0;
 }

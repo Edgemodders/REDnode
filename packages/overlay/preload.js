@@ -150,6 +150,8 @@ contextBridge.exposeInMainWorld('rednode', {
   pinWindow: {
     state: () => ipcRenderer.invoke('rednode:pinwindow:state'),
     drop: (o) => ipcRenderer.invoke('rednode:pinwindow:drop', o),
+    /** Drop where I click: answers when the player has clicked, or stopped ({ dropped, cancelled?, error? }). */
+    place: (o) => ipcRenderer.invoke('rednode:pinwindow:place', o),
     go: (id) => ipcRenderer.invoke('rednode:pinwindow:go', id),
     remove: (id) => ipcRenderer.invoke('rednode:pinwindow:remove', id),
     sets: (op, a, b) => ipcRenderer.invoke('rednode:pinwindow:sets', op, a, b),

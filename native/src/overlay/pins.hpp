@@ -124,6 +124,45 @@ inline void ToScreen(const Projected& p, float aW, float aH, float aMargin, floa
         aSide = vy < 0 ? 3 : 4;
 }
 
+// ---- Drop where I click: the line from the camera through a point on the screen ----
+
+// A direction in the camera's own axes turned into the world's: v rotated by the quaternion.
+inline void FromCamera(const Camera& c, float x, float y, float z, float& wx, float& wy, float& wz)
+{
+    const float qx = c.qi, qy = c.qj, qz = c.qk, qw = c.qr;
+    const float tx = 2 * (qy * z - qz * y);
+    const float ty = 2 * (qz * x - qx * z);
+    const float tz = 2 * (qx * y - qy * x);
+    wx = x + qw * tx + (qy * tz - qz * ty);
+    wy = y + qw * ty + (qz * tx - qx * tz);
+    wz = z + qw * tz + (qx * ty - qy * tx);
+}
+
+// The unit direction, in the world, of the line from the camera through the point (sx, sy) of a
+// screen of aW x aH pixels: ToScreen's inverse for a point on screen.
+inline void RayThrough(const Camera& c, float sx, float sy, float aW, float aH, FovMode aMode, float& dx, float& dy, float& dz)
+{
+    const float ndcX = aW > 0 ? sx / aW * 2 - 1 : 0;
+    const float ndcY = aH > 0 ? 1 - sy / aH * 2 : 0;
+    const float aspect = c.aspect > 0.1f ? c.aspect : 16.0f / 9.0f;
+    const float half = c.fovDeg * 0.5f * 3.14159265f / 180.0f;
+    float tanV = std::tan(half);
+    if (aMode == FovMode::Horizontal)
+        tanV /= aspect;
+    const float tanH = tanV * aspect;
+    FromCamera(c, ndcX * tanH, 1, ndcY * tanV, dx, dy, dz);
+    const float n = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (n > 1e-6f)
+    {
+        dx /= n;
+        dy /= n;
+        dz /= n;
+    }
+}
+
+// How far the line from the camera reaches when a pin is placed with the mouse, in metres.
+constexpr float PlaceReach = 1000.0f;
+
 // ---- WP2: how big a pin is drawn, and whether a wall hides it ----
 
 // A pin's `scale` (docs/world.md, "World pins (#43): plan"):

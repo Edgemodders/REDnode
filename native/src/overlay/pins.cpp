@@ -73,6 +73,7 @@ struct Pin
     uint64_t castFrame = 0;
     float sentX = 0, sentY = 0, sentZ = 0; // the followed place last sent to the host
     bool sent = false;
+    bool place = false; // Drop where I click: follows the line from the camera through the cursor
 };
 
 std::mutex g_pinsMutex;
@@ -99,6 +100,14 @@ bool g_hitsShown = false;
 double g_readUs = 0, g_placeUs = 0, g_followUs = 0, g_castUs = 0;
 uint32_t g_reads = 0, g_places = 0, g_follows = 0, g_casts = 0, g_drawnMax = 0;
 bool g_castError = false, g_followError = false;
+
+// Drop where I click: the reference screen the pins were last drawn on (the cursor's units), the
+// place pin that was ended (so its end is sent once), and the cost of its rays.
+float g_viewW = 0, g_viewH = 0;
+uint32_t g_placeEnded = 0;
+bool g_placeError = false;
+double g_placeRayUs = 0;
+uint32_t g_placeRays = 0;
 
 Rect RectOf(const json::Value* aValue)
 {
@@ -201,7 +210,9 @@ bool HandlePinsCommand(const std::string& aJson)
             p.entity = HashOf(item.Get("entity"));
             const json::Value* at = item.Get("at");
             const bool hasAt = at && at->kind == json::Value::Kind::Array && at->items.size() >= 3;
-            if (!hasAt && !p.entity)
+            if (const json::Value* pl = item.Get("place"); pl && pl->kind == json::Value::Kind::Bool)
+                p.place = pl->boolean;
+            if (!hasAt && !p.entity && !p.place)
                 continue;
             if (hasAt)
             {
@@ -240,6 +251,14 @@ bool HandlePinsCommand(const std::string& aJson)
             p.sentY = old->sentY;
             p.sentZ = old->sentZ;
             p.sent = old->sent;
+        }
+        if (p.place && old->place)
+        {
+            // Where the cursor's line last met the world, until the next frame finds it again.
+            p.x = old->x;
+            p.y = old->y;
+            p.z = old->z;
+            p.placed = old->placed;
         }
         p.occluded = old->occluded;
         p.cast = old->cast;
@@ -343,7 +362,7 @@ void Cast(uint64_t aFrame)
         from[2] = g_cam.pz;
         for (const auto& p : g_pins)
         {
-            if (p.scale == pins::ScaleMode::Screen || !p.placed || (p.cast && aFrame - p.castFrame < CastEvery))
+            if (p.place || p.scale == pins::ScaleMode::Screen || !p.placed || (p.cast && aFrame - p.castFrame < CastEvery))
                 continue;
             const float tz = p.z + p.height; // the post's top, where the label is
             const auto pr = pins::Project(g_cam, p.x, p.y, tz, g_fovMode);
@@ -399,7 +418,99 @@ void Cast(uint64_t aFrame)
         }
     }
 }
+
+// Drop where I click: the place pin follows the line from the camera through the overlay's cursor,
+// to where it first meets the world's collision (Static, Terrain or Dynamic, as EDGEbuilder's bakes
+// are). Over a window, or with the line meeting nothing, it is not drawn. Leaving the overlay's
+// interactive mode (Esc, F10) ends it: the host hears {"event":"pin-place","pin":N,"cancel":"mode"}.
+void PlaceUnderCursor()
+{
+    uint32_t id = 0;
+    pins::Camera cam;
+    float viewW, viewH;
+    {
+        std::scoped_lock lock(g_pinsMutex);
+        for (const auto& p : g_pins)
+            if (p.place)
+                id = p.id;
+        cam = g_cam;
+        viewW = g_viewW;
+        viewH = g_viewH;
+    }
+    if (!id || id == g_placeEnded)
+        return;
+    if (GetMode() != Mode::Interactive)
+    {
+        g_placeEnded = id;
+        SendJson("{\"event\":\"pin-place\",\"pin\":" + std::to_string(id) + ",\"cancel\":\"mode\"}");
+        return;
+    }
+    float cx, cy;
+    GetCursor(cx, cy);
+    bool hit = false;
+    float point[3] = {};
+    if (cam.valid && viewW > 0 && viewH > 0 && !CursorAway() && !WindowUnder(cx, cy))
+    {
+        float dx, dy, dz;
+        pins::RayThrough(cam, cx, cy, viewW, viewH, g_fovMode, dx, dy, dz);
+        const float from[3] = {cam.px, cam.py, cam.pz};
+        const float to[3] = {cam.px + dx * pins::PlaceReach, cam.py + dy * pins::PlaceReach, cam.pz + dz * pins::PlaceReach};
+        static const std::vector<std::string> groups = {"Static", "Terrain", "Dynamic"};
+        std::string group;
+        const auto start = std::chrono::steady_clock::now();
+        if (!RaycastGroups(from, to, groups, hit, point, group) && !g_placeError)
+        {
+            g_placeError = true;
+            Log("Pins: the ray cast failed, so Drop where I click finds no place");
+        }
+        const double us = MicrosSince(start);
+        std::scoped_lock lock(g_pinsMutex);
+        g_placeRayUs += us;
+        g_placeRays += 1;
+    }
+    std::scoped_lock lock(g_pinsMutex);
+    for (auto& p : g_pins)
+    {
+        if (p.id != id)
+            continue;
+        p.placed = hit;
+        if (hit)
+        {
+            p.x = point[0];
+            p.y = point[1];
+            p.z = point[2];
+        }
+    }
+}
 } // namespace
+
+std::string PinPlaceClick(const char* aButton, bool aShift)
+{
+    std::scoped_lock lock(g_pinsMutex);
+    const Pin* place = nullptr;
+    for (const auto& p : g_pins)
+        if (p.place)
+            place = &p;
+    if (!place || place->id == g_placeEnded || !g_hitsShown)
+        return {};
+    const std::string head = "{\"event\":\"pin-place\",\"pin\":" + std::to_string(place->id);
+    const std::string_view button(aButton);
+    if (button == "right")
+    {
+        g_placeEnded = place->id;
+        return head + ",\"cancel\":\"right\"}";
+    }
+    if (button != "left")
+        return head + ",\"ignored\":true}"; // the middle button: neither drops nor ends
+    if (!place->placed)
+        return head + ",\"miss\":true}"; // the line meets nothing here: keep placing
+    if (!aShift)
+        g_placeEnded = place->id;
+    char buf[160];
+    std::snprintf(buf, sizeof(buf), ",\"at\":[%.3f,%.3f,%.3f],\"facing\":[%.4f,%.4f]%s}", place->x, place->y, place->z,
+                  place->x - g_cam.px, place->y - g_cam.py, aShift ? ",\"keep\":true" : "");
+    return head + buf;
+}
 
 void UpdatePins(uint64_t aFrame)
 {
@@ -432,6 +543,7 @@ void UpdatePins(uint64_t aFrame)
 
     Follow();
     Cast(aFrame);
+    PlaceUnderCursor();
 
     if (aFrame % 20 == 0)
     {
@@ -489,6 +601,17 @@ void UpdatePins(uint64_t aFrame)
         Log("Pins: %zu pin(s), %u behind a wall; a frame: camera read %.1f us, placing %.1f us, up to %u draws; "
             "%u entity lookups at %.1f us each, %u ray casts at %.1f us each, in the last %llu frames",
             count, hidden, readUs, placeUs, drawn, follows, followUs, casts, castUs, static_cast<unsigned long long>(CostLogEvery));
+        uint32_t rays;
+        double rayUs;
+        {
+            std::scoped_lock lock(g_pinsMutex);
+            rays = g_placeRays;
+            rayUs = rays ? g_placeRayUs / rays : 0;
+            g_placeRays = 0;
+            g_placeRayUs = 0;
+        }
+        if (rays)
+            Log("Pins: Drop where I click cast %u line(s) from the cursor at %.1f us each (three groups a line)", rays, rayUs);
     }
 }
 
@@ -497,6 +620,8 @@ uint32_t CollectPinDraws(float aWidth, float aHeight, std::vector<PinDraw>& aOut
     const auto start = std::chrono::steady_clock::now();
     std::scoped_lock lock(g_pinsMutex);
     g_hits.clear();
+    g_viewW = aWidth;
+    g_viewH = aHeight;
     if (g_pins.empty() || !g_cam.valid || !g_atlas || g_styles.empty())
         return 0;
 

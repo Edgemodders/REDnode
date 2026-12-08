@@ -372,6 +372,12 @@ void ResendScreen()
         SendScreen(s);
 }
 
+bool WindowUnder(float aX, float aY)
+{
+    std::scoped_lock lock(g_mutex);
+    return HitTest(aX, aY).window != nullptr;
+}
+
 void SetScreen(const Screen& aScreen)
 {
     {
@@ -890,8 +896,16 @@ void OnMouseButton(bool aDown, const char* aButton)
             const Hit hit = HitTest(g_mouseX, g_mouseY);
             Log("Overlay: press at %.0f,%.0f went to window %u; under it:%s", g_mouseX, g_mouseY,
                 hit.window ? hit.window->id : 0u, DescribePoint(g_mouseX, g_mouseY).c_str());
-            const uint32_t pin = !hit.window && std::string_view(aButton) == "left" ? PinAt(g_mouseX, g_mouseY) : 0;
-            if (pin)
+            const std::string place = !hit.window ? PinPlaceClick(aButton, (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) : std::string();
+            const uint32_t pin = place.empty() && !hit.window && std::string_view(aButton) == "left" ? PinAt(g_mouseX, g_mouseY) : 0;
+            if (!place.empty())
+            {
+                // Drop where I click: the press drops the pin (or ends it) and the overlay stays
+                // interactive.
+                SetFocus(actions, 0);
+                Send(actions, place);
+            }
+            else if (pin)
             {
                 // WP3: a pin's label or post, with clicks switched on in the Pins window. The
                 // overlay stays interactive; the host decides what the click does.

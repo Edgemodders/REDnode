@@ -34,6 +34,8 @@
   .use:hover { color: var(--rn-fg); }
   .empty { padding: 14px 10px; color: var(--rn-dim); font-size: 14px; }
   .note { font-size: 12px; color: var(--rn-dim); line-height: 1.35; }
+  .note.placing { color: var(--rn-fg); border-left: 2px solid var(--rn-accent); padding-left: 8px; }
+  .note b { color: var(--rn-accent); font-weight: 600; }
   .status { font: 11px var(--rn-mono); letter-spacing: .08em; color: var(--rn-dim); }
   .label { font: 600 11px var(--rn-mono); letter-spacing: .1em; color: var(--rn-dim); text-transform: uppercase; }
 </style>
@@ -44,9 +46,11 @@
     <rn-tabs id="tabs">
       <rn-tab label="Pins">
         <div class="row small">
-          <rn-input id="title" placeholder="Name for a pin where V stands"></rn-input>
+          <rn-input id="title" placeholder="Name for a new pin"></rn-input>
           <rn-button id="drop" title="Drops a pin at V's feet, in the set marked IN USE on the Sets tab">Drop a pin here</rn-button>
+          <rn-button id="place" variant="ghost" title="A pin follows the mouse in the game; click to drop it there">Drop where I click</rn-button>
         </div>
+        <div class="note placing" id="placeNote" hidden>Move the mouse over the game: the yellow pin follows it. <b>Click</b> to drop it there, <b>Shift+click</b> to drop more, <b>right-click</b> or <b>Esc</b> to stop.</div>
         <div class="row small">
           <rn-input id="filter" placeholder="Filter pins..." clearable></rn-input>
         </div>

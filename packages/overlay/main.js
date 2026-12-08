@@ -2171,7 +2171,10 @@ function onGameMessage(m) {
       return;
     }
     case 'game':
-      if (m.name === 'REDnode.SessionEnd') pinsHost.gone(null, 'the game session ended');
+      if (m.name === 'REDnode.SessionEnd') {
+        endPlacing({ cancelled: 'session' });
+        pinsHost.gone(null, 'the game session ended');
+      }
       // #61: each new player puppet (the main menu's, every save load's) reports V's combat state
       // once, so the same state could come twice ("left combat" with no fight). Pass on changes only.
       if (m.name === 'combat') {
@@ -2188,6 +2191,9 @@ function onGameMessage(m) {
       return;
     case 'pin-click':
       onPinClick(m);
+      return;
+    case 'pin-place':
+      onPinPlace(m);
       return;
     case 'sound-end':
       onSoundEnd(m);
@@ -4014,7 +4020,7 @@ const pinsHost = createPins({
 });
 function checkPins() {
   // The player's sets ("set:<file>") belong to no package.
-  const owners = new Set(pinsHost.list(null).map((p) => p.owner).filter((o) => o && !o.startsWith('set:')));
+  const owners = new Set(pinsHost.list(null).map((p) => p.owner).filter((o) => o && !o.startsWith('set:') && !o.startsWith('place:')));
   for (const id of owners) if (!packageRunning(id)) pinsHost.gone(id, 'the package stopped');
 }
 
@@ -4187,6 +4193,58 @@ function onPinClick(m) {
   goToPin(m.pin).catch((err) => log(`Pins: a click on pin ${m.pin}: ${err.message}`));
 }
 
+// Drop where I click (the Pins window): a pin follows the cursor in the game (the plugin casts the
+// line from the camera through it each frame) until a left click on the game drops a pin there, in
+// the set in use; Shift+click drops another and goes on; a right click, Esc or F10 stops. The
+// window's call waits for the end and answers the pins dropped.
+const PLACE_OWNER = 'place:pinwindow';
+let placing = null; // { id, title, resolve, dropped }
+function startPlacing(o) {
+  if (!uiState.world) throw new Error('Load a save first');
+  if (placing) {
+    // The button again: stop.
+    endPlacing({ cancelled: 'button' });
+    return { cancelled: 'button', dropped: [] };
+  }
+  const title = String(o?.title ?? '').trim().slice(0, 80);
+  const id = pinsHost.add(PLACE_OWNER, {
+    title: title || 'Drop here',
+    text: 'Click to drop · Shift+click for more · right-click to stop',
+    place: true,
+    style: { color: '#fcee0a', scale: 'screen' },
+  });
+  log(`Pins: Drop where I click started (pin ${id})`);
+  return new Promise((resolve) => {
+    placing = { id, title, resolve, dropped: [] };
+  });
+}
+function endPlacing(result) {
+  if (!placing) return;
+  const p = placing;
+  placing = null;
+  pinsHost.remove(null, p.id);
+  log(`Pins: Drop where I click ended, ${p.dropped.length} pin(s) dropped${result.cancelled ? ` (${result.cancelled})` : ''}`);
+  p.resolve({ ...result, dropped: p.dropped });
+}
+function onPinPlace(m) {
+  if (!placing || Number(m.pin) !== placing.id) return;
+  if (m.cancel) return endPlacing({ cancelled: String(m.cancel) });
+  if (!Array.isArray(m.at)) return; // a miss (the line met nothing) or the middle button: go on
+  const [x, y, z] = m.at.map(Number);
+  if (![x, y, z].every(Number.isFinite)) return;
+  // The way the camera looked at the place, as world.spawn's yaw (0 faces +Y).
+  const [fx, fy] = Array.isArray(m.facing) ? m.facing.map(Number) : [];
+  const yaw = Number.isFinite(fx) && Number.isFinite(fy) && (fx || fy) ? (Math.atan2(fy, fx) * 180) / Math.PI - 90 : undefined;
+  const n = placing.dropped.length;
+  const title = placing.title && n ? `${placing.title} ${n + 1}` : placing.title;
+  try {
+    placing.dropped.push(pinSets.drop({ x, y, z, ...(yaw !== undefined ? { yaw } : {}) }, { title }));
+  } catch (err) {
+    return endPlacing({ error: err.message });
+  }
+  if (!m.keep) endPlacing({});
+}
+
 // world.pinSet.save: a package's pins (one set's, if named) into a .pins.json file, by default
 // in its data folder.
 function savePinSet(id, params) {
@@ -4223,7 +4281,8 @@ ipcMain.handle('rednode:pinwindow:state', (event) => {
   return {
     ...pinSets.state(),
     game: !!uiState.world,
-    pins: pinsHost.list(null).map((p) => ({
+    placing: !!placing,
+    pins: pinsHost.list(null).filter((p) => !p.place).map((p) => ({
       id: p.id,
       title: p.title,
       text: p.text,
@@ -4241,6 +4300,10 @@ ipcMain.handle('rednode:pinwindow:state', (event) => {
 ipcMain.handle('rednode:pinwindow:drop', async (event, o) => {
   fromPinWindow(event);
   return pinSets.drop(await playerPlace(), o ?? {});
+});
+ipcMain.handle('rednode:pinwindow:place', (event, o) => {
+  fromPinWindow(event);
+  return startPlacing(o ?? {});
 });
 ipcMain.handle('rednode:pinwindow:go', (event, id) => {
   fromPinWindow(event);

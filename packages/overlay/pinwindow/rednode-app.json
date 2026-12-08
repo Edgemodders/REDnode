@@ -1,9 +1,9 @@
 {
   "id": "pinwindow",
   "name": "Pins",
-  "version": "0.89.0",
+  "version": "0.90.0",
   "author": "Edgemodders",
-  "description": "Every pin in the world with its distance and Go there; Drop a pin here where V stands; your own pin sets, saved as files, shown or hidden; Click a pin to go there.",
+  "description": "Every pin in the world with its distance and Go there; Drop a pin here where V stands, or Drop where I click with the mouse; your own pin sets, saved as files, shown or hidden; Click a pin to go there.",
   "entry": "index.html",
   "kind": "window",
   "width": 560,

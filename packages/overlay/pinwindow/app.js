@@ -92,6 +92,15 @@ function render() {
   const drop = $('drop');
   drop.toggleAttribute('disabled', !state.game);
   drop.title = state.game ? `Drops a pin at V's feet, in ${state.sets.find((s) => s.current)?.name ?? 'a new set, My pins'}` : 'Load a save first';
+  const place = $('place');
+  place.toggleAttribute('disabled', !state.game && !state.placing);
+  place.textContent = state.placing ? 'Stop dropping' : 'Drop where I click';
+  place.title = state.placing
+    ? 'Stops: the pin that follows the mouse goes'
+    : state.game
+      ? `A pin follows the mouse in the game; click to drop it there, in ${state.sets.find((s) => s.current)?.name ?? 'a new set, My pins'}`
+      : 'Load a save first';
+  $('placeNote').hidden = !state.placing;
 }
 
 let busy = false;
@@ -123,7 +132,27 @@ async function dropHere() {
   }
 }
 
+// Drop where I click: the call answers once the player has clicked in the game, or stopped.
+async function dropWhereClicked() {
+  const title = $('title').value.trim();
+  const wasPlacing = state.placing;
+  const done = act('Drop where I click', () => pw.place({ title }));
+  if (!wasPlacing) {
+    // Shown at once: the state is read again only once a second.
+    state.placing = true;
+    render();
+  }
+  const r = await done;
+  if (!r || wasPlacing) return;
+  if (r.error) RednodeUI.notify(r.error, { title: 'Drop where I click', type: 'error' });
+  if (r.dropped?.length) {
+    $('title').value = '';
+    RednodeUI.notify(r.dropped.length === 1 ? `"${r.dropped[0].title}" dropped` : `${r.dropped.length} pins dropped`, { title: 'Pins' });
+  }
+}
+
 $('drop').addEventListener('click', dropHere);
+$('place').addEventListener('click', dropWhereClicked);
 $('title').addEventListener('submit', dropHere);
 $('filter').addEventListener('input', () => render());
 $('clicks').addEventListener('change', (e) => act('Click a pin to go there', () => pw.sets('options', { clicks: e.detail.checked })));

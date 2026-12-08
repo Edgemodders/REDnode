@@ -103,7 +103,8 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
   let hideAll = false;
   let clicks = false;
 
-  const visible = () => (hideAll ? [] : [...pins.values()].filter((p) => !p.hidden));
+  // The pin Drop where I click moves with the cursor shows under Hide all too.
+  const visible = () => [...pins.values()].filter((p) => p.place || (!hideAll && !p.hidden));
 
   const styleFor = (p) => ({ ...BASE, ...(defaults.get(p.owner) ?? {}), ...p.style });
   const distanceOf = (p) => {
@@ -157,6 +158,7 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
         id: p.id,
         ...(p.at ? { at: [p.at.x, p.at.y, p.at.z] } : {}),
         ...(p.entity ? { entity: p.entity } : {}),
+        ...(p.place ? { place: true } : {}),
         height: s.pinHeight,
         label,
         style: index < 0 ? 0 : index,
@@ -176,6 +178,7 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
     text: p.text,
     set: p.set,
     hidden: !!p.hidden,
+    ...(p.place ? { place: true } : {}),
     ...(p.key ? { key: p.key } : {}),
     ...(p.yaw !== undefined ? { yaw: p.yaw } : {}),
     style: styleFor(p),
@@ -193,7 +196,10 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
       if (pins.size >= MAX_PINS) throw new Error(`world.pin: at most ${MAX_PINS} pins at once`);
       const title = String(options?.title ?? '').slice(0, 80);
       if (!title) throw new Error('world.pin needs a title');
-      const { entity, place } = atOf(options?.at);
+      // Drop where I click (the Pins window only, owner "place:..."): no place yet, the plugin puts
+      // it under the cursor. A package's world.pin never gets one.
+      const placing = options?.place === true && String(owner ?? '').startsWith('place:');
+      const { entity, place } = placing ? { entity: null, place: null } : atOf(options?.at);
       const style = styleOf(options?.style, 'world.pin');
       // WP1's color and height, kept as shortcuts.
       if (options?.color !== undefined && style.color === undefined) Object.assign(style, styleOf({ color: options.color }, 'world.pin'));
@@ -204,6 +210,7 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
       if (key) pin.key = key;
       const yaw = yawOf(options?.yaw);
       if (yaw !== undefined) pin.yaw = yaw;
+      if (placing) pin.place = true;
       pins.set(pin.id, pin);
       if (pins.size === 1) log(`Pins: ${owner ?? 'a tool'} dropped the first pin`);
       refresh(); // the plugin hears of it once the page has laid it out

@@ -55,6 +55,10 @@ uint32_t PinAt(float, float)
 {
     return 0; // no world pins here (pins.cpp, #43)
 }
+std::string PinPlaceClick(const char*, bool)
+{
+    return {}; // no pin being placed with the mouse
+}
 std::vector<uint32_t> g_surfaceWindows;
 std::vector<uint32_t> SurfaceWindows()
 {

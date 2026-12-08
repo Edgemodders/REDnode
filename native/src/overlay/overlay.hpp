@@ -382,6 +382,13 @@ uint32_t CollectPinDraws(float aWidth, float aHeight, std::vector<PinDraw>& aOut
 void NotePinsShown(bool aShown);
 uint32_t PinAt(float aX, float aY);
 void ClearPins();
+// Drop where I click: a pin with "place":true follows the line from the camera through the cursor.
+// PinPlaceClick takes a press on empty screen while one is shown and answers the host's
+// {"event":"pin-place",...} for it ("" when no pin is being placed, and the press goes on as
+// before); aShift keeps placing after a drop. WindowUnder (windows.cpp): a window that would take a
+// press at a point, in reference pixels.
+std::string PinPlaceClick(const char* aButton, bool aShift);
+bool WindowUnder(float aX, float aY);
 // surfaces.cpp: a window drawn on a surface in the world (#67, R67-1). HandleSurfaceCommand takes
 // the host's "surface.set"; UpdateSurfaces places each face on the game thread each frame;
 // CollectSurfaceDraws gives the compositor each face's corners in clip space (x, y, w; strip
