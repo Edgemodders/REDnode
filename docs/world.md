@@ -3081,3 +3081,51 @@ On the dev PC, REDnode 0.82.0 deployed, REDbridge installed (Get REDbridge in th
 | 7 | **Pass** |
 
 **Retest of steps 4 and 5**, 2026-12-01, the laptop, REDnode 0.83.2 (from a save with V in Judy's apartment): **pass**. The teleport and `world_place` by the journal gave `from: "game"`, `loaded: true`, the same place as the pin, yaw -100. The node reference `#sq026_tr_judys_apartment` gave a place for the first time: node `16240832086154343775` at (-906.51, 1867.97, 42.25), about 14 m from the journal's node, `from: "game"`. Its null before had the same cause as step 4: the alias resolved, but its place was never read. Both nodes give yaw -99.999988, read from each node's own transform; most likely both are set square to the apartment's walls (unverified). **The #63 test is done.**
+
+## A person speaks a line (#69): spike
+
+EDGEdirector's request of 2026-12-08, put first by the owner the same day: can a person REDnode spawned say one of the game's own lines, voice and lips, while the body plays a written workspot, and while they walk? It is step 8 of REDcode's The Speaking Scene, from a REDnode package. The spike is built; it waits for game 2.51's frameworks (RED4ext 1.31.1 does not start on 2.51), then for its run.
+
+### #69: what the game offers (static reading, 2026-12-08)
+
+From the game API reference (`gameapi/2.5/rtti.json`), the decompiled scripts and REDcode's [NPC faces](https://edgemodders.github.io/REDcode/research/faces.html) research:
+
+| Piece | What it is | For the spike |
+|---|---|---|
+| `gameaudioeventsDialogLine` | An event with `data: audioDialogLineEventData`: `stringId` (CRUID), `context`, `expression`, `isPlayer`, `isRewind`, `isHolocall`, `customVoEvent`, `seekTime`, `playbackSpeedParameter` | Step 1: queued on the person by `QueueEvent`. Whether it moves the lips is the question (unverified) |
+| `gameaudioeventsStopDialogLine` | `stringId`, `fadeOut` | Step 5: stop part way |
+| `GameObject.PlayVoiceOver(self, voName, ctx, ...)` | A bark from the person's voice set. REDcode's LS1 (2026-11-20) saw a spawned woman speak one with her lips moving | The control: lips on this person, here in a workspot |
+| `entGameplayVOEvent`, `entTriggerVOEvent` | Gameplay voice by context or trigger name, not by line | Not used: no way to name a line |
+| `animAnimEvent_WorkspotPlayFacialAnim` (`facialAnimName`) | A facial clip played by name from an event inside a body clip | Needs an `.anims` with events of ours: not this round |
+| `entAnimationControllerComponent` | `ApplyFeature`, `SetInput*`, `PushEvent`, `PreloadAnimations`; no call that plays a clip | No script call plays a lip sync clip on a face by name |
+| A line's lip sync clip | `f_<string id in hex>` in the speaker's `.anims` per scene, found through the language's `.lipmap` by scene and voice tag | A line sent with no scene may find no clip: the spike will say |
+
+So the issue's step 2 (a line's lip sync clip on the face by name, apart from the body) has no script route; if step 1 gives the voice without the lips, a second round drives the face through REDcode's LS1 archive (the face graph's inputs, set through an anim feature) from the clip's curves.
+
+Line used: Angie's "There you are." (`0x2CE9C077837E0000`, decimal 3236329426782126080, 1.63 s) from `mq306_04b_angie_meeting`, and her eight other lines there, spoken by Angie herself (`Character.mq306_angie`), so the voice tag matches the clip set (`...\mq306_04b_angie_meeting\angelica_whelan.anims`, on the young woman's head rig). The workspot: the women's arms-crossed idle and a gesture from `generic_female_average__stand__arms_crossed_front__01.anims`.
+
+### #69: built
+
+| Part | What |
+|---|---|
+| Sample **Speak spike** (`packages/overlay/apps/speak-spike` 0.1.0) | `api` and `world` only, no REDnode change; needs REDnode 0.88.0. Not in the player zip |
+| Stand-in check | Scratchpad `s69/stand/check.mjs`, 18 checks (every button, the event's fields, the CRUID as a decimal string, the walk's place) |
+
+Found on the way: on 2026-12-08 every REDbridge started before game 2.51 rewrote the archives read wrong files ("is not a CR2W file", "Unpacked size 0"); a REDbridge started after the update read them right (REDbridge 0.23.0, 592,108 files). Restart VS Code, or the tool that runs a bridge, after a game update.
+
+### #69: test
+
+Needs game 2.51 support in RED4ext, redscript and Codeware, REDnode on 2.51, and Speak spike 0.1.0 with its **bridge** and **archives** permissions allowed. Load a save outdoors, somewhere quiet. Sound on.
+
+| Step | Do | Expect |
+|---|---|---|
+| 1 | Press **Write and swap**, **Spawn Angie**, then **Play** | Angie stands 2.5 m in front of V, arms crossed |
+| 2 | Press **Bark "greeting" (control)** | Look: does she speak with her lips moving? |
+| 3 | Press **Say the line** | Look: do you hear "There you are." from her, with her lips moving? Say too whether subtitles show |
+| 4 | If step 3 was silent: set **Voice-over context** to `Vo_Context_Community`, then `Default_Vo_Context`, pressing **Say the line** after each; then the same with **As a holocall** on | Say which, if any, speaks |
+| 5 | Choose the last line (9.67 s) and press **Say it, jump at 0.5 s** | Look: do the voice and the lips go on through the change to the gesture? |
+| 6 | Press **Walk 4 m, say it on the way** | Look: does she speak, lips moving, while she walks? Then press **Play** |
+| 7 | Press **Say the line** and walk round her, then away 10 m | Look: does the voice come from her and fade with distance? |
+| 8 | With the last line, press **Say it, stop at 1 s**, then **Say it from 1 s** | Look: is the line cut at about 1 s, and does the second start part way in? |
+| 9 | Watch steps 3 and 5 again closely | Say how late the lips are against the voice: none seen, a little, or clearly late |
+| 10 | Press **Remove Angie** | She is gone |

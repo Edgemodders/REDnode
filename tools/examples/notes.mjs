@@ -559,6 +559,20 @@ export const NOTES = {
     tryThis: ['Press Write the workspots, Set the target here, walk away, then Spawn the walker and Walk to the target.', 'Press Spawn the copy, Dress the copy, then Direct the copy.'],
     preview: 'The preview\'s game has no player, AI or workspots, so the buttons log a failure here: the app is meant for the game.',
   },
+  'speak-spike': {
+    group: 'tests',
+    summary: 'Make a person REDnode spawned say one of the game\'s own lines while her body plays a written workspot: the voice, the lips, a clip change, a walk, a stop and a start part way (the spike of #69, for EDGEdirector).',
+    teaches: ['world.writeWorkspot', 'world.spawn', 'world.useWorkspot', 'world.jumpWorkspot', 'world.stopWorkspot', 'world.entity', 'api.$new', 'QueueEvent', 'GameObject.PlayVoiceOver'],
+    how: [
+      '**Write and swap** writes a workspot of two clips from the game\'s women\'s arms-crossed set; **Spawn Angie** places Angie (`Character.mq306_angie`) in front of V carrying it, and **Play** starts it.',
+      '**Say the line** makes the game\'s `gameaudioeventsDialogLine` event with one of Angie\'s own lines by its string id (a `CRUID`, sent as a decimal string) and queues it on her with `QueueEvent`.',
+      'The bark buttons call `GameObject.PlayVoiceOver`, which REDcode\'s LS1 spike saw move a spawned woman\'s lips: the control for the lips on this person.',
+      'Section 3 sends the line and then jumps the workspot, or stops it and walks her 4 m with the game\'s `AIMoveToCommand` while she speaks.',
+      'Section 5 queues the game\'s `gameaudioeventsStopDialogLine` for the same line, and starts a line 1 s in through the event\'s `seekTime`.',
+    ],
+    tryThis: ['Press Write and swap, Spawn Angie, Play, then Say the line and watch her mouth.', 'Press Say it, jump at 0.5 s, then Walk 4 m, say it on the way.'],
+    preview: 'The preview\'s game has no player, workspots or voices, so the buttons log a failure here: the app is meant for the game.',
+  },
   'surface-spike': {
     group: 'tests',
     summary: 'Draw one of a mod\'s windows as a picture on a rectangle that follows something in the world, such as the phone in V\'s hand (spike R67-1 of #67, for EDGEmobile\'s EDGEphone).',
