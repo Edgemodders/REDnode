@@ -2,7 +2,7 @@
 
 Every test run on REDnode so far: how to run it again, what to expect, and what it showed. Each phase ends with a test in the game on the dev PC; new tests are added here when they are first run. The phase pages keep each test's full history and the reasons behind its changes; this page gathers them for running again.
 
-Last updated 2026-10-16. REDagent's own tests (C2 to C5, the chat and authoring) are in [its repo](https://github.com/Edgemodders/REDagent); its C1, the kernel MCP server, is here.
+Last updated 2026-12-07. A step whose result is something to look at (the owner's rule, 2026-12-07) says **Look:** with one yes or no question; when EDGEweb's session runs a test by script, it takes a picture at that step, the owner answers on the night's results page, and the answer is recorded here in the owner's words. REDagent's own tests (C2 to C5, the chat and authoring) are in [its repo](https://github.com/Edgemodders/REDagent); its C1, the kernel MCP server, is here.
 
 ## At a glance
 
