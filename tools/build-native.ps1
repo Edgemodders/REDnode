@@ -55,6 +55,8 @@ if ($LASTEXITCODE) { throw 'Bones unit tests failed.' }
 if ($LASTEXITCODE) { throw 'Ray group unit tests failed.' }
 & (Join-Path $build "$Config\REDnode_gamepad_tests.exe")
 if ($LASTEXITCODE) { throw 'Gamepad unit tests failed.' }
+& (Join-Path $build "$Config\REDnode_inject_tests.exe")
+if ($LASTEXITCODE) { throw 'Input spike unit tests failed.' }
 & (Join-Path $build "$Config\REDnode_capture_tests.exe")
 if ($LASTEXITCODE) { throw 'Capture unit tests failed.' }
 & (Join-Path $build "$Config\REDswap_table_tests.exe")

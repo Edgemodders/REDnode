@@ -12,7 +12,7 @@ REDcode's request [#57](https://github.com/Edgemodders/REDnode/issues/57), agree
 | 2 | **Asking every time.** Each changing MCP tool carries `anthropic/requiresUserInteraction`, so Claude Code asks before every call: twenty calls are twenty answers | A test session the player starts once, in the game, for one assistant |
 | 3 | **Input.** An assistant cannot press a key or move the mouse in the game | `game_input`: keys, holds, mouse moves and clicks with times, reaching the game without the focus |
 
-Step 4 in the order agreed with the owner on 2026-11-23 ("several days"). Started on 2026-11-25 with step 1's spike, while the owner was away. Step 1 passed in game on 2026-12-01. The owner said yes to steps 2 and 3 on 2026-12-01 and agreed step 2's shape on 2026-12-02; step 2 is built in REDnode 0.86.0, and step 3 starts with a spike.
+Step 4 in the order agreed with the owner on 2026-11-23 ("several days"). Started on 2026-11-25 with step 1's spike, while the owner was away. Step 1 passed in game on 2026-12-01. The owner said yes to steps 2 and 3 on 2026-12-01 and agreed step 2's shape on 2026-12-02; step 2 is built in REDnode 0.86.0 and passed in game on 2026-12-07. Step 3's spike is built in REDnode 0.89.0 and waits for its run.
 
 ## Step 1: saves and loading
 
@@ -262,8 +262,49 @@ Run on 2026-12-07 on the dev PC with REDnode 0.88.0 (0.86.0's test sessions, unc
 
 The host log (`rednode-overlay.log`) has every step: the ask, `allowed`, `ran game_teleport`, `ran api_call`, `ran game_load`, `session ended (the player pressed End) after 2 min and 3 calls`, the second ask and `denied`.
 
-## Step 3: input (proposed, a spike first)
+## Step 3: input (the spike built)
 
 REDcode's docked game often has no focus, so input sent to Windows' focus misses it. REDnode's plugin is inside the game and already reads and blocks its input for the overlay (`input.cpp`), so the recommended route is the plugin putting key and mouse events into the game's own input, which needs no focus. A spike answers first: where the game takes its input (raw input messages, the input system's event queue), whether a synthetic event there moves V, opens a menu and fires, and whether the game reads input at all while it is not in front.
 
 The tool's shape: `game_input { steps: [{ key: "W", hold: 2000 }, { wait: 500 }, { mouse: { dx: 200 } }, { click: "left" }] }`, played on the game thread, asking first (or covered by a test session).
+
+### Step 3 spike: built (REDnode 0.89.0, 2026-12-07)
+
+Built while the owner was away, at EDGEweb's nightly go under the owner's yes of 2026-12-01. Not deployed; its run needs the owner.
+
+What the overlay already knew: the game takes its keyboard and mouse as raw input (`WM_INPUT`) on its window, and registers with the `INPUTSINK` flag, since its window also gets `WM_INPUT` while another window is in front (`RIM_INPUTSINK`, which the overlay ignores). Unverified: whether the game reads each `WM_INPUT` with `GetRawInputData`, or reads in batches with `GetRawInputBuffer`, and whether it acts on input while it is not in front.
+
+So the spike tries three routes, and counts what the game's own code reads:
+
+| Route | What the plugin does | What it tells |
+|---|---|---|
+| `raw` | Posts `WM_INPUT` to the game's window with a made-up handle (`0x7ED000xx`); a hook on `GetRawInputData` answers the game's read of that handle with the record made here, for the first keyboard or mouse | Whether the game reads `WM_INPUT` one at a time, and acts on it |
+| `buffer` | Adds the record to what the game's next `GetRawInputBuffer` call reads (the hook appends it after the real ones) | Whether the game reads in batches |
+| `message` | Posts the legacy `WM_KEYDOWN`, `WM_KEYUP`, `WM_MOUSEMOVE`, button and wheel messages | Whether the game still hears them (it may register `NOLEGACY`) |
+
+`GetRawInputData` and `GetRawInputBuffer` (user32) are hooked through RED4ext's hooking at the first `input.inject` or `input.state`, and each read is counted by caller: the game's own code, or anything else (the overlay, Steam's or Discord's overlay). The first caller in the game's code is given as an offset, for a static reading later. A made-up `WM_INPUT` goes past the overlay's own handling to the game untouched.
+
+Bridge methods (experimental, unguarded; the call that ships goes behind the ask or a test session):
+
+- `input.devices`: the raw input devices the process registered (keyboard, mouse, gamepad), whether each targets the game's window, and their flags (`NOLEGACY`, `INPUTSINK`, `EXINPUTSINK`, `CAPTUREMOUSE`, `NOHOTKEYS`, `APPKEYS`, `DEVNOTIFY`); whether the game is in front.
+- `input.inject { route, steps, sink? }`: the steps in the tool's shape above (`key` with `hold`, or `down`/`up` alone; `wait`; `mouse` with `dx`, `dy` and `over`, spread in 10 ms pieces; `click` with `hold`; `wheel` in notches), played on a thread of its own with sleeps, at most 500 steps and 60 s. A key or button left down is let up at the end. `sink: true` marks the raw records as `RIM_INPUTSINK`, input that came while another window was in front. Refused while F10's interactive mode takes the keys, or while another play runs.
+- `input.state`: the counts and first callers. `input.stop`: ends a play, letting up what is down.
+
+The parts with no game in them (key names, the timeline, the records, appending to a read buffer) are in `native/src/overlay/inject.hpp`, with 32 unit tests in `native/tests/inject_test.cpp`; the hooks and plays in `inject.cpp`. The sample **Input spike** (`packages/overlay/apps/input-spike` 0.1.0, not in the player zip) plays eleven actions by any route, after a wait of 3 s (to close F10) or 8 s (to Alt+Tab away too), and logs the counts after each.
+
+### Step 3 spike: test
+
+On the dev PC, a game in a window helps for steps 6 and 7. Before each play, close F10 within the wait; the log line after the play gives the counts. Claude reads the `Input spike:` lines in the plugin log afterwards.
+
+1. Claude deploys REDnode 0.89.0 and the Input spike, with your OK. Start the game, load a save, stand V in an open place. Open F10's launcher, switch on **Input spike (#57)**.
+2. Press **Devices**. **Look:** does the log list a keyboard and a mouse, each with `toGameWindow` true? Read their flags out to Claude, or let Claude read the log.
+3. Route **raw**: press **Walk forward 2 s (W)**, close F10. **Look:** does V walk forward for about 2 seconds, then stop?
+4. Still **raw**: **Turn right (mouse)**, then **Jump (Space)**, then **Fire (left click)** with a weapon drawn, closing F10 each time. **Look:** does V turn right, then jump, then fire once?
+5. Still **raw**: **Open the map (M)**. **Look:** does the map open? Close it with Esc yourself. Then **Pause menu (Esc)**: **Look:** does the pause menu open?
+6. Route **raw**, **Start after** 8 s: press **Walk forward 2 s (W)**, close F10, then Alt+Tab to another window within the 8 s so the game is not in front. **Look:** does V walk while the game is not in front (watch the game window, or the log line saying NOT in front)?
+7. As step 6 with **Mark as INPUTSINK** on. **Look:** does V walk?
+8. Route **buffer**: **Walk forward 2 s (W)**. **Look:** does V walk? The counts say whether the game calls `GetRawInputBuffer` at all.
+9. Route **message**: **Walk forward 2 s (W)**, then **Open the map (M)**. **Look:** does V walk, and does the map open?
+10. Press **Counts**. Claude reads the first callers from the log.
+
+If V keeps walking after a play, press **Stop**, or press and let go of W yourself.

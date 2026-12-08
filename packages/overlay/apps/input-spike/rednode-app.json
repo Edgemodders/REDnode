@@ -1,0 +1,12 @@
+{
+  "id": "input-spike",
+  "name": "Input spike (#57)",
+  "version": "0.1.0",
+  "author": "Edgemodders",
+  "description": "Input to the game for REDcode's tests run by an assistant (#57 step 3, a spike): plays keys, mouse moves and clicks into the game by three routes (raw input, the raw input buffer, window messages), with the game in front or not, and logs what the game read.",
+  "main": "mod.mjs",
+  "open": false,
+  "requires": {
+    "rednode": ">=0.89.0"
+  }
+}

@@ -425,6 +425,8 @@ LRESULT CALLBACK WndProc(HWND aWnd, UINT aMsg, WPARAM aWParam, LPARAM aLParam)
     {
     case WM_INPUT:
     {
+        if (IsInjectedRaw(aLParam))
+            break; // the input spike's (#57 step 3): for the game alone
         bool handled = false;
         const LRESULT result = HandleRawInput(aWnd, aWParam, aLParam, interactive, handled);
         if (handled)
@@ -690,6 +692,11 @@ bool InstallInput(HWND aWindow)
         return false;
     }
     return true;
+}
+
+HWND InputWindow()
+{
+    return g_origProc ? g_window : nullptr;
 }
 
 bool ClickAwayHides()

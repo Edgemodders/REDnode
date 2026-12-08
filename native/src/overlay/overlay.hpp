@@ -162,6 +162,7 @@ void GetCursor(float& aX, float& aY); // reference pixels
 void CursorFrame(bool aDrawn);        // each present: counts for the cursor diagnostics log
 bool CursorAway();                    // following the Windows pointer, which is outside the game's window (#56): not drawn
 void ResendGameWindow();              // {"event":"game-window"} again, for a host that just connected
+HWND InputWindow();                   // the game's window, once hooked; else nullptr
 // Host commands for input: {"cmd":"keys.bind",...} (apps' keys), {"cmd":"overlay.mode",...} and
 // {"cmd":"overlay.clickAway","hide":true}, and {"cmd":"saves.plainModded","on":true}. True when the
 // message was one of them.
@@ -347,6 +348,13 @@ bool IsWorldNodesMethod(const std::string& aMethod);
 std::string WorldNodes(const std::string& aMethod, const json::Value& aParams, std::string& aError);
 void UpdateWorldNodes(); // game thread, each frame: hides again a hidden node that streamed in
 void StopWorldNodes();
+// inject.cpp: input to the game, the #57 step 3 spike: input.devices, input.inject, input.state,
+// input.stop on the game thread. IsInjectedRaw: a WM_INPUT the spike posted, which the overlay's
+// window procedure passes on to the game untouched.
+bool IsInjectMethod(const std::string& aMethod);
+std::string Inject(const std::string& aMethod, const json::Value& aParams, std::string& aError);
+bool IsInjectedRaw(LPARAM aHandle);
+void StopInject();
 // weather.cpp: weather.state, weather.set and weather.reset (#46), on the game thread, what the
 // quest node questPlayEnv_SetWeather does.
 bool IsWeatherMethod(const std::string& aMethod);

@@ -58,6 +58,7 @@ add_library(REDnode SHARED
   src/overlay/worldnodes.cpp
   src/overlay/weather.cpp
   src/overlay/bones.cpp
+  src/overlay/inject.cpp
 )
 target_link_libraries(REDnode PRIVATE RED4ext::SDK d3d12 d3dcompiler)
 target_include_directories(REDnode SYSTEM PRIVATE ${miniaudio_SOURCE_DIR})
@@ -158,6 +159,10 @@ target_compile_options(REDnode_raygroups_tests PRIVATE /W4 /utf-8)
 
 add_executable(REDnode_gamepad_tests tests/gamepad_test.cpp)
 target_compile_options(REDnode_gamepad_tests PRIVATE /W4 /utf-8)
+
+add_executable(REDnode_inject_tests tests/inject_test.cpp)
+target_link_libraries(REDnode_inject_tests PRIVATE user32)
+target_compile_options(REDnode_inject_tests PRIVATE /W4 /utf-8)
 
 add_executable(REDnode_capture_tests tests/capture_test.cpp)
 target_compile_definitions(REDnode_capture_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

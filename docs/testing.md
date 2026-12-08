@@ -1298,6 +1298,7 @@ The Surface spike (0.1.0, REDnode 0.87.0): one of its windows drawn by the overl
 | 2026-12-05, REDnode 0.87.1, Surface spike 0.1.1, by the owner, dev PC | **Pass for REDnode, the spike's suitcase failed** (retest steps 1 to 4): the page holds its place and stays on the pistol with F10 closed; the loot container spawned but again showed no mesh (Surface spike 0.1.2 spawns the suitcase's mesh instead, and it showed with the page on its front the same day: **Pass**). Step 4 (reported 2026-12-06): a field of view of the spike's own brought the page onto the hands at the edges; the best value not recorded yet. Following V showed the page mirrored: the spike's preset turned it away from V, fixed in Surface spike 0.1.2. Details: [overlay.md](overlay.md#r67-1-retest-results-2026-12-05-dev-pc-rednode-0871), "R67-1 retest: results" |
 | Native tests and mock game, by script, night of 2026-12-05, main 0fc2ca2 (REDnode 0.87.1), EDGEweb's session | **As expected**: `REDnode_surface_tests` 19 passed; `REDnode_tests` 76 with 0 failures, including "a window on a surface (#67) stays in the world during gameplay, not flat"; every other `REDnode_*_tests` and `REDswap_table_tests` exit 0; the mock game (scratchpad `r67/run.sh`) 9 PASS, 0 FAIL. A regression run, not a hand test |
 | Mock game, by script, night of 2026-12-06, main 2669d7a (REDnode 0.88.0), EDGEweb's session | **As expected**: r67/run.sh 9 PASS |
+| Native tests and mock game, by script, night of 2026-12-07, main 0d6c4bd (REDnode 0.88.0), EDGEweb's session | **As expected**: `tools\build-native.ps1` exit 0 (REDnode_tests 0 failures, REDnode_surface_tests 19); r67/run.sh 9 PASS |
 
 ## A move that holds (#50)
 
@@ -1308,6 +1309,7 @@ Section 6 of the Scene spike (0.2.0), for EDGEdirector's Adjust: four ways to mo
 | Stand-in `rednode`, 2026-12-04, Scene spike 0.2.0, by Claude | **Pass**: 8 checks (scratchpad `hold/check.mjs`): each route runs with no failure line, stops the workspot, cancels and gives back the hold, and is judged HELD from the stand-in's place and facing |
 | Stand-in `rednode`, by script, night of 2026-12-05, main 0fc2ca2, EDGEweb's session | **As expected**: 8 PASS, 0 FAIL (`node --import ./hooks.mjs check.mjs <REDnode>/packages/overlay/apps/scene-spike/mod.mjs` in scratchpad `hold`) |
 | Stand-in `rednode`, by script, night of 2026-12-06, main 2669d7a (Scene spike 0.2.1), EDGEweb's session | **As expected**: 8 PASS, 0 FAIL |
+| Stand-in `rednode`, by script, night of 2026-12-07, main 0d6c4bd, EDGEweb's session | **As expected**: 8 PASS |
 | 2026-12-06, REDnode 0.87.1, Scene spike 0.2.0, by the owner, dev PC | **Pass** (all 8 steps): the AI's teleport (`AITeleportCommand`) HELD with a 1 s wait, with none, and with the hold kept (under 200 ms, 0.00 m and 0° off); the respawn HELD (about 0.7 s out of the world); the game's teleport and `world.move` did not (`world.move` turned him for a moment, then the game put him back). A brief T pose each time the workspot started again (#46c). Details: [world.md](world.md#a-move-that-holds-results-2026-12-06-dev-pc-rednode-0871-scene-spike-020), "A move that holds: results" |
 
 ## world.move on a person (#50, 0.88.0)
@@ -1318,6 +1320,7 @@ Section 6 of the Scene spike (0.2.0), for EDGEdirector's Adjust: four ways to mo
 |---|---|
 | Stand-in `rednode` transport, 2026-12-06, by Claude | **Pass**: 24 checks (scratchpad `mv50/check.mjs`, `node check.mjs <REDnode>/packages/rednode/dist`) |
 | Stand-in `rednode` transport, by script, night of 2026-12-06, main 2669d7a (REDnode 0.88.0), EDGEweb's session | **As expected**: 24 PASS, 0 FAIL (person 8, workspot 7, drag 6, refused, prop, gone), after `npm run build` in packages/rednode |
+| Stand-in `rednode` transport, by script, night of 2026-12-07, main 0d6c4bd, EDGEweb's session | **As expected**: 24 passed, 0 failed |
 | Game, 2026-12-07, dev PC, REDnode 0.88.0 and Scene spike 0.2.1, by the owner (run twice) | **Pass**: every move held at the aim, turned as aimed, the workspot played again on the last entry. Step 4's "stand" was a hello wave: `AnimProbeD.archive` (the owner's REDcode animation probe, 2026-12-02) replaces the game's male standing set, so its stand clip waves; not REDnode. docs/world.md, "world.move on a person: results" |
 
 ## Bones (#62, 0.76.0, 0.76.1)
@@ -1534,6 +1537,7 @@ Every player app's title bar offers **Edit in Mod Editor** when the Mod Editor i
 | Mock game, dev host and packaged 0.85.0 host, 2026-12-01, by Claude | **Pass**: 16 checks each (scratchpad `te/run.sh`): the item on an installed page app and its copy, none on the Mod Manager or the Mod Editor, the action refused for the Mod Manager, the copy made with no question and opened, one copy only; ME1's 24 checks pass as before (the Mod Manager's Edit still asks) |
 | Mock game, dev host, by script, night of 2026-12-05, main 0fc2ca2, EDGEweb's session | **As expected**: 16 PASS, 0 FAIL. The script then named the real game folder in `--game` (read only); since the same night it names a stand-in folder (scratchpad `fakegame`), and the 16 checks pass with it (Claude) |
 | Mock game, dev host, by script, night of 2026-12-06, main 2669d7a (REDnode 0.88.0), EDGEweb's session | **As expected**: 16 PASS |
+| Mock game, dev host, by script, night of 2026-12-07, main 0d6c4bd, EDGEweb's session | **As expected**: 16 PASS (the scratchpad's stand-in game folder made again first: it had been cleared) |
 | In the game, 2026-12-07, dev PC, REDnode 0.88.0, Mod Editor 0.3.1, by the owner | **Pass**, all 7 steps (docs/mod-editor.md, "Edit in a title bar: results") |
 
 ## Test sessions (#57 step 2, REDnode 0.86.0)
@@ -1546,6 +1550,16 @@ An assistant asks with `test_session_start`; the player allows it in REDnode's T
 | Mock game, dev host and packaged host, by script, night of 2026-12-05, main 0fc2ca2, EDGEweb's session | **As expected**: 29 PASS, 0 FAIL on each. The script then named the real game folder in `--game` (read only); since the same night it names a stand-in folder (scratchpad `fakegame`), and the 29 checks pass with it on the dev host (Claude) |
 | Mock game, dev host and packaged host, by script, night of 2026-12-06, main 2669d7a (REDnode 0.88.0), EDGEweb's session | **As expected**: 29 PASS |
 | In the game, 2026-12-07, dev PC, REDnode 0.88.0, Claude Code driving, the owner playing | **Pass**, all 9 steps: docs/game-tests.md, "Step 2 test: results" |
+| Mock game, dev host and packaged host, by script, night of 2026-12-07, main 0d6c4bd (REDnode 0.88.0), EDGEweb's session | **As expected**: 29 PASS on each |
+
+## Input spike (#57 step 3, REDnode 0.89.0)
+
+Keys, mouse moves and clicks played into the game by three routes (raw input posted to the game's window, added to its raw input buffer, or legacy window messages), with the game in front or not, and the game's own reads counted (docs/game-tests.md, "Step 3 spike: built"). Steps: [docs/game-tests.md, "Step 3 spike: test"](game-tests.md#step-3-spike-test) (10 steps, most of them **Look:** steps for the owner). Needs REDnode 0.89.0 and the Input spike app deployed.
+
+| Run | Result |
+|---|---|
+| Unit tests, 2026-12-07, by Claude | **Pass**: `REDnode_inject_tests` 32 (key names, the timeline of holds, waits, moves in pieces, clicks and the wheel, refusals by step, raw keyboard and mouse records, message lParams, appending to a read buffer on 8-byte boundaries); every other native test passes on 0.89.0 |
+| In the game | Not run |
 
 ## Save Manager: SM1 (REDnode 0.84.0, pack 0.1.0)
 

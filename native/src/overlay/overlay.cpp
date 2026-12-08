@@ -120,6 +120,7 @@ void Stop()
     detail::StopAudio();
     detail::StopTrace();
     detail::StopWorldNodes();
+    detail::StopInject();
     detail::StopOpus();
     detail::StopLink();
     detail::StopHost();

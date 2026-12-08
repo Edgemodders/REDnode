@@ -595,6 +595,18 @@ export const NOTES = {
     tryThis: ['At the main menu, press List saves, pick a save and press Load the picked save.'],
     preview: 'The preview\'s game has no saves, so the buttons log a failure here: the app is meant for the game. Needs REDnode 0.83.0.',
   },
+  'input-spike': {
+    group: 'tests',
+    summary: 'Play keys, mouse moves and clicks into the game, with the game in front or not, by three routes, and log what the game read: a spike for tests an assistant runs by itself (#57 step 3, for REDcode).',
+    teaches: ['game.call', 'ui.select', 'ui.toggle'],
+    how: [
+      'Each action calls the plugin\'s experimental `input.inject` with a route and steps such as `{ key: "W", hold: 2000 }` or `{ mouse: { dx: 800, over: 600 } }`, after a wait, since F10\'s interactive mode takes the keys.',
+      'The **raw** route posts `WM_INPUT` to the game\'s window and answers the game\'s own `GetRawInputData` with the record; **buffer** adds it to the game\'s next `GetRawInputBuffer` read; **message** posts `WM_KEYDOWN` and the other legacy messages.',
+      '**Counts** (`input.state`) says how often the game\'s own code read each, so the log tells which route reaches V. **Devices** lists the raw input devices the game registered and their flags.',
+    ],
+    tryThis: ['Pick the raw route, press Walk forward 2 s, close F10, and watch V.'],
+    preview: 'The preview\'s game takes no input, so the buttons log a failure here: the app is meant for the game. Needs REDnode 0.89.0.',
+  },
   'nodes-test': {
     group: 'tests',
     summary: 'Find out what the camera looks at in the world: buildings, street furniture, decals and lights, each with the sector and node it comes from; outline one, hide it for the session (#24\'s spike).',
