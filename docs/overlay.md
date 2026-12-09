@@ -1308,6 +1308,20 @@ Found on the way: with **Follow** on **V**, the page was seen mirrored, from beh
 
 What R67-1 set out to learn is answered: route C draws a window on an item in V's hand, in perspective, every frame, at about 15 us. Drawn by the overlay, not the engine: nothing in the game covers it and no game lighting reaches it; drawing inside the engine is R67-2. Next for #67: EDGEphone builds on `world.surface`; R67-0 and R67-2 later.
 
+### The phone's screen, measured (REDcode, 2026-12-08)
+
+REDcode measured the phone's display face for `world.surface` (its `animation-timeline.md`, c511007), passed on by EDGEweb. Mesh `int_accessories_001__cellphone.mesh` (`Items.crowd_cellphone`), submesh 1, material `display`, a flat face on the phone's −X side. Mesh space, game axes, metres:
+
+| Corner (u, v) | X | Y | Z |
+|---|---|---|---|
+| Top left (0, 0) | −0.0080 | 0.0377 | 0.0723 |
+| Top right (1, 0) | −0.0080 | −0.0318 | 0.0723 |
+| Bottom left (0, 1) | −0.0080 | 0.0376 | −0.0534 |
+| Bottom right (1, 1) | −0.0080 | −0.0318 | −0.0533 |
+| Centre | −0.0080 | 0.0030 | 0.0095 |
+
+6.95 cm wide by 12.57 cm tall; it faces −X, its top toward +Z, and it reads toward −Y. So a first try is `offset` at the centre, moved a little out along −X, with `size: [0.0695, 0.1257]` and an `euler` that turns the picture's own −Y face toward −X. **Unverified:** that mesh space is the held item entity's frame (the mesh is bound to `base\items\prop_base_skeleton.rig`, whose base bone shows turned in the export), so the page may come out turned or flipped at the first try.
+
 ### Known limits and research items
 
 | Item | Notes |
