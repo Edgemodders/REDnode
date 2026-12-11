@@ -4,6 +4,10 @@ What changed in each release of REDswap, for its Nexus page (mod 36172) and the 
 
 ## Unreleased
 
+**Other**
+
+- Toward game 2.51: the files an archive left out are loaded again through the game's request call when the by-path call is not in RED4ext's address list, as on 2.51. REDswap itself stays off on 2.51 for now (its archive loader changed), so swaps there are refused.
+
 ## 1.0.3 (2026-10-31)
 
 <!-- nexus
