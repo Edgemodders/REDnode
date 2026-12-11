@@ -1,7 +1,7 @@
 {
   "id": "testask",
   "name": "Test session",
-  "version": "0.90.0",
+  "version": "0.91.0",
   "author": "Edgemodders",
   "description": "Shown while an assistant, such as Claude Code, asks for a test session: for a while, it can change the game for a test without you allowing each step. Which assistant, for how long and why, with Allow and Deny.",
   "entry": "index.html",

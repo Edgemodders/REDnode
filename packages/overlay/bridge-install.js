@@ -273,4 +273,4 @@ function removeOlder(keepTag, log) {
   }
 }
 
-module.exports = { bridgeRoot, dotnet10, latestRelease, installRelease, installDotnet, removeOlder, underWine, selfContained, extractZip };
+module.exports = { bridgeRoot, dotnet10, latestRelease, installRelease, installDotnet, removeOlder, underWine, selfContained, extractZip, download };

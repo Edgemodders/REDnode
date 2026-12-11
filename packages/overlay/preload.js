@@ -118,6 +118,10 @@ contextBridge.exposeInMainWorld('rednode', {
     titleVersions: (on) => ipcRenderer.invoke('rednode:host:title-versions', on),
     /** Gets REDbridge, and .NET 10 for this Windows user if missing (W3). Progress arrives with the apps list. */
     getBridge: () => ipcRenderer.invoke('rednode:apps:get-bridge'),
+    /** Gets or updates REDagent from its GitHub releases, into REDnode's own apps folder. */
+    getAgent: () => ipcRenderer.invoke('rednode:apps:get-agent'),
+    /** Removes the copy of REDagent REDnode installed (never one in the game's apps folder). */
+    removeAgent: () => ipcRenderer.invoke('rednode:apps:remove-agent'),
     /** Gets the theme every window follows, or sets it: 'rednode', 'hud' (HUD red) or 'edge' (EDGE). */
     theme: (name) => ipcRenderer.invoke('rednode:host:theme', name),
     /** Grants or withdraws a permission a package asks for, such as 'mcp'. */

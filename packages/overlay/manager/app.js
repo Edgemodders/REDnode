@@ -89,10 +89,51 @@ function toggle(label, checked, onChange, disabled = false) {
 const kindOf = (i) => (i.kind === 'hud' ? 'hud' : i.mod && !i.app ? 'mod' : 'app');
 const kindLabel = (i) => (i.app && i.mod ? 'App + mod' : i.mod ? 'Node mod' : i.kind === 'hud' ? 'HUD widget' : 'App');
 function statusOf(i) {
+  if (i.placeholder) return 'none';
   if (i.mod) return i.mod.status;
   return i.open ? 'open' : 'off';
 }
-const statusLabel = (i) => (i.mod ? STATUS[i.mod.status] ?? i.mod.status.toUpperCase() : i.open ? 'OPEN' : 'OFF');
+const statusLabel = (i) => (i.placeholder ? 'NOT INSTALLED' : i.mod ? STATUS[i.mod.status] ?? i.mod.status.toUpperCase() : i.open ? 'OPEN' : 'OFF');
+// REDagent: Get REDagent while it is missing (its own "not installed" row, and the rows of
+// packages that ask it), or where it runs from, with Update and Remove for REDnode's own copy.
+const isAgentName = (name) => String(name).toLowerCase().replace(/[^a-z0-9]/g, '') === 'redagent';
+const kb = (bytes) => Math.max(1, Math.round(bytes / 1024));
+function agentBlock(i) {
+  const a = i.agent;
+  const parts = [];
+  const getButton = (label) => button(label, () => act('REDagent', () => window.rednode.apps.getAgent()), null);
+  if (a.job && !a.job.error) {
+    parts.push(el('div', 'perm', a.job.step));
+    return parts;
+  }
+  if (a.job?.error) parts.push(el('div', 'perm err', `Could not get REDagent: ${a.job.error}`));
+  if (!a.installed) {
+    const what = a.latest ? `REDagent ${a.latest.version} (${kb(a.latest.size)} KB)` : 'the newest REDagent';
+    parts.push(el('div', 'perm err', 'REDagent is not installed.'));
+    parts.push(
+      el(
+        'div',
+        'perm dim',
+        `Get REDagent downloads ${what} from GitHub into REDnode's own folder, outside the game. At its first start REDagent offers to fetch Anthropic's Agent SDK (about 140 MB), and it needs your own Anthropic API key.`,
+      ),
+    );
+    parts.push(el('div', 'row', undefined));
+    parts.at(-1).append(getButton(a.job?.error ? 'Try again' : 'Get REDagent'));
+    return parts;
+  }
+  parts.push(el('div', 'perm dim', `REDagent ${a.version ?? ''} from ${a.own ? "REDnode's own folder" : a.dir}`));
+  if (a.hidden) parts.push(el('div', 'perm dim', "The copy REDnode installed waits behind this one; this one wins."));
+  const row = el('div', 'row');
+  if (a.update) {
+    row.append(el('span', 'dim', `REDagent ${a.update} is out.`));
+    row.append(getButton(`Update REDagent to ${a.update}`));
+  }
+  if (a.own && i.id === 'redagent') {
+    row.append(button('Remove', () => act('REDagent', () => window.rednode.apps.removeAgent()), 'ghost'));
+  }
+  if (row.childNodes.length) parts.push(row);
+  return parts;
+}
 // REDbridge (W3): where it is, or a button that gets it, with the download's progress.
 // Shown under the package's "requires" when it names REDbridge, else under its bridge permission.
 const isBridgeName = (name) => String(name).toLowerCase().replace(/[^a-z0-9]/g, '') === 'redbridge';
@@ -367,6 +408,11 @@ function pageItems() {
 function pinButton(i, where) {
   const on = where === 'launcher' ? i.inLauncher : i.onHud;
   const b = el('button', `pin${on ? ' on' : ''}`, where === 'launcher' ? 'L' : 'H');
+  if (i.placeholder) {
+    b.disabled = true;
+    b.title = 'Not installed: Get REDagent in its details';
+    return b;
+  }
   const fixed = where === 'launcher' ? i.builtin : i.kind === 'hud';
   b.disabled = fixed;
   b.title = fixed
@@ -393,6 +439,11 @@ function renderRows() {
       });
       const tick = document.createElement('input');
       tick.type = 'checkbox';
+      // REDagent's "not installed" row takes no bulk action.
+      if (i.placeholder) {
+        tr.classList.add('placeholder');
+        tick.disabled = true;
+      }
       tick.checked = selected.has(i.id);
       tick.addEventListener('click', (e) => e.stopPropagation());
       tick.addEventListener('change', () => {
@@ -414,7 +465,11 @@ Needs ${missing.map(wantsText).join(', ')}` : ''}`;
         [pinButton(i, 'hud')],
         name,
         el('td', 'dim', kindLabel(i)),
-        el('td', `mono st-${statusOf(i)}`, statusLabel(i)),
+        (() => {
+          const td = el('td', `mono st-${statusOf(i)}`, statusLabel(i));
+          if (i.placeholder) td.title = 'Not installed: Get REDagent in its details';
+          return td;
+        })(),
         ...(manySpaces() ? [el('td', 'dim', spaceLabel(i))] : []),
         el('td', 'mono dim', i.mod?.memoryMB ? `${i.mod.memoryMB} MB` : ''),
         el('td', 'mono dim', i.version ?? ''),
@@ -464,7 +519,7 @@ for (const b of document.querySelectorAll('[data-bulk]')) {
       return;
     }
     act('Mod Manager', async () => {
-      for (const i of items.filter((x) => selected.has(x.id))) await BULK[what](i);
+      for (const i of items.filter((x) => selected.has(x.id) && !x.placeholder)) await BULK[what](i);
     });
   });
 }
@@ -487,8 +542,19 @@ function renderDetails() {
   }
   const parts = [];
   parts.push(el('h2', '', i.name));
+  if (i.placeholder) {
+    // REDagent, not installed: what it is, and Get REDagent.
+    parts.push(el('div', 'meta', ['App', i.version && `v${i.version} on GitHub`, i.author, 'not installed'].filter(Boolean).join(' · ')));
+    if (i.description) parts.push(el('div', 'desc', i.description));
+    parts.push(el('div', 'section', 'Install'));
+    parts.push(...agentBlock(i));
+    box.replaceChildren(...parts);
+    return;
+  }
   parts.push(el('div', 'meta', [kindLabel(i), i.version && `v${i.version}`, i.builtin ? 'built into REDnode' : i.author, i.id].filter(Boolean).join(' · ')));
   if (i.description) parts.push(el('div', 'desc', i.description));
+  // REDagent's own row: where it runs from, Update and Remove for REDnode's copy.
+  if (i.id === 'redagent' && i.agent) parts.push(...agentBlock(i));
   // Where it runs from: a development folder (#16), and any copy it hides.
   if (i.dev) parts.push(el('div', 'perm dim', `Development copy, from ${i.dir}`));
   for (const dir of i.hiddenCopies ?? []) parts.push(el('div', 'perm dim', `Hidden while this copy runs: ${dir}`));
@@ -582,6 +648,7 @@ function renderDetails() {
       line.append(el('span', 'dim', ` · ${detail}`));
       parts.push(line);
       if (isBridgeName(r.name) && i.bridge) parts.push(...bridgeBlock(i));
+      if (isAgentName(r.name) && i.agent && !i.agent.installed) parts.push(...agentBlock(i));
     }
   }
   if (i.service) {
@@ -629,6 +696,7 @@ function renderDetails() {
     }
   }
   const bridgeInRequires = (i.requires ?? []).some((r) => isBridgeName(r.name));
+  const agentInRequires = (i.requires ?? []).some((r) => isAgentName(r.name));
   if (i.permissions?.length) {
     parts.push(el('div', 'section', 'Permissions'));
     for (const p of i.permissions) {
@@ -636,6 +704,8 @@ function renderDetails() {
       if (p.name === 'admin') parts.push(el('div', 'perm warn', ADMIN_WARNING));
       // REDbridge is not part of REDnode: where it was found, or a button that gets it.
       if (p.name === 'bridge' && i.bridge && !bridgeInRequires) parts.push(...bridgeBlock(i));
+      // The agent permission asks REDagent: Get REDagent while it is missing.
+      if (p.name === 'agent' && i.agent && !i.agent.installed && !agentInRequires) parts.push(...agentBlock(i));
       parts.push(toggle('Allowed', p.granted, (on) => act(i.name, () => window.rednode.apps.grant(i.id, p.name, on))));
     }
   }

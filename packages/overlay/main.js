@@ -32,9 +32,10 @@ const { createOAuth } = require('./oauth');
 const { createServices } = require('./services');
 const { createPins } = require('./pins');
 const { createPinSets, readPinFile, writePinFile, pinFileOf } = require('./pinsets');
-const { scanGame, checkRequires, validRange, key: gamefilesKey } = require('./gamefiles');
+const { scanGame, checkRequires, validRange, satisfies, key: gamefilesKey } = require('./gamefiles');
 const { createRedbridge, findRedbridge, compareVersions, NOT_INSTALLED } = require('./redbridge');
 const bridgeInstall = require('./bridge-install');
+const agentInstall = require('./agent-install');
 const appKeysRules = require('./appkeys');
 const { createAttached } = require('./attached');
 const { createBridgeShare } = require('./bridge-share');
@@ -100,7 +101,10 @@ const INSTALLED_ROOTS = (arg('apps-dir') ?? path.join(__dirname, 'apps'))
   .split(';')
   .filter(Boolean)
   .map((dir) => ({ dir }));
-const APP_ROOTS = [...BUILTIN_ROOTS, ...INSTALLED_ROOTS];
+// REDnode's own apps folder, outside the game (%LOCALAPPDATA%\REDnode\apps), where the Mod
+// Manager's Get REDagent puts REDagent. Scanned last, so a copy in the game's apps folder wins.
+const OWN_ROOTS = [{ dir: agentInstall.ownAppsRoot(), own: true }];
+const APP_ROOTS = [...BUILTIN_ROOTS, ...INSTALLED_ROOTS, ...OWN_ROOTS];
 
 // ---------- development folders (#16) ----------
 //
@@ -114,7 +118,7 @@ function devFolders() {
 }
 
 function setRoots() {
-  APP_ROOTS.splice(0, APP_ROOTS.length, ...BUILTIN_ROOTS, ...devFolders().map((dir) => ({ dir, dev: true })), ...INSTALLED_ROOTS);
+  APP_ROOTS.splice(0, APP_ROOTS.length, ...BUILTIN_ROOTS, ...devFolders().map((dir) => ({ dir, dev: true })), ...INSTALLED_ROOTS, ...OWN_ROOTS);
 }
 
 // The package folders a root holds: itself when it is a package, else its subfolders.
@@ -147,7 +151,7 @@ function checkDevFolder(input) {
   }
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error(`No folder at ${dir}`);
   const same = (a, b) => path.relative(a, b) === '' || (!path.relative(a, b).startsWith('..') && !path.isAbsolute(path.relative(a, b)));
-  for (const root of [...INSTALLED_ROOTS, ...devFolders().map((d) => ({ dir: d }))]) {
+  for (const root of [...INSTALLED_ROOTS, ...OWN_ROOTS, ...devFolders().map((d) => ({ dir: d }))]) {
     if (same(root.dir, dir)) throw new Error(`REDnode already watches ${dir}${root.dir !== dir ? ` (it is inside ${root.dir})` : ''}`);
   }
   return dir;
@@ -755,6 +759,137 @@ ipcMain.handle('rednode:apps:get-bridge', (event) => {
   return getRedbridge();
 });
 
+// ---------- getting REDagent from the Mod Manager ----------
+//
+// The Mod Manager lists REDagent even when it is not installed, with Get REDagent in its
+// details; packages that ask REDagent (the agent permission, or "requires": { "redagent" })
+// offer the same button. REDnode puts it in its own apps folder (agent-install.js), offers
+// Update and Remove for that copy only, and never touches a copy in the game's apps folder.
+
+let agentJob = null; // { step, version, received, total } while getting it, or { error }
+let agentLatest = null; // the newest release on GitHub, once asked this session
+let agentAsking = null;
+let agentPeeked = false;
+
+function latestAgent() {
+  agentAsking ??= agentInstall.latestRelease().then(
+    (rel) => {
+      agentLatest = rel;
+      log(`REDagent: the newest release is ${rel.version} (${rel.asset})`);
+      notifyLauncher();
+      return rel;
+    },
+    (err) => {
+      agentAsking = null;
+      throw err;
+    },
+  );
+  return agentAsking;
+}
+
+/** Whether a package's copy is REDnode's own (in %LOCALAPPDATA%\REDnode\apps). */
+const isOwnCopy = (entry) => !!entry && path.resolve(path.dirname(entry.dir)).toLowerCase() === path.resolve(agentInstall.ownAppsRoot()).toLowerCase();
+
+/** REDagent's state for the Mod Manager: installed where, the newest release, a job. */
+function agentInfo() {
+  const entry = apps.get('redagent');
+  // The Mod Manager names the version and size before the player presses Get, and offers an update.
+  if (!agentLatest && !agentPeeked) {
+    agentPeeked = true;
+    latestAgent().catch((err) => log(`REDagent: could not ask GitHub for the newest release: ${err.message}`));
+  }
+  const own = isOwnCopy(entry);
+  const version = entry?.manifest.version ?? null;
+  return {
+    installed: !!entry,
+    version,
+    own,
+    dir: entry?.dir ?? null,
+    // REDnode's own copies hidden behind one in the game's apps folder.
+    hidden: (hiddenCopies.get('redagent') ?? []).some((d) => isOwnCopy({ dir: d })),
+    latest: agentLatest ? { version: agentLatest.version, size: agentLatest.size } : null,
+    // Offered only for REDnode's own copy: a copy in the game folder is its installer's to update.
+    update: agentLatest && (!entry || own) && version && compareVersions(agentLatest.version, version) > 0 ? agentLatest.version : null,
+    job: agentJob,
+  };
+}
+
+/** Gets or updates REDagent: the newest release, into REDnode's own apps folder. */
+async function getRedagent() {
+  if (agentJob && !agentJob.error) return agentInfo();
+  const entry = apps.get('redagent');
+  if (entry && !isOwnCopy(entry)) {
+    agentJob = { error: `REDagent ${entry.manifest.version} is installed in ${entry.dir}; update it the way it was installed (Nexus, a mod manager or its own zip)` };
+    notifyLauncher();
+    return agentInfo();
+  }
+  agentJob = { step: 'Asking GitHub for the newest REDagent', received: 0, total: 0 };
+  notifyLauncher();
+  try {
+    const rel = await latestAgent();
+    if (entry && compareVersions(rel.version, entry.manifest.version) <= 0) {
+      agentJob = null;
+      notifyLauncher();
+      return agentInfo();
+    }
+    agentJob = { step: `Downloading REDagent ${rel.version}`, version: rel.version, received: 0, total: rel.size };
+    notifyLauncher();
+    await agentInstall.installRelease(rel, {
+      log,
+      progress: (received, total) => {
+        agentJob = { ...agentJob, received, total: total || rel.size };
+      },
+      // Its "requires" against this REDnode, before anything replaces the copy there.
+      check: (manifest) => {
+        const wants = manifest.requires?.rednode;
+        if (wants && !satisfies(VERSION, wants)) throw new Error(`REDagent ${manifest.version} needs REDnode ${wants}; this is REDnode ${VERSION}. Update REDnode first`);
+      },
+    });
+    agentJob = null;
+    // The folder may be new: watch it, then load the package (it opens, as its manifest asks).
+    rewatchAppRoots();
+    rescanApps();
+  } catch (err) {
+    agentJob = { error: err.message };
+    log(`REDagent: could not get it: ${err.message}`);
+  }
+  notifyLauncher();
+  return agentInfo();
+}
+
+/** Removes REDnode's own copy of REDagent; its data folder (chats, the Agent SDK) stays. */
+async function removeRedagent() {
+  const entry = apps.get('redagent');
+  if (entry && !isOwnCopy(entry)) throw new Error(`REDagent runs from ${entry.dir}, which REDnode did not install; remove it the way it was installed`);
+  if (entry) {
+    stopPackage('redagent');
+    apps.delete('redagent');
+  }
+  // Its own process may hold a file for a moment after it stops.
+  for (let tries = 0; ; tries++) {
+    try {
+      agentInstall.remove(log);
+      break;
+    } catch (err) {
+      if (tries >= 10) throw new Error(`Could not remove REDagent's folder: ${err.message}`);
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+  agentJob = null;
+  rescanApps();
+  notifyLauncher();
+  return agentInfo();
+}
+
+ipcMain.handle('rednode:apps:get-agent', (event) => {
+  fromLauncher(event);
+  return getRedagent();
+});
+ipcMain.handle('rednode:apps:remove-agent', (event) => {
+  fromLauncher(event);
+  return removeRedagent();
+});
+
 let installed = null;
 let installedAt = 0;
 // Scanning reads a few DLL headers; at most once every 30 seconds.
@@ -786,6 +921,11 @@ function requirementsOf(id) {
   }
   return checkRequires(entry.manifest.requires, known);
 }
+
+/** Whether a package asks REDagent: the agent permission, or "requires" naming REDagent. */
+const needsAgent = (m) =>
+  m.id !== 'redagent' &&
+  (m.permissions.includes('agent') || Object.keys(m.requires ?? {}).some((name) => name.toLowerCase().replace(/[^a-z0-9]/g, '') === 'redagent'));
 
 /** Whether a manifest's "requires" names REDbridge. */
 const needsBridge = (m) => Object.keys(m.requires ?? {}).some((name) => name.toLowerCase().replace(/[^a-z0-9]/g, '') === 'redbridge');
@@ -4471,7 +4611,37 @@ function isEnabled(entry) {
   return entry.manifest.entry ? !!windowOfApp(id) : mods.isEnabled(id);
 }
 
+// REDagent's row while it is not installed: the Mod Manager shows it greyed, with Get REDagent.
+function agentPlaceholder() {
+  return {
+    id: 'redagent',
+    placeholder: true,
+    name: 'REDagent',
+    version: agentLatest?.version ?? null,
+    author: 'Edgemodders',
+    description:
+      'An assistant for REDnode mods, powered by Claude. Ask about your mods, their logs and the game while you play, and let other mods ask it questions. Needs your own Anthropic API key.',
+    kind: 'window',
+    app: true,
+    open: false,
+    builtin: false,
+    requires: [],
+    permissions: [],
+    calls: [],
+    roles: [],
+    hiddenCopies: [],
+    closedWindows: [],
+    agent: agentInfo(),
+  };
+}
+
 function appList() {
+  const list = packageList();
+  if (!apps.has('redagent')) list.push(agentPlaceholder());
+  return list;
+}
+
+function packageList() {
   const metrics = app.getAppMetrics();
   const editor = editorName();
   return [...apps.values()]
@@ -4519,6 +4689,9 @@ function appList() {
         })(),
         requires: requirementsOf(m.id),
         bridge: m.permissions.includes('bridge') || needsBridge(m) ? bridgeInfo() : null,
+        // REDagent: its own state on its row (Update, Remove for REDnode's copy), and on the rows
+        // of packages that ask it, so they offer Get REDagent while it is missing.
+        agent: m.id === 'redagent' || needsAgent(m) ? agentInfo() : null,
         permissions: m.permissions.map((name) => ({ name, what: permissionWhat(name), granted: isGranted(m.id, name) })),
         // #22: the other packages' tools it calls, each with the player's grant and whether it needs one.
         calls: m.calls.map((c) => callSummary(m.id, c)),
@@ -6529,7 +6702,7 @@ function mcpHost() {
     },
     logs: () => mods.recentLog(),
     apps: () =>
-      appList().map((a) => ({
+      packageList().map((a) => ({
         ...a,
         windows: [...windows.values()]
           .filter((w) => w.app.manifest.id === a.id || w.app.manifest.id.startsWith(`${a.id}~`))

@@ -1322,6 +1322,21 @@ REDcode measured the phone's display face for `world.surface` (its `animation-ti
 
 6.95 cm wide by 12.57 cm tall; it faces −X, its top toward +Z, and it reads toward −Y. So a first try is `offset` at the centre, moved a little out along −X, with `size: [0.0695, 0.1257]` and an `euler` that turns the picture's own −Y face toward −X. **Unverified:** that mesh space is the held item entity's frame (the mesh is bound to `base\items\prop_base_skeleton.rig`, whose base bone shows turned in the export), so the page may come out turned or flipped at the first try.
 
+### Get REDagent: built (REDnode 0.91.0)
+
+Asked for by the owner on 2026-12-11: REDagent shows in the Mod Manager as an app that is not installed, and its details offer to get it from GitHub; mods that depend on it offer the same, as REDbridge is offered. Agreed the same day: REDnode installs it in a folder of its own outside the game, and the work went ahead of the 2.51 patterns.
+
+| Part | What |
+|---|---|
+| Where it goes | `%LOCALAPPDATA%\REDnode\apps\redagent` (`agent-install.js`, `ownAppsRoot()`; `REDNODE_OWN_APPS` for checks), beside REDbridge's `%LOCALAPPDATA%\REDnode\bridge`. No mod manager owns that folder, so Vortex and EDGEdeck never clash with it, and it survives a game reinstall |
+| The apps scan | `OWN_ROOTS` in main.js, after the game's apps folder: a copy there (from Nexus, a mod manager or REDagent's `tools/deploy.ps1`) wins, and REDnode's copy is listed as hidden behind it |
+| Get REDagent | The newest release's `REDagent-<version>.zip` from `Edgemodders/REDagent`, checked against GitHub's SHA-256; its `red4ext/plugins/REDnode/apps/redagent` unpacked in a work folder; its manifest's `requires.rednode` checked against this REDnode before the old copy is set aside and the new one renamed in; then the folder is watched and the package loads (its manifest opens its window). The Agent SDK is still fetched by REDagent itself at its first start |
+| Update and Remove | Offered for REDnode's own copy only (`isOwnCopy`). A copy in the game folder is refused with "update it the way it was installed". Remove stops the package and deletes the folder; REDagent's data folder (chats, key use, the Agent SDK) stays |
+| The Mod Manager | A row `{ placeholder: true }` (`agentPlaceholder` in main.js) while no `redagent` package is loaded: greyed, NOT INSTALLED, no pins or bulk actions, details with **Get REDagent** (`agentBlock` in manager/app.js). Every package with the `agent` permission or `"requires": { "redagent" }` carries `agent` (`agentInfo()`), and its details offer Get REDagent under that permission or requirement while REDagent is missing. The launcher and MCP's app list leave the row out |
+| Calls | `rednode:apps:get-agent`, `rednode:apps:remove-agent`; `window.rednode.apps.getAgent()` and `removeAgent()` for the launcher and the Mod Manager |
+
+Checked in the mock game: scratchpad `ra/run.sh`, 20 checks on the dev and packaged host, with a real download of REDagent 0.4.6 (the not installed row and its details, the Ask mod's button, Get, Get again with nothing newer, a game folder copy winning with Get and Remove refused, Remove). Its in-game test: docs/testing.md, "Get REDagent in the Mod Manager (0.91.0)".
+
 ### Known limits and research items
 
 | Item | Notes |

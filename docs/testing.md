@@ -98,6 +98,7 @@ Last updated 2026-12-07. A step whose result is something to look at (the owner'
 | [The controller (0.65.1)](#the-controller-0651) | In the game, with a controller | Input | Passed 2026-11-15 | 0.65.2 with Controller test 0.1.0, game 2.5 | **Pass**, every step, with an Xbox pad on the laptop (XInput). A DualSense passed in use through the VATS spike on 2026-11-14 (the right trigger entered VATS many times), with no test of its own |
 | [EDGEmat and EDGEhack from npm (0.65.2)](#edgemat-and-edgehack-from-npm-0652) | In the game, with REDagent | MCP | Passed 2026-11-15 | 0.65.3 (EDGEmat 0.3.2, EDGEhack 0.1.2 from npm), REDagent 0.4.4, game 2.5 | Packaged host outside the game: EDGEhack's 8 checks (scratchpad `h46/run-packaged.sh`) and EDGEmat's 4 (`em32/run.sh`), both on the shared REDbridge |
 | [A person speaks a line (#69)](#a-person-speaks-a-line-69) | In the game | Research | Not run (waits for game 2.51 support) | Speak spike 0.1.0 on REDnode 0.88.0 or later, game 2.51 | Built 2026-12-08. Stand-in check: 18 (scratchpad `s69/stand/check.mjs`) |
+| [Get REDagent in the Mod Manager (0.91.0)](#get-redagent-in-the-mod-manager-0910) | In the game | Overlay | Not run (waits for game 2.51 support) | 0.91.0, REDagent 0.4.6 from GitHub | Built 2026-12-11. Mock game: 20 checks on the dev and packaged host, with a real download from GitHub (scratchpad `ra/run.sh`) |
 | [Drop where I click (0.90.0)](#drop-where-i-click-0900) | In the game | World | Not run | 0.90.0, game 2.5 | Built 2026-12-08. Unit test `pins_test` (the line through a screen point lands back on it); mock game: 19 checks on the dev and packaged host (scratchpad `pc/run.sh`) |
 | [World pins WP3: the Pins window (#43)](#world-pins-wp3-the-pins-window-43) | In the game, with the Console | World | Passed | 0.64.0, game 2.5 | Mock game: 43 checks (`world.pinSet`, `world.goTo`, the window's drops, sets, Hide all, clicks on pins, the session's end; scratchpad `wp3/check.mjs`). First run 2026-11-14: [results](world.md#wp3-test-results) |
 | [World pins WP2 (#43)](#world-pins-wp2-43) | In the game, with the Console | World | Passed 2026-11-10 | 0.60.0, game 2.5 | **Pass**, every step (dev PC): about 60 us a frame with 11 followed pins (entity lookups 2.4 us each, ray casts about 22 us each, under one a frame). Before it: Mock game: 19 checks (styles, refusals, an entity pin, package and pin styles, a spawn's label) and a picture of the labels page (scratchpad `pins/run.sh`); MCP tools: 8 checks (`pins/run-mcp.sh`); unit test `pins_test` (24 checks) |
@@ -1736,6 +1737,26 @@ Until 0.65.1 a build took EDGEhack's server from the EDGEhack repo beside this o
 | Packaged host, mock game, 2026-11-15, by Claude | **Pass**: EDGEhack's 8 checks and EDGEmat's 4 (14 tools listed, `mat_templates` 386 surfaces after a 40 s library build, `mat_microblends`), both on the shared REDbridge |
 | In the game, 2026-11-15, by the owner, laptop, REDnode 0.65.2, REDagent 0.4.1 | **Pass**, steps 1 to 3 (before step 4 existed): EDGEmat 0.3.2 and EDGEhack 0.1.2 started in about 0.8 s, both `using REDnode's REDbridge`, one REDbridge 0.12.1 start (EDGEdeck's copy); `hack_find`, `hack_describe` (Overheat, 6 tiers; the catalog took 66 s on the laptop) and `mat_microblends`. The first question failed until REDagent's **Allowed** switch (the `mcp` permission) was on: a newly installed REDagent starts without it |
 | In the game, 2026-11-15, by the owner, laptop, REDnode 0.65.3, REDagent 0.4.4 | **Pass**, every step as written: REDagent answered with the saved key, **Replace the key** opened the Key request window with the saved key's last 4 and Replace, and Deny kept the saved key |
+
+## Get REDagent in the Mod Manager (0.91.0)
+
+The Mod Manager lists REDagent while it is not installed, and **Get REDagent** installs it from its GitHub releases into REDnode's own folder, `%LOCALAPPDATA%\REDnode\apps\redagent`, outside the game. Mods that ask REDagent (the Ask mod sample) offer the same button. Design: [docs/overlay.md, "Get REDagent: built"](overlay.md#get-redagent-built-rednode-0910). Needs REDnode 0.91.0 and the network; it runs once the game runs on 2.51.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | With the game closed, move the folder `red4ext\plugins\REDnode\apps\redagent` out of the game folder (keep it for step 8; skip this if it is not there). Start the game, load a save, press F10 and open the Mod Manager. **Look:** is REDagent listed, greyed, with NOT INSTALLED as its status? | Yes |
+| 2 | Click REDagent's row | Its details: "App · v0.4.6 on GitHub · Edgemodders · not installed", its description, and under **Install** "REDagent is not installed.", the version and size, and a **Get REDagent** button |
+| 3 | Press **Get REDagent** | Within a few seconds the row becomes REDagent's own (its status OPEN), and its window opens at the right. Its details say "REDagent 0.4.6 from REDnode's own folder" with **Remove**. The folder `%LOCALAPPDATA%\REDnode\apps\redagent` exists |
+| 4 | In REDagent's window, go through its first start as its guide says (Get the Agent SDK if offered, your key), and in the Mod Manager switch on **Allowed** under its "REDnode's tools for AI agents" permission. Ask "what mods are running?" | It answers |
+| 5 | In the Mod Manager, click **Ask mod**, switch it on, and switch on **Allowed** under its permission to ask REDagent. **Look:** do its details show no Get REDagent button now that REDagent is installed? | Yes; Ask mod's question gets an answer |
+| 6 | Click REDagent, press **Remove** | REDagent's window closes, its row goes back to NOT INSTALLED, and the folder from step 3 is gone. Ask mod's details now show "REDagent is not installed." with **Get REDagent** under its permission |
+| 7 | Press **Get REDagent** in Ask mod's details, then quit the game and start it again | It installs as in step 3; after the restart REDagent starts again from REDnode's own folder |
+| 8 | Quit the game, put the folder from step 1 back into `red4ext\plugins\REDnode\apps`, start the game, open the Mod Manager and click REDagent | Its details name the game folder's copy, with no Remove, and say "The copy REDnode installed waits behind this one; this one wins." |
+| 9 | Afterwards, if you want only the game folder's copy, delete `%LOCALAPPDATA%\REDnode\apps\redagent` by hand | |
+
+| Run | Result |
+|---|---|
+| Not run yet | |
 
 ## Drop where I click (0.90.0)
 

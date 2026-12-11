@@ -49,7 +49,9 @@
   .st-running, .st-open { color: var(--rn-ok); }
   .st-crashed, .st-not-responding { color: var(--rn-danger); }
   .st-starting { color: var(--rn-accent-2); }
-  .st-off, .st-stopped { color: var(--rn-dim); }
+  .st-off, .st-stopped, .st-none { color: var(--rn-dim); }
+  /* REDagent's "not installed" row: greyed until Get REDagent installs it. */
+  tr.placeholder td.name b { color: var(--rn-dim); font-weight: 400; }
   .pin { width: 22px; height: 20px; padding: 0; border: 1px solid var(--rn-line); background: transparent; color: var(--rn-dim);
     font: 700 10px var(--rn-mono); cursor: pointer; }
   .pin.on { border-color: var(--rn-accent); color: var(--rn-accent); background: color-mix(in srgb, var(--rn-accent) 12%, transparent); }

@@ -421,7 +421,8 @@ async function refresh() {
 // The list as last read, drawn again on each key typed in the filter without asking the host.
 let lastList = null;
 function renderList() {
-  const all = lastList;
+  // REDagent's "not installed" row is the Mod Manager's alone.
+  const all = lastList?.filter((i) => !i.placeholder);
   if (!all) return;
   // Only packages pinned to the launcher, the Mod Manager first; a crashed one shows
   // even unpinned, so an error never hides. The Mod Manager lists everything.
