@@ -11,14 +11,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include(FetchContent)
 
-# RED4ext.SDK (MIT), pinned to its game 2.5 revision (types for patch 2.5, 2026-10-24).
-# REDnode 0.37.0 and earlier used ad7277714ad30d6885d7050c5ba24fa0102f6920 (game 2.31).
+# RED4ext.SDK (MIT), pinned to game 2.51: the owner's fork, branch patch-2.51 (wopss/RED4ext.SDK
+# pull request #241, in review, plus two fixes of the fork's), 2026-12-11. Move back to WopsS's
+# repository once #241 is merged. REDnode 0.91.0 and earlier used 5246e659d783e5834cc08a90e56c8932c9ed3449
+# (game 2.5); 0.37.0 and earlier ad7277714ad30d6885d7050c5ba24fa0102f6920 (game 2.31).
 # Header-only, so the plugin builds from a single translation unit.
 set(RED4EXT_HEADER_ONLY ON CACHE BOOL "" FORCE)
 FetchContent_Declare(
   red4ext_sdk
-  GIT_REPOSITORY https://github.com/WopsS/RED4ext.SDK.git
-  GIT_TAG 5246e659d783e5834cc08a90e56c8932c9ed3449
+  GIT_REPOSITORY https://github.com/CyberbuildsAI/RED4ext.SDK.git
+  GIT_TAG d2317b4fb46c4878247a08a33aeafd7fde2583e9
   SYSTEM
 )
 FetchContent_MakeAvailable(red4ext_sdk)

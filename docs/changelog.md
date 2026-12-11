@@ -23,7 +23,8 @@ How to keep it:
 
 ### Changed
 
-- **Toward game 2.51** (not yet runnable: RED4ext has no 2.51 release): `world.bones`, the sound state and the Sound Tracer find their places in 2.51's code. Sound archives cannot be swapped into a running 2.51 game yet, and REDnode refuses them with the reason; the 2.51 game opens its sound paks in a new way.
+- **Toward game 2.51** (not yet runnable: RED4ext has no 2.51 release): `world.bones`, the sound state and the Sound Tracer find their places in 2.51's code. Sound archives cannot be swapped into a running 2.51 game yet, and REDnode refuses them with the reason; the 2.51 game opens its sound paks in a new way. The world node registry (`world.pick`, `world.node`, `world.highlight`, `world.setVisible`) refuses to start on 2.51 with the reason, until its hooks are found in 2.51's code.
+- **Built for game 2.51**: REDnode and REDswap are built against RED4ext.SDK's game 2.51 work (wopss/RED4ext.SDK pull request #241: https://github.com/WopsS/RED4ext.SDK/pull/241, from the Edgemodders fork until it is merged), so RED4ext loads them on 2.51 and no longer on 2.5. Every address they ask RED4ext for is in 2.51's list, apart from those of the parts above, which they look up without stopping the game.
 - **`world.move` on a person** (#50: https://github.com/Edgemodders/REDnode/issues/50): a person your mod spawned is now moved by their AI's own teleport, as the game's quests move people. Before, the move answered true and the person's AI put them back where they were. A person in a workspot leaves it, is moved and plays it again at the new place, on the entry `world.jumpWorkspot` last moved them to. The call answers once the person stands there, which takes as long as leaving the workspot (about 1 to 4 s), so move a person when a drag ends; a move asked for while one runs replaces its place. Props and other entities move as before.
 
 ## 0.84.0 (2026-12-01)

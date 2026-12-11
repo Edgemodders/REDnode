@@ -646,7 +646,7 @@ SwapResult Swap(const std::vector<std::filesystem::path>& aFiles, const SwapOpti
                 dropped = true;
             }
             RED4ext::Handle<RED4ext::CResource> resource;
-            Find().forgetResource(loader->unk48, resource, aPath);
+            Find().forgetResource(reinterpret_cast<uintptr_t>(loader->bank.GetPtr()), resource, aPath);
             return dropped;
         };
         for (const auto& path : loaded)

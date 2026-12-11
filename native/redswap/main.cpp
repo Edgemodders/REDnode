@@ -67,7 +67,7 @@ std::filesystem::path FromUtf8(const std::string& aText)
     return std::filesystem::path(std::u8string(aText.begin(), aText.end()));
 }
 
-void REDswap_Version(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, int64_t a4)
+void REDswap_Version(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, const RED4ext::rtti::IType* a4)
 {
     RED4EXT_UNUSED_PARAMETER(aContext);
     RED4EXT_UNUSED_PARAMETER(a4);
@@ -75,7 +75,7 @@ void REDswap_Version(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFram
     ReturnString(aOut, REDSWAP_VERSION);
 }
 
-void REDswap_Check(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, int64_t a4)
+void REDswap_Check(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, const RED4ext::rtti::IType* a4)
 {
     RED4EXT_UNUSED_PARAMETER(aContext);
     RED4EXT_UNUSED_PARAMETER(a4);
@@ -83,7 +83,7 @@ void REDswap_Check(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame,
     ReturnString(aOut, redswap::Check());
 }
 
-void REDswap_Swap(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, int64_t a4)
+void REDswap_Swap(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, const RED4ext::rtti::IType* a4)
 {
     RED4EXT_UNUSED_PARAMETER(aContext);
     RED4EXT_UNUSED_PARAMETER(a4);

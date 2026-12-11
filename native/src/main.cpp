@@ -64,7 +64,7 @@ std::filesystem::path GetPluginDir()
 
 // redscript: public static native func REDnode_Ping(value: Int32) -> Int32
 // The script waits for the return value. Returns value * 2.
-void REDnode_Ping(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, int64_t a4)
+void REDnode_Ping(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, const RED4ext::rtti::IType* a4)
 {
     RED4EXT_UNUSED_PARAMETER(aContext);
     RED4EXT_UNUSED_PARAMETER(a4);
@@ -81,7 +81,7 @@ void REDnode_Ping(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, 
 
 // redscript: public static native func REDnode_PlainModdedLoad() -> Bool
 // The launcher's Load modded saves without the mod check (0.75.0), as the host last sent it.
-void REDnode_PlainModdedLoad(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, int64_t a4)
+void REDnode_PlainModdedLoad(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, const RED4ext::rtti::IType* a4)
 {
     RED4EXT_UNUSED_PARAMETER(aContext);
     RED4EXT_UNUSED_PARAMETER(a4);
@@ -96,7 +96,7 @@ void REDnode_PlainModdedLoad(RED4ext::IScriptable* aContext, RED4ext::CStackFram
 
 // redscript: public static native func REDnode_Emit(name: String, value: Int32) -> Void
 // Queues an event and returns at once. The script never waits on the pump.
-void REDnode_Emit(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, int64_t a4)
+void REDnode_Emit(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, const RED4ext::rtti::IType* a4)
 {
     RED4EXT_UNUSED_PARAMETER(aContext);
     RED4EXT_UNUSED_PARAMETER(aOut);
@@ -117,7 +117,7 @@ void REDnode_Emit(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, 
 // redscript: public static native func REDnode_EntityEvent(name: String, entityID: EntityID, entityType: CName) -> Void
 // An entity REDnode spawned or watches reached a lifecycle stage (W1, through Codeware).
 // Queued like REDnode_Emit; Node mods get it as a game event with the entity's ID.
-void REDnode_EntityEvent(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, int64_t a4)
+void REDnode_EntityEvent(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, const RED4ext::rtti::IType* a4)
 {
     RED4EXT_UNUSED_PARAMETER(aContext);
     RED4EXT_UNUSED_PARAMETER(aOut);
@@ -139,7 +139,7 @@ void REDnode_EntityEvent(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* a
 // redscript: public static native func REDnode_EntityText(name: String, entityID: EntityID, text: String) -> Void
 // An entity event with a text (#42: REDnodeQuickhacks.reds sends a scan's snapshot and a landing's
 // action this way). Queued like REDnode_Emit; Node mods get it as a game event with entityId and text.
-void REDnode_EntityText(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, int64_t a4)
+void REDnode_EntityText(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, const RED4ext::rtti::IType* a4)
 {
     RED4EXT_UNUSED_PARAMETER(aContext);
     RED4EXT_UNUSED_PARAMETER(aOut);
@@ -164,7 +164,7 @@ void REDnode_EntityText(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aF
 RED4ext::WeakHandle<RED4ext::IScriptable>* g_titleMenu = new RED4ext::WeakHandle<RED4ext::IScriptable>();
 
 // redscript: public static native func REDnode_KeepTitleMenu(menu: wref<IScriptable>) -> Void
-void REDnode_KeepTitleMenu(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, int64_t a4)
+void REDnode_KeepTitleMenu(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, const RED4ext::rtti::IType* a4)
 {
     RED4EXT_UNUSED_PARAMETER(aContext);
     RED4EXT_UNUSED_PARAMETER(aOut);
@@ -177,7 +177,7 @@ void REDnode_KeepTitleMenu(RED4ext::IScriptable* aContext, RED4ext::CStackFrame*
 }
 
 // redscript: public static native func REDnode_TitleMenu() -> wref<IScriptable>
-void REDnode_TitleMenu(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, int64_t a4)
+void REDnode_TitleMenu(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, const RED4ext::rtti::IType* a4)
 {
     RED4EXT_UNUSED_PARAMETER(aContext);
     RED4EXT_UNUSED_PARAMETER(a4);
