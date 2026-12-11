@@ -118,6 +118,75 @@ void MadeUpCode()
     live[LiveMetaRig] = 0x18;
 }
 
+// Game 2.51's forms: the live read inlined, the local read with the name search and buffers in it.
+// Each offset written lands on a ?? of its pattern, or the pattern no longer matches.
+void MadeUpCode251()
+{
+    std::vector<uint8_t> code(0x400, 0xCC);
+    uint8_t* model = code.data();
+    uint8_t* lookup = code.data() + 0x80;
+    uint8_t* local = code.data() + 0x100;
+    uint8_t* live = code.data() + 0x200;
+
+    Put(model, ModelReadPattern251);
+    Put32(model + Model251Cache, 0x1234);
+    Put32(model + Model251Registry, 0x5678);
+    Aim(model + Model251LookupCall + 1, lookup);
+    model[Model251MetaRig] = 0x18;
+    model[Model251Names] = 0x28;
+    model[Model251Parents] = 0x38;
+    Aim(model + Model251LocalCall + 1, local);
+
+    Put(live, LiveReadPattern251);
+    Put32(live + Live251Cache, 0x1234);
+    Put32(live + Live251Registry, 0x5678);
+    Aim(live + Live251LookupCall + 1, lookup);
+    live[Live251Pose] = 0x28;
+
+    Put(local, LocalReadPattern251);
+    local[Local251Parts] = 0x70;
+    local[Local251PartOf] = 0x50;
+    Put32(local + Local251PartNames, 0x1E0);
+    Put32(local + Local251NamesSize, 0x1EC);
+    local[Local251Next] = 0x10;
+    local[Local251NextAgain] = 0x10;
+    local[Local251CountA] = 0x64;
+    Put32(local + Local251CountB, 0x2C4);
+    Put32(local + Local251CountBAgain, 0x2C4);
+    Put32(local + Local251BufferB, 0x2B8);
+    local[Local251BufferA] = 0x58;
+
+    auto inside = [&](const uint8_t* aAt, size_t aBytes) {
+        return aAt >= code.data() && aAt + aBytes <= code.data() + code.size();
+    };
+    int count = 0;
+    Check(FindPattern(code.data(), code.data() + code.size(), ModelReadPattern251, &count) == model && count == 1,
+          "2.51: the model read's pattern is found once");
+    Check(FindPattern(code.data(), code.data() + code.size(), LiveReadPattern251, &count) == live && count == 1,
+          "2.51: the live read's pattern is found once");
+    const Layout l = ReadLayout251(model, live, inside);
+    Check(l.ok, l.ok ? "2.51: the layout reads" : l.why);
+    Check(l.liveRead == live && l.pose == 0x28, "2.51: the live read and the pose's place");
+    Check(l.objectCache == 0x1234 && l.registry == 0x5678, "2.51: the component's object and registry offsets");
+    Check(l.lookup == lookup && l.localRead == local, "2.51: the lookup and the local read");
+    Check(l.metaRig == 0x18 && l.rigNames == 0x28 && l.rigParents == 0x38, "2.51: the meta rig and its lists");
+    Check(l.parts == 0x70 && l.partOf == 0x50 && l.next == 0x10 && l.partNames == 0x1E0, "2.51: the pose parts");
+    Check(l.countA == 0x64 && l.countB == 0x2C4 && l.bufferA == 0x58 && l.bufferB == 0x2B8, "2.51: the buffers");
+
+    // The live read must find the object as the model read does.
+    Put32(live + Live251Registry, 0x9999);
+    Check(!ReadLayout251(model, live, inside).ok, "2.51: a live read with another registry is refused");
+    Put32(live + Live251Registry, 0x5678);
+    // The offsets read twice must agree.
+    Put32(local + Local251NamesSize, 0x1F0);
+    Check(!ReadLayout251(model, live, inside).ok, "2.51: names whose size is elsewhere are refused");
+    Put32(local + Local251NamesSize, 0x1EC);
+    local[Local251NextAgain] = 0x18;
+    Check(!ReadLayout251(model, live, inside).ok, "2.51: two next part places are refused");
+    local[Local251NextAgain] = 0x10;
+    Check(ReadLayout251(model, live, inside).ok, "2.51: put back, it reads again");
+}
+
 Qs Make(float tx, float ty, float tz, float rx, float ry, float rz, float rw)
 {
     Qs q{};
@@ -232,12 +301,19 @@ void RealExe()
         }
         return found;
     };
-    int total = 0, liveTotal = 0;
+    // Game 2.5's forms, else 2.51's: one of the two, each pattern once.
+    int total = 0, liveTotal = 0, total251 = 0, liveTotal251 = 0;
     const uint8_t* found = once(ModelReadPattern, total);
     const uint8_t* liveFound = once(LiveReadPattern, liveTotal);
-    Check(total == 1, "the model read's pattern matches once in the game exe");
-    Check(liveTotal == 1, "the live read's pattern matches once in the game exe");
-    if (total != 1 || liveTotal != 1)
+    const uint8_t* found251 = once(ModelReadPattern251, total251);
+    const uint8_t* liveFound251 = once(LiveReadPattern251, liveTotal251);
+    const bool is25 = total == 1 && liveTotal == 1;
+    const bool is251 = total251 == 1 && liveTotal251 == 1;
+    Check(is25 != is251, is25 ? "the model read's and live read's patterns match once in the game exe (game 2.5's)"
+                         : is251 ? "the model read's and live read's patterns match once in the game exe (game 2.51's)"
+                                 : "the model read's and live read's patterns match once in the game exe");
+    Check(total + total251 <= 1 && liveTotal + liveTotal251 <= 1, "no pattern of the other version matches too");
+    if (!is25 && !is251)
         return;
     auto inside = [&](const uint8_t* aAt, size_t aBytes) {
         for (const auto& c : code)
@@ -247,7 +323,7 @@ void RealExe()
         }
         return false;
     };
-    const Layout l = ReadLayout(found, liveFound, inside);
+    const Layout l = is25 ? ReadLayout(found, liveFound, inside) : ReadLayout251(found251, liveFound251, inside);
     Check(l.ok, l.ok ? "the layout reads from the game exe" : l.why);
     if (!l.ok)
         return;
@@ -266,6 +342,7 @@ int main()
 {
     std::printf("bones.hpp\n");
     MadeUpCode();
+    MadeUpCode251();
     MadeUpPose();
     Product();
     RealExe();

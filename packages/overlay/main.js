@@ -3471,8 +3471,12 @@ async function swapArchives(caller, params) {
     }
     if (soundReload && soundSupport === null) {
       try {
-        await bridgeCall('opus.state', {});
-        soundSupport = '';
+        const state = await bridgeCall('opus.state', {});
+        // Game 2.51's sound tables are found read only: the plugin cannot reload them yet.
+        soundSupport =
+          state?.canReload === false
+            ? 'this game version opens every sound pak as it loads its sound index, and REDnode cannot reload that yet'
+            : '';
       } catch (err) {
         soundSupport = err.message;
       }

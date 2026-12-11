@@ -234,6 +234,9 @@ struct OpusPlaces
     uint16_t* loadedCount = nullptr; // loaded sounds: entries used so far (null if not found)
     uint8_t* loadedTable = nullptr;  // their entries, 16 bytes each: id, references, data object
     uint8_t* gameFree = nullptr;     // the game's free, as the loader calls it: void (uint32_t pool, void*)
+    // Whether REDnode can reload this game version's index (2.5). False for 2.51's loader, which
+    // opens every pak as it loads: its places are read only (opus.state, the Sound Tracer).
+    bool canReload = false;
 };
 struct CodeRange
 {

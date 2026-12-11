@@ -151,23 +151,36 @@ const Layout& Find()
     g_looked = true;
     const auto code = GameCode();
     static std::string why;
-    const uint8_t* model = FindOnce(code, ModelReadPattern, "the model read", why);
-    const uint8_t* live = model ? FindOnce(code, LiveReadPattern, "the live read", why) : nullptr;
+    auto inside = [&code](const uint8_t* aAt, size_t aBytes) {
+        for (const Code& c : code)
+        {
+            if (aAt >= c.begin && aAt + aBytes <= c.end)
+                return true;
+        }
+        return false;
+    };
+    // Game 2.5's code, else 2.51's (built otherwise, the same offsets).
+    std::string why25;
+    const uint8_t* model = FindOnce(code, ModelReadPattern, "the model read", why25);
+    const uint8_t* live = model ? FindOnce(code, LiveReadPattern, "the live read", why25) : nullptr;
     if (model && live)
     {
-        auto inside = [&code](const uint8_t* aAt, size_t aBytes) {
-            for (const Code& c : code)
-            {
-                if (aAt >= c.begin && aAt + aBytes <= c.end)
-                    return true;
-            }
-            return false;
-        };
         g_layout = ReadLayout(model, live, inside);
     }
     else
     {
-        g_layout.why = why.c_str();
+        std::string why251;
+        const uint8_t* model251 = FindOnce(code, ModelReadPattern251, "the model read", why251);
+        const uint8_t* live251 = model251 ? FindOnce(code, LiveReadPattern251, "the live read", why251) : nullptr;
+        if (model251 && live251)
+        {
+            g_layout = ReadLayout251(model251, live251, inside);
+        }
+        else
+        {
+            why = why25 + "; nor as game 2.51 has it: " + why251;
+            g_layout.why = why.c_str();
+        }
     }
     const auto* image = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
     if (g_layout.ok)

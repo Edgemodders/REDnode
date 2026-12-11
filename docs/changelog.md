@@ -23,6 +23,7 @@ How to keep it:
 
 ### Changed
 
+- **Toward game 2.51** (not yet runnable: RED4ext has no 2.51 release): `world.bones`, the sound state and the Sound Tracer find their places in 2.51's code. Sound archives cannot be swapped into a running 2.51 game yet, and REDnode refuses them with the reason; the 2.51 game opens its sound paks in a new way.
 - **`world.move` on a person** (#50: https://github.com/Edgemodders/REDnode/issues/50): a person your mod spawned is now moved by their AI's own teleport, as the game's quests move people. Before, the move answered true and the person's AI put them back where they were. A person in a workspot leaves it, is moved and plays it again at the new place, on the entry `world.jumpWorkspot` last moved them to. The call answers once the person stands there, which takes as long as leaving the workspot (about 1 to 4 s), so move a person when a drag ends; a move asked for while one runs replaces its place. Props and other entities move as before.
 
 ## 0.84.0 (2026-12-01)

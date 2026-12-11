@@ -285,6 +285,7 @@ int main()
               places.pakTable == PakTable && places.infoHash == InfoHash,
           "each place is the one its pattern points at");
     Check(places.loader == Code + Loader, "the loader is the function the count check is in");
+    Check(places.canReload, "2.5's loader allows reloads");
     Check(places.gameFree == reinterpret_cast<const uint8_t*>(&FakeFree), "the game's free is the one the loader calls");
 
     std::string error, summary;
@@ -531,9 +532,16 @@ int main()
             OpusPlaces real;
             const bool ok = LocateOpus(code, real, why);
             Check(ok, ok ? "the patterns find the tables in the game exe" : why.c_str());
+            if (ok)
+                std::printf("      %s\n", real.canReload ? "game 2.5's loader: reloads allowed"
+                                                          : "game 2.51's loader: read only, reloads refused");
             AudioCallbacks realCallbacks;
             const bool regOk = LocateAudioCallbacks(code, realCallbacks, why);
-            Check(regOk, regOk ? "the patterns find the audio callback functions in the game exe" : why.c_str());
+            // The audio callbacks serve the reload only; 2.51's places are read only.
+            if (!ok || real.canReload)
+                Check(regOk, regOk ? "the patterns find the audio callback functions in the game exe" : why.c_str());
+            else
+                std::printf("      audio callbacks (not needed read only): %s\n", regOk ? "found" : why.c_str());
             if (regOk)
                 std::printf("      free +0x%llx\n",
                             static_cast<unsigned long long>(real.gameFree ? real.gameFree - image : 0));

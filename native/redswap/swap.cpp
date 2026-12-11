@@ -285,6 +285,9 @@ void SetLogger(RED4ext::v1::PluginHandle aHandle, const RED4ext::v1::Sdk* aSdk)
 constexpr uint32_t LoadByPathHash = 1250309504; // RED4ext.SDK's ResourceLoader_IssueLoadingRequestByPath
 using LoadByPath_t = uintptr_t (*)(RED4ext::ResourceLoader*, RED4ext::SharedPtr<RED4ext::ResourceToken<>>&,
                                    RED4ext::ResourcePath);
+constexpr uint32_t LoadRequestHash = 2365013187; // RED4ext.SDK's ResourceLoader_IssueLoadingRequest
+using LoadRequest_t = uintptr_t (*)(RED4ext::ResourceLoader*, RED4ext::SharedPtr<RED4ext::ResourceToken<>>&,
+                                    const RED4ext::ResourceRequest&);
 constexpr size_t LeftLogLimit = 64;
 
 std::string TokenState(RED4ext::ResourceToken<>* aToken, const RED4ext::RefCnt* aCount)
@@ -669,15 +672,27 @@ SwapResult Swap(const std::vector<std::filesystem::path>& aFiles, const SwapOpti
     std::vector<RED4ext::SharedPtr<RED4ext::ResourceToken<>>> reloads;
     if (!leftDropped.empty())
     {
+        // 2.5's request by path; game 2.51's address list has none, so there the request it built:
+        // the SDK's default ResourceRequest (2.5's by-path function builds exactly that, then
+        // calls this one).
         const auto load = reinterpret_cast<LoadByPath_t>(ResolveQuiet(LoadByPathHash));
-        if (!load)
-            LogError("The loader's request function is not in RED4ext's address list; left paths load when the game asks");
+        const auto request = load ? nullptr : reinterpret_cast<LoadRequest_t>(ResolveQuiet(LoadRequestHash));
+        if (!load && !request)
+            LogError("The loader's request functions are not in RED4ext's address list; left paths load when the game asks");
         for (const auto hash : leftDropped)
         {
-            if (!load || !depot->ResourceExists(RED4ext::ResourcePath(hash)))
+            if ((!load && !request) || !depot->ResourceExists(RED4ext::ResourcePath(hash)))
                 continue;
             RED4ext::SharedPtr<RED4ext::ResourceToken<>> token;
-            load(loader, token, RED4ext::ResourcePath(hash));
+            if (load)
+            {
+                load(loader, token, RED4ext::ResourcePath(hash));
+            }
+            else
+            {
+                const RED4ext::ResourceRequest asked{RED4ext::ResourcePath(hash)};
+                request(loader, token, asked);
+            }
             if (token.instance)
                 reloads.push_back(token);
         }

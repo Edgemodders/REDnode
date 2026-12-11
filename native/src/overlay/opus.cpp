@@ -115,6 +115,26 @@ constexpr const char* LookupPattern = "48 89 5C 24 08 48 89 54 24 10 55 56 57 41
                                       "48 8D 6C 24 D9 48 81 EC 90 00 00 00 44 0F B7 3D ?? ?? ?? ??";
 constexpr size_t LookupToIndexCount = 0x21; // the movzx, 8 bytes, displacement at +4
 
+// Game 2.51 (2026-12-08) rebuilt the index loader: it now opens every sound pak of the index as
+// it loads it (2.5 opened them on demand, in the lookup), so the reload of H1c-2 (retire the
+// paks, run the loader again) would add a second set of paks. Until a reading of 2.51's loader
+// says how to reload, 2.51's places are read only: opus.state and the Sound Tracer work, and
+// opus.park and opus.reload are refused (OpusPlaces::canReload false), so sound archives are not
+// swapped into a running game. Each pattern below matches once in 2.51 and never in 2.5.
+// The loader: mov rax,rsp; push rbp; push r12, then movzx r12d,[index count]; mov [rbp+48h],r12w; cmp r12d,1.
+constexpr const char* IndexCountPattern251 = "44 0F B7 25 ?? ?? ?? ?? 66 44 89 65 48 41 83 FC 01";
+constexpr size_t LoaderToIndexCount251 = 0x11;
+constexpr const char* LoaderStart251 = "48 8B C4 55 41 54";
+// The header check, now on r15: cmp dword ptr [r15],'SND '. The first lea rax after it is the table.
+constexpr const char* MagicPattern251 = "41 81 3F 53 4E 44 20";
+// The loader's pak opening: movzx edi,[pak count]; lea rdx,[...]; mov r8d,esi.
+constexpr const char* PakCountPattern251 = "0F B7 3D ?? ?? ?? ?? 48 8D 15 ?? ?? ?? ?? 44 8B C6";
+// The new pak's entry: lea rax,[pak table]; imul rbx,rdi,70h.
+constexpr const char* PakTablePattern251 = "48 8D 05 ?? ?? ?? ?? 48 6B DF 70";
+// The sound lookup, with a larger frame (0xC0); the index count's movzx at the same place.
+constexpr const char* LookupPattern251 = "48 89 5C 24 08 48 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 "
+                                         "48 8D 6C 24 D9 48 81 EC C0 00 00 00 44 0F B7 3D ?? ?? ?? ??";
+
 struct Pattern
 {
     std::vector<int> bytes; // -1 for ??
@@ -485,6 +505,12 @@ bool EnsureCallback(std::string& aError)
 // opus.park {"capMs"?} and opus.reload {}.
 std::string Ask(const json::Value& aParams, bool aPark, std::string& aError)
 {
+    if (!g_places.canReload)
+    {
+        aError = "REDnode cannot reload this game version's sound index yet (game 2.51 opens every sound pak as it "
+                 "loads the index); swap sound archives by restarting the game";
+        return {};
+    }
     if (!EnsureCallback(aError))
         return {};
     if (aPark)
@@ -775,7 +801,8 @@ void OpusReloadNow(const OpusPlaces& aPlaces, OpusReload& aOut, bool aFreeOld)
     aOut.restored = Restore(&aPlaces, paks);
 }
 
-bool LocateOpus(const std::vector<CodeRange>& aCode, OpusPlaces& aOut, std::string& aWhy)
+// The places as game 2.5 has them (2.31's too): every part a reload needs.
+static bool LocateOpus25(const std::vector<CodeRange>& aCode, OpusPlaces& aOut, std::string& aWhy)
 {
     const uint8_t* countAt = FindOne(aCode, IndexCountPattern, "the index count check", aWhy);
     if (!countAt)
@@ -852,6 +879,100 @@ bool LocateOpus(const std::vector<CodeRange>& aCode, OpusPlaces& aOut, std::stri
     return true;
 }
 
+// The places as game 2.51 has them, read only (see IndexCountPattern251): the index and pak
+// tables, the path hash and the loader; no free, no loaded sounds table, no reload.
+static bool LocateOpus251(const std::vector<CodeRange>& aCode, OpusPlaces& aOut, std::string& aWhy)
+{
+    const uint8_t* countAt = FindOne(aCode, IndexCountPattern251, "the index count check", aWhy);
+    if (!countAt)
+        return false;
+    const uint8_t* loader = countAt - LoaderToIndexCount251;
+    if (!Matches(loader, Parse(LoaderStart251)))
+    {
+        aWhy = "the index loader does not start where expected";
+        return false;
+    }
+    const uint8_t* magic = FindOne(aCode, MagicPattern251, "the index header check", aWhy);
+    if (!magic)
+        return false;
+    if (magic < loader || magic > loader + 0x200)
+    {
+        aWhy = "the index header check is not in the loader";
+        return false;
+    }
+    const uint8_t* table = nullptr;
+    for (const uint8_t* at = magic; at < magic + 0x100; at++)
+    {
+        if (at[0] == 0x48 && at[1] == 0x8D && at[2] == 0x05)
+        {
+            table = at;
+            break;
+        }
+    }
+    if (!table)
+    {
+        aWhy = "the index table was not found after the header check";
+        return false;
+    }
+    const uint8_t* pakAt = FindOne(aCode, PakCountPattern251, "the pak count read", aWhy);
+    if (!pakAt)
+        return false;
+    const uint8_t* pakTable = FindOne(aCode, PakTablePattern251, "the pak table", aWhy);
+    if (!pakTable)
+        return false;
+    // Both in the loader, after the header check.
+    if (pakAt < magic || pakAt > loader + 0x600 || pakTable < pakAt || pakTable > pakAt + 0x100)
+    {
+        aWhy = "the pak count and table are not where expected in the loader";
+        return false;
+    }
+    uint64_t* hash = nullptr;
+    bool twoHashes = false;
+    ForEach(aCode, HashCallPattern, [&](const uint8_t* at) {
+        if (RipTarget(at + 7, 1, 5) != loader)
+            return true;
+        auto* h = reinterpret_cast<uint64_t*>(RipTarget(at, 3, 7));
+        if (hash && hash != h)
+            twoHashes = true;
+        hash = h;
+        return true;
+    });
+    if (!hash || twoHashes)
+    {
+        aWhy = hash ? "the index loader is called with two different paths" : "no call of the index loader with a path";
+        return false;
+    }
+    aOut.indexCount = reinterpret_cast<uint16_t*>(RipTarget(countAt, 4, 8));
+    aOut.indexTable = RipTarget(table, 3, 7);
+    aOut.pakCount = reinterpret_cast<uint16_t*>(RipTarget(pakAt, 3, 7));
+    aOut.pakTable = RipTarget(pakTable, 3, 7);
+    aOut.infoHash = hash;
+    aOut.loader = const_cast<uint8_t*>(loader);
+    return true;
+}
+
+bool LocateOpus(const std::vector<CodeRange>& aCode, OpusPlaces& aOut, std::string& aWhy)
+{
+    OpusPlaces p25;
+    std::string why25;
+    if (LocateOpus25(aCode, p25, why25))
+    {
+        p25.canReload = true;
+        aOut = p25;
+        return true;
+    }
+    OpusPlaces p251;
+    std::string why251;
+    if (LocateOpus251(aCode, p251, why251))
+    {
+        p251.canReload = false;
+        aOut = p251;
+        return true;
+    }
+    aWhy = why25 + "; nor as game 2.51 has them: " + why251;
+    return false;
+}
+
 // The loaded sounds still referenced: id -> references. Empty if the table is unknown.
 std::vector<std::pair<uint32_t, uint32_t>> HeldSounds(const OpusPlaces& aPlaces)
 {
@@ -892,7 +1013,8 @@ std::string OpusState(const OpusPlaces& aPlaces, const json::Value& aParams, std
     }
 
     std::string out = "{\"infoHash\":" + Hex(infoHash) + ",\"infoPathOk\":" +
-                      (infoHash == Fnv1a64(InfoPath) ? "true" : "false") + ",\"indexes\":[";
+                      (infoHash == Fnv1a64(InfoPath) ? "true" : "false") +
+                      ",\"canReload\":" + (aPlaces.canReload ? "true" : "false") + ",\"indexes\":[";
     std::string summary = std::to_string(indexes) + (indexes == 1 ? " index" : " indexes");
     std::vector<Index> list;
     for (uint16_t i = 0; i < indexes; i++)
@@ -1025,7 +1147,17 @@ bool LocateSoundTrace(const std::vector<CodeRange>& aCode, const uint16_t* aInde
     const uint8_t* post = FindOne(aCode, PostEventPattern, "Wwise's PostEvent", aWhy);
     if (!post)
         return false;
-    const uint8_t* lookup = FindOne(aCode, LookupPattern, "the sound lookup", aWhy);
+    // 2.5's lookup, or 2.51's (a larger frame); the index count at the same place in both.
+    std::string why25;
+    const uint8_t* lookup = FindOne(aCode, LookupPattern, "the sound lookup", why25);
+    // Only when 2.5's form is not there at all: one matched twice is refused as it is.
+    if (!lookup && why25.find("more than once") != std::string::npos)
+    {
+        aWhy = why25;
+        return false;
+    }
+    if (!lookup)
+        lookup = FindOne(aCode, LookupPattern251, "the sound lookup", aWhy);
     if (!lookup)
         return false;
     if (aIndexCount && RipTarget(lookup + LookupToIndexCount, 4, 8) != reinterpret_cast<const uint8_t*>(aIndexCount))

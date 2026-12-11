@@ -128,6 +128,36 @@ constexpr size_t BufferCountA = 6, BufferCountB = 12, BufferJump = 16, BufferA =
 // "4C 8B 81 <bufferB> 8B 81 <countB>" where the buffer read jumps when the counts are equal.
 constexpr uint8_t BufferBForm[] = {0x4C, 0x8B, 0x81};
 
+// Game 2.51 (2026-12-08) was built otherwise: the live read is inlined into its caller, and the
+// local read takes in the name search and the buffer read. The offsets read from them are the
+// same as 2.5's. Each pattern matches once in 2.51 and never in 2.5.
+// The model read (+0x183a850 in 2.51): the object cache, the registry and the lookup, then the
+// meta rig's names and parents, then the call of the local read.
+constexpr const char* ModelReadPattern251 =
+    "48 89 5C 24 10 48 89 74 24 18 57 41 54 41 57 48 81 EC 90 00 00 00 48 8B B9 ?? ?? ?? ?? 48 8B F2 "
+    "4C 89 B4 24 B0 00 00 00 4D 8B F0 48 85 FF 75 ?? 48 8B D1 48 8B 89 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B F8 "
+    "83 3F FF 74 ?? 48 8B 47 ?? EB 02 33 C0 4D 8B 46 08 48 8B D7 4C 8B 60 ?? 48 8B CE 4C 8B 78 ?? 41 8B 1E "
+    "E8 ?? ?? ?? ??";
+constexpr size_t Model251Cache = 25, Model251Registry = 54, Model251LookupCall = 58, Model251MetaRig = 74,
+                 Model251Names = 89, Model251Parents = 96, Model251LocalCall = 100, Model251ReadLength = 105;
+// The local read (+0x183a730): the pose parts, each part's names searched in place, the next
+// part, then the two bind poses chosen by their counts.
+constexpr const char* LocalReadPattern251 =
+    "48 83 EC 18 4C 8B 4A ?? 4C 8B D9 4D 85 C9 0F 84 ?? ?? ?? ?? 49 8B 51 ?? 48 85 D2 74 ?? 4C 8B 92 ?? ?? ?? ?? "
+    "8B 82 ?? ?? ?? ?? 49 8D 0C C2 49 8B C2 4C 3B D1 74 ?? 4C 39 00 74 ?? 48 83 C0 08 48 3B C1 75 ?? "
+    "4D 8B 49 ?? EB ?? 49 2B C2 48 C1 F8 03 83 F8 FF 75 ?? 4D 8B 49 ?? EB ?? 8B 4A ?? 39 8A ?? ?? ?? ?? 75 ?? "
+    "4C 8B 82 ?? ?? ?? ?? 8B 8A ?? ?? ?? ?? EB ?? 4C 8B 42 ??";
+constexpr size_t Local251Parts = 7, Local251PartOf = 23, Local251PartNames = 32, Local251NamesSize = 38,
+                 Local251Next = 71, Local251NextAgain = 89, Local251CountA = 94, Local251CountB = 97,
+                 Local251BufferB = 106, Local251CountBAgain = 112, Local251BufferA = 121, Local251ReadLength = 122;
+// The live read, inlined (+0x183b06b, in the caller of the lookup): the object, else the lookup,
+// then the live pose.
+constexpr const char* LiveReadPattern251 =
+    "48 8B 81 ?? ?? ?? ?? 4D 8B F8 48 8B F2 48 8B F9 48 85 C0 75 ?? 48 8B D1 48 8B 89 ?? ?? ?? ?? "
+    "E8 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ?? 48 8B 58 ??";
+constexpr size_t Live251Cache = 3, Live251Registry = 27, Live251LookupCall = 31, Live251Pose = 48,
+                 Live251ReadLength = 49;
+
 // Pattern text to bytes: -1 for ??.
 inline size_t ParsePattern(const char* aText, int* aOut, size_t aMax)
 {
@@ -277,6 +307,68 @@ Layout ReadLayout(const uint8_t* aModelRead, const uint8_t* aLiveRead, Inside aI
         return l;
     }
     l.bufferB = Read32(equal + 3);
+    l.ok = true;
+    return l;
+}
+
+// The same layout from game 2.51's code (see ModelReadPattern251). aLiveRead is the inlined live
+// read's place, which must find the object as the model read does and gives the pose's offset.
+template<typename Inside>
+Layout ReadLayout251(const uint8_t* aModelRead, const uint8_t* aLiveRead, Inside aInside)
+{
+    Layout l;
+    if (!aLiveRead || !aInside(aLiveRead, Live251ReadLength) || !MatchesAt(aLiveRead, LiveReadPattern251))
+    {
+        l.why = "the live read's code is not as expected";
+        return l;
+    }
+    if (!aModelRead || !aInside(aModelRead, Model251ReadLength) || !MatchesAt(aModelRead, ModelReadPattern251))
+    {
+        l.why = "the model read's code is not as expected";
+        return l;
+    }
+    l.liveRead = aLiveRead;
+    l.modelRead = aModelRead;
+    l.pose = aLiveRead[Live251Pose];
+    l.objectCache = Read32(aModelRead + Model251Cache);
+    l.registry = Read32(aModelRead + Model251Registry);
+    l.lookup = Target(aModelRead + Model251LookupCall + 1);
+    l.metaRig = aModelRead[Model251MetaRig];
+    l.rigNames = aModelRead[Model251Names];
+    l.rigParents = aModelRead[Model251Parents];
+    if (Read32(aLiveRead + Live251Cache) != l.objectCache || Read32(aLiveRead + Live251Registry) != l.registry ||
+        Target(aLiveRead + Live251LookupCall + 1) != l.lookup)
+    {
+        l.why = "the live read and the model read find the animated object in different ways";
+        return l;
+    }
+    if (!aInside(l.lookup, 1))
+    {
+        l.why = "the animated object lookup is outside the game's code";
+        return l;
+    }
+    l.localRead = Target(aModelRead + Model251LocalCall + 1);
+    if (!aInside(l.localRead, Local251ReadLength) || !MatchesAt(l.localRead, LocalReadPattern251))
+    {
+        l.why = "the local read's code is not as expected";
+        return l;
+    }
+    l.parts = l.localRead[Local251Parts];
+    l.partOf = l.localRead[Local251PartOf];
+    l.partNames = Read32(l.localRead + Local251PartNames);
+    l.next = l.localRead[Local251Next];
+    l.countA = l.localRead[Local251CountA];
+    l.countB = Read32(l.localRead + Local251CountB);
+    l.bufferB = Read32(l.localRead + Local251BufferB);
+    l.bufferA = l.localRead[Local251BufferA];
+    // The names' size is their DynArray's (entries, capacity, size: +0xC); the next part and the
+    // second count read twice, the same each time.
+    if (Read32(l.localRead + Local251NamesSize) != l.partNames + 0xC || l.localRead[Local251NextAgain] != l.next ||
+        Read32(l.localRead + Local251CountBAgain) != l.countB)
+    {
+        l.why = "the local read's offsets do not agree with each other";
+        return l;
+    }
     l.ok = true;
     return l;
 }
