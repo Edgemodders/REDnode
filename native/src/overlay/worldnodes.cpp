@@ -933,6 +933,14 @@ std::string Start(bool aInstances, std::string& aError)
     g_nodeVisibility = reinterpret_cast<NodeVisibility_t>(Resolve(NodeVisibilityHash));
     g_proxyHighlight = reinterpret_cast<ProxyHighlight_t>(Resolve(ProxyHighlightHash));
     g_proxyScanning = reinterpret_cast<ProxyScanning_t>(Resolve(ProxyScanningHash));
+    // Checked before anything is attached: the OnReady hook alone would record sectors that are
+    // never taken out when the game frees them (game 2.51's address list has no destructor hash).
+    if (!g_attached[1] && !Resolve(SectorDtorHash))
+    {
+        aError = "the world node registry is not available on this game version: the sector destructor is not in "
+                 "RED4ext's address list";
+        return {};
+    }
     std::string attached = "[";
     std::string missing;
     for (size_t i = 0; i < std::size(hooks); ++i)
@@ -956,7 +964,9 @@ std::string Start(bool aInstances, std::string& aError)
             attached += std::string(attached.size() > 1 ? "," : "") + JsonString(hooks[i].name);
     }
     attached += "]";
-    if (!g_attached[0] || (aInstances && !g_attached[2]))
+    // The sector's destructor is needed too: without it the registry would keep sectors the game
+    // has freed (game 2.51's address list has no hash for it).
+    if (!g_attached[0] || !g_attached[1] || (aInstances && !g_attached[2]))
     {
         aError = "the world node hooks could not be attached" + (missing.empty() ? std::string() : " (missing: " + missing + ")");
         return {};
