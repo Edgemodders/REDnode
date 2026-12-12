@@ -3206,6 +3206,28 @@ Also found: **B: write with the face clip** swaps the workspot archive, and REDn
 
 **What it means:** a dialog line queued outside a scene likely finds no lip sync because it carries no scene path to look under. If a static reading shows what path the voice-over system looks under for such a line (none, the speaker's voice set, or another), a mod could add one entry through ArchiveXL's `lipmaps` key mapping that path and the speaker's voice tag id to the scene's lip sync set: lips with no face graph change. Not done yet. REDcode's face graph route (LS1, LS2) stays the fallback, and subtitles are solved (D).
 
+### #69: where lip sync comes from (static reading of 2.51, 2026-12-11)
+
+Read after round 2, to see whether a lip sync map entry added through ArchiveXL could give a line outside a scene its lips. Helpers in the scratchpad `g251/` and `s69b/`.
+
+| Found | Where in 2.51 |
+|---|---|
+| The lip sync map (`<language>.lipmap`) is loaded by a lip sync manager into a resource token at manager +0x188 (the path hash at +0x180) | `+0x2f12e00`, called from `+0x2f3ebc9` with the manager at `+0x868` of its owner |
+| The lookup binary-searches the map's `scenePaths` (resource +0x48, count +0x54) for a scene path hash, takes the entry at the same index in `sceneEntries` (+0x58, 0x20 bytes each), finds the actor's voice tag id in its `actorVoiceTags`, and loads the matching lip sync set into the manager's list (+0xF0) | `+0x2f13570` |
+| Its only two callers are a **scene instance's preparation**: a state machine (instance +0x1584, stages 5 and 6) that, for each of the scene's actor definitions (0x1E0 bytes each) and player actor definitions (0x100), calls the lookup with the scene's own path hash (instance +0xB8) and the actor's voice tag | `+0x2f3ef1e`, `+0x2f3ef8e` |
+| The manager belongs to the scene instance (+0x868); the scene's dialog line events play the lips on the actor's face from the sets it loaded | |
+| The dialog line event `gameaudioeventsDialogLine` sent to an entity is handled by three registered listeners (`+0x20da370`, a voice-over handler that names the `vo` category; `+0x240dd10`, which only sets a flag; a third through a vtable); none reaches the lip sync manager | registrations at `+0x20d7c9f`, `+0x240cad6`, `+0x2d8b8f2` |
+
+**So:** lip sync for a spoken line is part of the scene system. A line queued as a dialog line event on a person outside a scene plays its voice and nothing else, whatever the lip sync map, the voice tag or a workspot holds. Barks get their lips through the voice set system, another path. Ways to get lips on the game's own lines, then:
+
+| Route | How | Cost |
+|---|---|---|
+| **A scene of our own** | A small `.scene` with the person as its actor and the line as a dialog line node (the scene loads the lip sync and shows the subtitle itself), in a quest phase added through ArchiveXL that starts when REDnode sets a fact (`game_facts_set`). Whether a scene can take a person REDnode spawned as its actor (`findActorInWorldParams`, by tag or reference) is the open question; a scene can also spawn its own actor | EDGEquest's ground (it writes scenes and phases); a spike first |
+| **The face graph** (REDcode's LS1, LS2) | The line's own lip curves, sampled from its clip, driven into a changed face graph through anim features | Proven to move a jaw; heavy (a changed graph per head type, about 50 ms a change from Node) |
+| Barks | Only the lines a voice set has | Not for chosen lines |
+
+Subtitles need no scene: round 2's D shows them through `UIGameData.ShowDialogLine`.
+
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
 Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read beside 2.5's (the 2.5 exe kept in `Cyberpunk 2077.bak`) for every place REDnode finds by pattern or by RED4ext's address hash. The helpers are in this session's scratchpad (`g251/`: `pe.py`, `dis.sh` through cdbX64 `-z`, `xref.py`, `calls.py`, `path.py`, `strref.py`, `hashes.py`, `syms.py`); no game code is kept. The address lists the game ships (`bin\x64\cyberpunk2077_addresses.json`) give offsets from the code section, which starts at +0x1000.
