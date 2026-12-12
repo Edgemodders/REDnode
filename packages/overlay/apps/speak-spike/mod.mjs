@@ -280,7 +280,7 @@ const writeFace = () =>
       rig: FEMALE_RIG,
     });
     say(`  ${workspot.path}: ${workspot.entries.map((e) => `${e.name} ${e.entry}`).join(', ')}; the face event names ${lip}`);
-    return `${workspot.swap ? `swapped via ${workspot.swap.via}` : 'not swapped'}: press Spawn Angie and Play, then B: talk with the face clip`;
+    return `${workspot.swap ? `swapped via ${workspot.swap.via}` : 'not swapped'}: she is spawned again; press Play, then B: talk with the face clip`;
   });
 
 const talkFace = () =>
@@ -369,7 +369,7 @@ ui.window({
     ui.heading('5. Stop and seek'),
     ui.row(ui.button('Stop the line', stopLine), ui.button('Say it, stop at 1 s', speakThenStop, { variant: 'ghost' }), ui.button('Say it from 1 s', () => speak('Say it from 1 s', { seek: 1 }), { variant: 'ghost' })),
     ui.heading('6. The lips, round 2'),
-    ui.text('A, then Spawn and Play again and Say the line. B writes a third clip; then Spawn, Play and B: talk. C needs B first. D needs Angie.', { tone: 'dim' }),
+    ui.text('A, then Spawn and Play again and Say the line. B writes a third clip and respawns her; then Play and B: talk. C needs B first. D needs Angie.', { tone: 'dim' }),
     ui.row(ui.button('A: give her her voice tag', giveVoiceTag), ui.button('B: write with the face clip', writeFace, { variant: 'ghost' })),
     ui.row(ui.button('B: talk with the face clip', talkFace), ui.button('C: the face clip as a workspot clip', playLipClip, { variant: 'ghost' })),
     ui.row(ui.button('D: say it with a subtitle', showSubtitle, { variant: 'ghost' })),

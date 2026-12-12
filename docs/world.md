@@ -3187,6 +3187,25 @@ Needs REDnode 0.92.1 on game 2.51 and Speak spike 0.2.0 with **bridge** and **ar
 | 6 | Choose the last line (9.67 s), then **B: write with the face clip** again, **Spawn Angie**, **Play**, **B: talk with the face clip** | If step 3 moved the lips: do they follow the longer line? |
 | 7 | **Remove Angie** | She is gone |
 
+### #69 round 2: results (2026-12-11, dev PC, game 2.51)
+
+REDnode 0.92.1, Speak spike 0.2.0, copied into the running game. The owner watched; Claude read the log.
+
+| Step | Try | Result |
+|---|---|---|
+| 1 | The control | As round 1: arms crossed, the voice, no lips |
+| 2 | A, the voice tag as the text `angelica_whelan` | No lips. Inconclusive: the lip sync map keys voice tags by an id (below), and that text may not be the name that turns into her id |
+| 3 | B, the workspot face event | The jump reached the clip carrying `WorkspotPlayFacialAnim` naming `f_2CE9C077837E0000`, the line was queued with it, the body stayed arms crossed: **no lips** |
+| 4 | C, the face clip as a body clip | A T pose, no lips: an additive head-rig clip cannot play as a body clip |
+| 5 | D, the subtitle through `UIGameData.ShowDialogLine` | **The subtitle showed** (she was still in step 4's T pose) |
+| 6 | B with the 9.67 s line | No lips |
+
+Also found: **B: write with the face clip** swaps the workspot archive, and REDnode respawns the spawns that use a swapped file, so pressing **Spawn Angie** after it spawns her a second time (harmless, but the spike's note should not ask for it).
+
+**The lip sync map, read the same day** (`base\localization\en-us.lipmap`, 3,530 entries): each entry pairs a **scene path** (a hash) with **voice tag ids** (CRUIDs) and names lip sync sets. 575 entries point at voice set sets (`...\voicesets\...`): a voice set path stands where a scene would, which is how barks get lips outside scenes. Angie has three: her two scenes (`mq306_03_expo_ripper`, `mq306_04b_angie_meeting`) and her own voice set (`ep1\quest\tertiary_characters\vsets\mq306_angelica\angelica_whelan.anims`, voice tag id `2918415133783777280`).
+
+**What it means:** a dialog line queued outside a scene likely finds no lip sync because it carries no scene path to look under. If a static reading shows what path the voice-over system looks under for such a line (none, the speaker's voice set, or another), a mod could add one entry through ArchiveXL's `lipmaps` key mapping that path and the speaker's voice tag id to the scene's lip sync set: lips with no face graph change. Not done yet. REDcode's face graph route (LS1, LS2) stays the fallback, and subtitles are solved (D).
+
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
 Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read beside 2.5's (the 2.5 exe kept in `Cyberpunk 2077.bak`) for every place REDnode finds by pattern or by RED4ext's address hash. The helpers are in this session's scratchpad (`g251/`: `pe.py`, `dis.sh` through cdbX64 `-z`, `xref.py`, `calls.py`, `path.py`, `strref.py`, `hashes.py`, `syms.py`); no game code is kept. The address lists the game ships (`bin\x64\cyberpunk2077_addresses.json`) give offsets from the code section, which starts at +0x1000.
