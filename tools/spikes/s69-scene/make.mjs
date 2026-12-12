@@ -98,6 +98,16 @@ class Handle {
   }
 }
 const handle = (data) => new Handle(data);
+// A part copied from a game file's JSON: {HandleId, Data} back to a Handle, so our numbering applies.
+const adopt = (x) => {
+  if (Array.isArray(x)) return x.map(adopt);
+  if (x && typeof x === "object") {
+    if ("HandleId" in x && "Data" in x) return handle(adopt(x.Data));
+    if ("HandleRefId" in x) throw new Error("a copied part refers to a handle outside it");
+    return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, adopt(v)]));
+  }
+  return x;
+};
 function cr2wJson(root) {
   const ids = new Map();
   const walk = (x) => {
@@ -170,7 +180,7 @@ class Instances {
 // A variant: "found" or "spawned", with her line, or "probe_found" or "probe_spawned", the same scene with no
 // event at all, so an actor the scene could not get crashes nothing (a line whose speaker is missing does:
 // the second run, 2026-12-11).
-async function writeScene(inst, variant, cinematic) {
+async function writeScene(inst, variant, cinematic, facialIdle) {
   const found = variant.endsWith("found");
   const probe = variant.startsWith("probe");
   const lineEvent = stableId(`${variant}/line`);
@@ -222,7 +232,11 @@ async function writeScene(inst, variant, cinematic) {
   const end = await inst.make("scnEndNode", { ffStrategy: "automatic", nodeId: nodeId(2), type: "Terminating" });
   const section = await inst.make("scnSectionNode", {
     actorBehaviors: [V, ANGIE].map((id) => ({ $type: "scnSectionInternalsActorBehavior", actorId: { $type: "scnActorId", id }, behaviorMode: "OnlyIfAlive" })),
-    events: probe ? [] : [handle({
+    events: probe ? [] : [
+    // Her facial idle from the start, as the meeting scene gives her one before her line: without one her
+    // face sat in its rig's reference pose, mouth open, and the lip sync clip (additive) had nothing to add to.
+    handle({ ...adopt(facialIdle), id: { $type: "scnSceneEventId", id: stableId(`${variant}/facial`) }, performer: { $type: "scnPerformerId", id: ANGIE * 256 + 1 }, startTime: 0 }),
+    handle({
       $type: "scnDialogLineEvent",
       additionalSpeakers: { $type: "scnAdditionalSpeakers", executionTag: 0, role: "Full", speakers: [] },
       duration: LINE_MS + 300, executionTagFlags: 0, id: { $type: "scnSceneEventId", id: lineEvent }, scalingData: null,
@@ -280,7 +294,10 @@ async function writeScene(inst, variant, cinematic) {
         { $type: "scnPerformerSymbol", editorPerformerId: stableId(`${variant}/performer/V`), performerId: { $type: "scnPerformerId", id: V * 256 + 1 }, entityRef: entityRef({ reference: nodeRef("#player") }) },
         { $type: "scnPerformerSymbol", editorPerformerId: stableId(`${variant}/performer/Angie`), performerId: { $type: "scnPerformerId", id: ANGIE * 256 + 1 }, entityRef: found ? entityRef({ type: "Tag", names: [cname(TAG)] }) : entityRef({}) },
       ],
-      sceneEventsDebugSymbols: probe ? [] : [{ $type: "scnSceneEventSymbol", editorEventId: "268435456", originNodeId: nodeId(3), sceneEventIds: [{ $type: "scnSceneEventId", id: lineEvent }] }],
+      sceneEventsDebugSymbols: probe ? [] : [
+        { $type: "scnSceneEventSymbol", editorEventId: "268435456", originNodeId: nodeId(3), sceneEventIds: [{ $type: "scnSceneEventId", id: stableId(`${variant}/facial`) }] },
+        { $type: "scnSceneEventSymbol", editorEventId: "268435457", originNodeId: nodeId(3), sceneEventIds: [{ $type: "scnSceneEventId", id: lineEvent }] },
+      ],
       sceneNodesDebugSymbols: [1, 2, 3].map((id) => ({ $type: "scnNodeSymbol", editorEventId: "18446744073709551615", editorNodeId: nodeId(id), nodeId: nodeId(id) })),
       workspotsDebugSymbols: [],
     }),
@@ -362,8 +379,13 @@ try {
   const md = JSON.parse(typeof mj === "string" ? mj : mj.json).Data.RootChunk;
   const angie = md.actors.find((a) => a.actorName === "Angie");
   const cinematic = angie.bodyCinematicAnimSets.map((r) => md.resouresReferences.cinematicAnimSets[r.id]);
+  // Her facial idle in the meeting scene: the head idle event given to her performer (actor 1 there, so 257).
+  const facialIdle = md.sceneGraph.Data.graph.flatMap((n) => n.Data.events ?? []).map((e) => e.Data)
+    .find((e) => e.$type === "scnChangeIdleAnimEvent" && e.performer?.id === 257 && e.actorComponent?.$value === "head");
+  if (!facialIdle) throw new Error("no facial idle for Angie in the meeting scene");
+  console.log(`her facial idle: ${facialIdle.bakedFacialTransition?.toIdleFemale?.$value} (${facialIdle.bakedFacialTransition?.facialKey_Female?.$value})`);
   console.log(`her cinematic sets: ${cinematic.map((c) => c.asyncAnimSet.DepotPath.$value.split("\\").pop()).join(", ")}`);
-  for (const variant of VARIANTS) await write(FILES[variant], await writeScene(inst, variant, cinematic));
+  for (const variant of VARIANTS) await write(FILES[variant], await writeScene(inst, variant, cinematic, facialIdle));
   await write(FILES.phase, await writePhase(inst));
   const r = await bridge.call("project.pack", { dir: tree, outDir: packed, modName: "zzz_rednode_s69" });
   const archive = r.archive ?? r.path ?? JSON.stringify(r);
