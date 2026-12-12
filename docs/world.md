@@ -2455,6 +2455,12 @@ In the game, REDnode 0.90.0. A loaded save, outdoors, with buildings in view.
 
 Claude then reads the host's `Pins: Drop where I click` lines and the plugin's `Pins: Drop where I click cast ... lines` cost line (written about every 30 s while placing).
 
+### Drop where I click: results (2026-12-11, dev PC, game 2.51)
+
+**Passed, all 8 steps** (REDnode 0.92.1, the owner). One observation: Esc while dropping ended the drop and also closed the overlay's windows (Esc's usual switch to passive mode). Asked for by the owner the same day and built in **REDnode 0.92.2**: Esc while a pin is being placed ends only the drop (the plugin's `PinPlaceEsc`, the host hears `"cancel":"esc"`), and the next Esc does what Esc always does.
+
+**Esc retest (0.92.2):** press **Drop where I click**, then Esc. Expected: the yellow pin goes and the Pins window says it stopped, the overlay stays open; Esc again closes the overlay's windows as usual.
+
 ## The WL build: scene filters, editor service calls, a pin's id and facing (0.70.0)
 
 Agreed with the owner on 2026-11-17 and 2026-11-18, built on 2026-11-21: EDGEbuilder's [#49](https://github.com/Edgemodders/REDnode/issues/49) and EDGEdir's [#48](https://github.com/Edgemodders/REDnode/issues/48) part 1, with [#50](https://github.com/Edgemodders/REDnode/issues/50) part 3 folded in. #48 part 2 (directing a person who does not carry the workspot) and #50 part 2 (a walk) wait for the scene spike that follows.

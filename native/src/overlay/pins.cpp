@@ -484,6 +484,24 @@ void PlaceUnderCursor()
 }
 } // namespace
 
+// Esc while Drop where I click runs ends the drop only (asked for by the owner after RN25, 2026-12-11):
+// the overlay stays as it is, and the next Esc does what Esc always does.
+bool PinPlaceEsc()
+{
+    uint32_t id = 0;
+    {
+        std::scoped_lock lock(g_pinsMutex);
+        for (const auto& p : g_pins)
+            if (p.place)
+                id = p.id;
+        if (!id || id == g_placeEnded)
+            return false;
+        g_placeEnded = id;
+    }
+    SendJson("{\"event\":\"pin-place\",\"pin\":" + std::to_string(id) + ",\"cancel\":\"esc\"}");
+    return true;
+}
+
 std::string PinPlaceClick(const char* aButton, bool aShift)
 {
     std::scoped_lock lock(g_pinsMutex);

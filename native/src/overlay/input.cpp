@@ -361,7 +361,8 @@ LRESULT HandleRawInput(HWND aWnd, WPARAM aWParam, LPARAM aLParam, bool aInteract
             }
             else if (down && k.VKey == VK_ESCAPE && !FocusWantsEscape())
             {
-                SetMode(Mode::Passive);
+                if (!PinPlaceEsc())
+                    SetMode(Mode::Passive);
             }
             else
             {
@@ -450,7 +451,10 @@ LRESULT CALLBACK WndProc(HWND aWnd, UINT aMsg, WPARAM aWParam, LPARAM aLParam)
                 if (aWParam == VK_ESCAPE && PointerLocked())
                     UnlockPointer("Esc");
                 else if (aWParam == VK_ESCAPE && !FocusWantsEscape())
-                    SetMode(Mode::Passive);
+                {
+                    if (!PinPlaceEsc())
+                        SetMode(Mode::Passive);
+                }
                 else
                     OnKey(true, UINT(aWParam));
             }

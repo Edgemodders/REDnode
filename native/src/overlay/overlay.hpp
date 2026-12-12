@@ -391,6 +391,9 @@ void ClearPins();
 // before); aShift keeps placing after a drop. WindowUnder (windows.cpp): a window that would take a
 // press at a point, in reference pixels.
 std::string PinPlaceClick(const char* aButton, bool aShift);
+// PinPlaceEsc: Esc while a pin is being placed ends the drop and answers true (the host hears
+// "cancel":"esc"); false when none is, and Esc goes on as before.
+bool PinPlaceEsc();
 bool WindowUnder(float aX, float aY);
 // surfaces.cpp: a window drawn on a surface in the world (#67, R67-1). HandleSurfaceCommand takes
 // the host's "surface.set"; UpdateSurfaces places each face on the game thread each frame;
