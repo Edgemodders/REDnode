@@ -3278,6 +3278,8 @@ Before: with the game closed, Claude copies `zzz_rednode_s69.archive` and `zzz_r
 
 **Third run (2026-12-11):** **probe B spawned her**: "1 new Angie near V (2.0 m), 1 of them in the scene", and the owner saw her. About 20 s after the probe started, just after its 15 s section ended, the game crashed with no button pressed: a table lookup with the key `0xFFFFFFFF` found nothing and read through null (`+0x2dbee13`, from `+0x2f0cd67`). That key was the spawn's `itemOwnerId`: the game's own scene spawns write `4294967040` (`0xFFFFFF00`) there for "no owner", and the generator wrote `0xFFFFFFFF`, taken for a performer when the scene ends. Fixed the same day (fourth build).
 
+**Fourth run (2026-12-11):** probe B spawned her again ("1 new Angie near V (2.0 m), 1 of them in the scene"); about 16 s after the scene started the game crashed at the same place as the third run, the key again `0xFFFFFFFF`. The owner was walking up to her each time and suspected a bark; the timing points at the scene's end (its section is 15 s). The callers say the same: `+0x2f49969` is the scene instance's teardown, and `+0x2f0cd62` despawns each person the scene spawned by an id recorded with the spawn (entry +0x28, entries of 0xB0 bytes), which for Angie was never set. The spawn's settings still differed from the game's own scene spawns in `validateSpawnPostion` (1 there, 0 here) and `prefetchAppearance` (0 there, 1 here); the fifth build matches both. Unverified which, if either, leaves the id unset.
+
 ### #69 round 3: test (third build, Speak spike 0.3.1)
 
 | Step | Do | Look |

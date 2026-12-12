@@ -184,12 +184,12 @@ async function writeScene(inst, variant) {
       appearance: cname(ANGIE_APPEARANCE),
       spawnOnStart: 1,
       isEnabled: 1,
-      validateSpawnPostion: 0,
+      validateSpawnPostion: 1, // as the game's own scene spawns: with 0 the scene's end found no spawn id to despawn and crashed (fourth run)
       alwaysSpawned: 0,
       keepAlive: 0,
       findInWorld: 0,
       forceMaxVisibility: 0,
-      prefetchAppearance: 1,
+      prefetchAppearance: 0, // as the game's own scene spawns
     },
   });
   const player = await inst.make("scnPlayerActorDef", {
