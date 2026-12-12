@@ -19,7 +19,9 @@
 // no call in the game's script API that this spike could find; it needs REDcode's LS1 archive (the
 // face graph's inputs) and is for a second round if step 2 here gives the voice without the lips.
 
-import { api, game, kernel, pkg, quests, tweakdb, ui, world } from 'rednode';
+import { api, audio, game, kernel, pkg, quests, tweakdb, ui, world } from 'rednode';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
 const RECORD = 'Character.mq306_angie';
 const FEMALE_RIG = 'base\\characters\\base_entities\\woman_base\\woman_base.rig';
@@ -384,6 +386,26 @@ const spawnInWorkspot = () =>
       : `spawned and tagged, but the workspot did not start: ${r.why}`;
   });
 
+// 0.4.2, P-line: REDcode's first made line (#51), Judy's take as a set, written into the scene by the fifteenth
+// build as Angie's line. A made line has no voice file in the game yet, so REDnode plays the take's WAV when the
+// scene's line starts (5 s into the scene).
+const MADE_WAV = 'E:\\Modding\\Cyberpunk 2077\\Projects\\LipSyncProbe\\source\\raw\\lipsyncprobe\\lipsync\\en-us\\f_460553C31DCD2A04.wav';
+const LINE_AT_MS = 5000;
+const madeLine = () =>
+  step('P-line: her made line, with its WAV', async () => {
+    if (!probed.found) throw new Error('run A2: probe first');
+    const left = probeFoundAt + 7000 - Date.now();
+    if (left > 0) throw new Error(`the probe scene still holds her: wait ${Math.ceil(left / 1000)} s`);
+    const wav = path.join(pkg.dataDir, 'made-line.wav');
+    fs.mkdirSync(pkg.dataDir, { recursive: true });
+    fs.copyFileSync(MADE_WAV, wav);
+    const t0 = Date.now();
+    await startScene('found');
+    await wait(Math.max(0, t0 + LINE_AT_MS - Date.now()));
+    await audio.play(wav); // REDnode's own engine plays a file flat, not from her place
+    return `the scene started and the WAV plays (flat, not from her): say whether her lips move with "Home. Something definitely feels different."`;
+  });
+
 const workspotNow = () =>
   step('Workspot state', async () => {
     if (!actor) throw new Error('spawn Angie first');
@@ -596,6 +618,7 @@ ui.window({
     ui.row(ui.button("A1: spawn REDnode's Angie (tagged)", spawnForScene), ui.button('A2: probe REDnode\'s Angie', probeFound), ui.button('A3: REDnode\'s Angie says her line', () => playScene('found'))),
     ui.text('A in a workspot (0.4.1): Write and swap in section 1 first, then A1w, A2, A3, and Jump to gesture while she speaks.', { tone: 'accent' }),
     ui.row(ui.button('A1w: spawn her tagged, in the workspot', spawnInWorkspot), ui.button('Jump to gesture', () => jump('gesture'), { variant: 'ghost' }), ui.button('Jump to idle', () => jump('idle'), { variant: 'ghost' }), ui.button('Workspot state', workspotNow, { variant: 'ghost' })),
+    ui.row(ui.button("P-line: her made line (Judy's take), with its WAV", madeLine)),
     ui.text("B, the scene spawns its own Angie: its line and its end crash the game (2026-12-11); kept for the record.", { tone: 'dim' }),
     ui.row(ui.button('B probe (scene\'s own Angie)', probeSpawned, { variant: 'ghost' }), ui.button('B line (crashes)', () => playScene('spawned'), { variant: 'ghost' })),
     ui.heading('8. Faces by spawn route'),
@@ -606,4 +629,4 @@ ui.window({
     log,
   ],
 });
-say('Speak spike 0.4.1 ready');
+say('Speak spike 0.4.2 ready');

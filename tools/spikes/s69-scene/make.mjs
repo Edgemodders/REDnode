@@ -65,7 +65,7 @@ const ANGIE_VOICE_TAG = "2918415133783777280"; // her voice tag id, as her scene
 // game reads a swapped scene again (a scene written per line would then give lips to any line).
 const LINE_HEX = opt("--line", "2CE9C077837E0000");
 const LINE_RUID = BigInt(`0x${LINE_HEX}`).toString();
-let LINE_TEXT = "There you are."; // read from the meeting scene's own text store below for another line
+let LINE_TEXT = opt("--text", "There you are."); // read from the meeting scene's own text store below for another of her lines, unless --text gives it (a made line, P-line)
 const LINE_MS = Number(opt("--ms", "1620"));
 // --no-body-idle leaves out the arms-crossed body idle, to see whether a workspot drives her body under the scene.
 const BODY_IDLE_ON = !args.includes("--no-body-idle");
@@ -75,12 +75,16 @@ const LINE_START = 5000;
 // Every scene stays up 10 minutes after its line (a probe from its start): when a scene with its own spawn
 // ended, the game crashed despawning her (the third to sixth runs, 2026-12-11; the spawn's id was never
 // recorded). The lips are the question; the end of a scene is set aside.
-const HOLD_MS = 600000;
+// --hold <ms> shortens it (S1, 2026-12-12: does a scene that found its person end cleanly after her line?).
+const HOLD_MS = Number(opt("--hold", "600000"));
 // Probe A lasts 5 s: a person is in one scene at a time, so a probe holding REDnode's Angie for 10 minutes
 // kept the scene with her line from getting her (the ninth run crashed at its line). A scene that found her
 // in the world has no spawn of its own to despawn at its end.
 const PROBE_FOUND_MS = 5000;
-const LIPSYNC = "base\\localization\\en-us\\lipsync\\ep1\\quest\\minor_quests\\mq306\\scenes\\mq306_04b_angie_meeting\\angelica_whelan.anims";
+// --lipsync-file <.anims> packs a written set at --lipsync-path (a mod path) and lists it in place of the game's
+// set (2026-12-12: a set re-imported through REDbridge, to see a written set's lips play, ahead of REDcode's made lines).
+const LIPSYNC_FILE = opt("--lipsync-file", "");
+const LIPSYNC = LIPSYNC_FILE ? opt("--lipsync-path", "rednode\\s69\\angie_written.anims") : "base\\localization\\en-us\\lipsync\\ep1\\quest\\minor_quests\\mq306\\scenes\\mq306_04b_angie_meeting\\angelica_whelan.anims";
 const TAG = "rednode_s69_angie";
 const MEETING = "ep1\\quest\\minor_quests\\mq306\\scenes\\mq306_04b_angie_meeting.scene";
 const SPOT = "rednode_s69_spot"; // scene B's local marker for its own Angie
@@ -392,6 +396,11 @@ try {
   const tree = path.join(out, "archive");
   const packed = path.join(out, "packed");
   fs.mkdirSync(tree, { recursive: true });
+  if (LIPSYNC_FILE) {
+    fs.mkdirSync(path.dirname(path.join(tree, LIPSYNC)), { recursive: true });
+    fs.copyFileSync(LIPSYNC_FILE, path.join(tree, LIPSYNC));
+    console.log(`her lip sync set: ${LIPSYNC} (written, from ${LIPSYNC_FILE})`);
+  }
   const write = async (rel, root) => {
     const outFile = path.join(tree, rel);
     fs.mkdirSync(path.dirname(outFile), { recursive: true });
@@ -412,7 +421,7 @@ try {
   const facialIdle = md.sceneGraph.Data.graph.flatMap((n) => n.Data.events ?? []).map((e) => e.Data)
     .find((e) => e.$type === "scnChangeIdleAnimEvent" && e.performer?.id === 257 && e.actorComponent?.$value === "head");
   if (!facialIdle) throw new Error("no facial idle for Angie in the meeting scene");
-  if (LINE_HEX !== "2CE9C077837E0000") {
+  if (LINE_HEX !== "2CE9C077837E0000" && !args.includes("--text")) {
     const ls = md.locStore?.Data ?? md.locStore;
     const ofLine = (ls?.vdEntries ?? []).filter((d) => d.locstringId?.ruid === LINE_RUID);
     const desc = ofLine.find((d) => String(d.localeId) === "en_us") ?? ofLine.find((d) => String(d.localeId) === "db_db");
