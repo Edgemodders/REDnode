@@ -3389,6 +3389,45 @@ With the game closed, REDcode's test archives that replace game files were taken
 
 Still open for a call: writing the scene in the host rather than a tool (finding a line's lip sync set and its text for any speaker: the lip sync map pairs scene paths with voice tag ids), the quest phase merged only at a load (so it must ship installed), one scene per speaker or per line at a time, the scene's end, the 10-minute hold and the other guesses still in the build (no-owner value, spawn settings, `keepAlive`, her cinematic sets), and a scene's own spawn (route B), which is never linked to its actor slot.
 
+### #69 next: scenes that ship with their mods (plan, 2026-12-12)
+
+The owner's direction (2026-12-12): EDGEdirector and EDGEquest define their scenes ahead of time, and the scenes are in the game before they are needed, so playing a line has no swap in its way. So:
+
+- **For players, the scenes are baked into the mod.** A mod's scenes and one quest phase go into its own archive, with the phase added through ArchiveXL's `quest` key (merged when a save loads, as the spike's was). A line starts at once when its fact is set.
+- **While authoring, a scene is swapped in when it is edited, not when it plays.** The tool rewrites the scene and swaps it through REDswap (about 100 ms) right after the change; Play then starts it. Only swap a scene that is not playing (the spike loaded a save before each swap; a swap during play is untested).
+
+**What a scene must have** (learned in round 3; EDGEquest's writer should hold to it):
+
+| Rule | Why |
+|---|---|
+| The scene's own actors numbered from 0, V and other player actors after them | With V at 0 every line and every scene end crashed: the scene indexes its actors by id |
+| A person REDnode spawned is found by an entity tag (`findInWorld`, a `gameEntityReference` of type `Tag`) set by `world.spawn({ tags })` | Proven in round 3 |
+| Never a line whose speaker the scene has not got | The game writes through null (`+0x2f51829` on 2.51): a crash, not an error |
+| No scene spawns of its own (`spawnDespawn`) for now | Their person is never linked to the actor slot: their lines and their end crash |
+| Each speaking actor's lip sync set listed in the scene | The lookup falls back to the scene's own list when the lip sync map has no entry for the scene; no `.lipmap` needed for the game's lines |
+| A facial idle on the head; **no body idle** when a workspot drives the body | A body event in the scene takes the body from the workspot |
+| Each line's subtitle text in the scene's own text store | The subtitle showed from it |
+
+**Who does what (proposed):**
+
+| Tool | Part |
+|---|---|
+| EDGEquest | Writes the scenes and the phase to these rules, as an API other tools call: a scene from a list of actors (found by tag) and lines (a game line by its string id, its set read from the game; later a made line from REDcode), and a phase that starts each scene on its fact and sets a second fact when it ends |
+| EDGEdirector | Puts lines on its timeline beside the workspot clips, asks EDGEquest for the scene, swaps it in on edit, and bakes it into the export |
+| REDcode | Made lines (below) |
+| REDnode | The runtime: `world.spawn` with tags (built); starting a scene by its fact and telling when it ends; **refusing to start a scene whose tagged people are not in the world**, since that crashes the game; the swap while authoring (built) |
+
+**Spikes before anyone builds on it:**
+
+| Spike | Question |
+|---|---|
+| S1 | A scene that ends after its line and lets her go, in place of the spike's 10-minute hold (probe A's 5 s end passed once the actors were numbered) |
+| S2 | A speaker other than Angie: a man, another set |
+| S3 | Lines from two of the game's scenes in one of ours (each line's lip clip is in its own scene's set; an actor names one set) |
+| S4 | A made line (REDcode's P-line probe, once REDcode's Lip Sync L2 writes one) |
+
+**Made lines.** A line that is not the game's (words typed in EDGEquest, a voice from EDGEwave) gets its lips from REDcode's Lip Sync editor (REDcode docs/design/lipsync.md): EDGEwave's `speakLine` voices it through ElevenLabs and gives each letter's time; REDcode makes the clip from the letters (`speech.ts`, built) or from the audio through NVIDIA's Audio2Face-3D (the owner found it read better than the game's clip; REDcode's L3); L2 writes it as the game's `.anims` (waiting on REDbridge #14 to import float tracks) and EDGEwave makes the `.wem` (its Wwise route, spiked). Round 3 means such a line needs no new runtime: listed in our scene's lip sync sets like a game line's, it should play its lips the same way. Unverified until S4.
+
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
 Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read beside 2.5's (the 2.5 exe kept in `Cyberpunk 2077.bak`) for every place REDnode finds by pattern or by RED4ext's address hash. The helpers are in this session's scratchpad (`g251/`: `pe.py`, `dis.sh` through cdbX64 `-z`, `xref.py`, `calls.py`, `path.py`, `strref.py`, `hashes.py`, `syms.py`); no game code is kept. The address lists the game ships (`bin\x64\cyberpunk2077_addresses.json`) give offsets from the code section, which starts at +0x1000.
