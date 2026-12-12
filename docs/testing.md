@@ -1750,7 +1750,7 @@ Before: the game at 2.51, with the owner's 2.51 fork builds of RED4ext, Codeware
 3. Switch on **Ink Coords** and **Ink vitals**: the game draws them on its HUD. Open the inventory and close it: they hide with the HUD and come back.
 4. **Quest test**: **Read**, then **Set +1**. **TweakDB test**: **Read**, then **Change**; switch it off.
 5. **World objects test**: spawn a box and a person near V, then remove them.
-6. **Bones test** (from the deploy's samples): read V's bones. Look: do the numbers change as V moves?
+6. **Bones test** (from the deploy's samples): **Spawn** (a person with the arms crossed appears beside V), **Read**, then **Remove**. Look: does Read list the person's bones with numbers, and no error? (V's own bones are read by Claude in step 9 with `world_bones`; the app reads a spawned person, not V.)
 7. **Sound test**: **Chime left**, **Chime right**, **Stop all**. **Sound Tracer** (Sound Tools): start a trace, fire a weapon: rows come in.
 8. **World pins**: in the Pins window, **Drop a pin here**: the pin shows over the world.
 9. Tell Claude: it checks the MCP tools against the running game (`game_state`, `game_image`, `api_read`, `tweakdb`, `world_bones`) and that a swap and `world.pick` refuse with their reasons.
