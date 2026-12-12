@@ -60,6 +60,7 @@ const LINE_TEXT = "There you are.";
 const LINE_MS = 1620;
 const LIPSYNC = "base\\localization\\en-us\\lipsync\\ep1\\quest\\minor_quests\\mq306\\scenes\\mq306_04b_angie_meeting\\angelica_whelan.anims";
 const TAG = "rednode_s69_angie";
+const SPOT = "rednode_s69_spot"; // scene B's local marker for its own Angie
 const FILES = {
   found: "rednode\\s69\\s69_found.scene",
   spawned: "rednode\\s69\\s69_spawned.scene",
@@ -160,10 +161,12 @@ async function writeScene(inst, variant) {
     spawnDespawnParams: {
       $type: "scnSpawnDespawnEntityParams",
       dynamicEntityUniqueName: cname(""),
-      spawnMarker: cname(""),
+      // A local marker of the scene's own, 2 m from where the scene plays (around V). Its first run with
+      // an empty marker name spawned no one, and the line's speaker lookup crashed the game.
+      spawnMarker: cname(SPOT),
       spawnMarkerType: "Local",
       spawnMarkerNodeRef: nodeRef(""),
-      spawnOffset: { $type: "Transform", position: { $type: "Vector4", X: 0, Y: 2, Z: 0, W: 1 }, orientation: { $type: "Quaternion", i: 0, j: 0, k: 1, r: 0 } },
+      spawnOffset: { $type: "Transform", position: { $type: "Vector4", X: 0, Y: 0, Z: 0, W: 1 }, orientation: { $type: "Quaternion", i: 0, j: 0, k: 0, r: 1 } },
       itemOwnerId: { $type: "scnPerformerId", id: NoId },
       specRecordId: tweakId(ANGIE_RECORD),
       appearance: cname(""),
@@ -228,6 +231,12 @@ async function writeScene(inst, variant) {
     cookingPlatform: "PLATFORM_PC",
     actors: [actor],
     playerActors: [player],
+    localMarkers: [{
+      $type: "scnLocalMarker",
+      name: cname(SPOT),
+      // 2 m ahead of the scene's origin, turned to face back towards it (a half turn about Z).
+      transformLS: { $type: "Transform", position: { $type: "Vector4", X: 0, Y: 2, Z: 0, W: 1 }, orientation: { $type: "Quaternion", i: 0, j: 0, k: 1, r: 0 } },
+    }],
     interruptionScenarios: [interruption],
     resouresReferences: refs,
     sceneGraph: handle(await inst.make("scnSceneGraph", { graph, startNodes: [nodeId(1)], endNodes: [nodeId(2)] })),
