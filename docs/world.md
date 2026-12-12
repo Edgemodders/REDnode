@@ -3397,6 +3397,15 @@ Still open for a call: writing the scene in the host rather than a tool (finding
 | About 10 s after the line: Workspot state, Jump to gesture | **She played the gesture**; the log: still in the workspot, **in a scene: false**. S1 answered: a scene that found its person ends after the line (3 s hold) and gives her back to the workspot |
 | A3 again, no new probe | **She said the line again**, lips moving: a scene plays again once it has ended |
 
+**P-line: a made line speaks (2026-12-12, Speak spike 0.4.2, the fifteenth and sixteenth builds).** REDcode's first made lip sync clip (REDcode #51: Judy's EDGEwave take "Home. Something definitely feels different.", 3.92 s, its mouth tracks made from EDGEwave's letter timings, written through REDbridge as the set `lipsyncprobe\lipsync\en-us\judy.anims`) as Angie's line in our scene:
+
+| Build | The line's string id | Result |
+|---|---|---|
+| Fifteenth, with the take's WAV played by REDnode at the line's start | A stand-in (FNV-1a 64 of the words), registered nowhere | The WAV played and the subtitle showed the speaker's name, "Angie:", but **no text and no lips** |
+| Sixteenth | `5175555721589678908` (`47D34481EC97E33C`), V's line "Home. Something feels different." in EDGEquest's test quest (EDGEquest_Q2, in the game: its `.wem` made by EDGEwave through Wwise, its voice-over map and subtitle map through ArchiveXL). REDcode's clip renamed to `f_47D34481EC97E33C` | **The voice (V's take) and the subtitle played, and her lips moved** |
+
+**So a line's lips and subtitle text follow its string id being registered** (a voice-over map entry and a subtitle entry). The text embedded in the scene's own store is not what shows: the game's lines took theirs from the game's subtitle files. With the line registered, a made clip plays its lips like a game clip. **The whole chain works for a line that is not the game's:** EDGEwave's voice and `.wem`, EDGEquest's registration, REDcode's made clip through REDbridge, our scene, and REDnode's spawn and start. The clip was made from another take of the line, so its timing was not matched; a clip made from the registered take is next (REDcode).
+
 ### #69 next: scenes that ship with their mods (plan, 2026-12-12)
 
 The owner's direction (2026-12-12): EDGEdirector and EDGEquest define their scenes ahead of time, and the scenes are in the game before they are needed, so playing a line has no swap in its way. So:
@@ -3414,7 +3423,7 @@ The owner's direction (2026-12-12): EDGEdirector and EDGEquest define their scen
 | No scene spawns of its own (`spawnDespawn`) for now | Their person is never linked to the actor slot: their lines and their end crash |
 | Each speaking actor's lip sync set listed in the scene | The lookup falls back to the scene's own list when the lip sync map has no entry for the scene; no `.lipmap` needed for the game's lines |
 | A facial idle on the head; **no body idle** when a workspot drives the body | A body event in the scene takes the body from the workspot |
-| Each line's subtitle text in the scene's own text store | The subtitle showed from it |
+| Each line's string id registered: a voice-over map entry (its `.wem`) and a subtitle entry, through ArchiveXL's `localization` keys, as EDGEquest writes them | Without them a line plays the speaker's name only: no voice, no subtitle text, **no lips** (P-line, 2026-12-12). The text in the scene's own store is not what shows |
 
 **Who does what (proposed):**
 
