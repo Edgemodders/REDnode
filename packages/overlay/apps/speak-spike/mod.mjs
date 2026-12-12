@@ -366,6 +366,31 @@ const spawnForScene = () =>
     return `she stands 2.5 m in front of V, tagged ${SCENE_TAG}: now A: probe`;
   });
 
+// 0.4.1: #69's ask is a person playing a written workspot while she speaks. A1w spawns the tagged
+// Angie in the written workspot and starts it; then A2 and A3 as before, and Jump to gesture during
+// her line shows whether the workspot still drives her body while the scene drives her lips.
+const spawnInWorkspot = () =>
+  step('A1w: spawn Angie tagged, in the workspot', async () => {
+    if (!workspot) throw new Error('press Write and swap first (section 1)');
+    if (actor) await world.remove(actor.id).catch(() => false);
+    const { id } = await world.spawn({ record: RECORD, ...(await inFront(2.5)), tags: [SCENE_TAG], workspot: workspot.path });
+    actor = { id };
+    probed.found = false;
+    await wait(1500);
+    const r = await world.useWorkspot(actor.id);
+    actor.id = r.id;
+    return r.started
+      ? `she stands 2.5 m in front of V, tagged ${SCENE_TAG}, in the workspot (arms crossed): now A2`
+      : `spawned and tagged, but the workspot did not start: ${r.why}`;
+  });
+
+const workspotNow = () =>
+  step('Workspot state', async () => {
+    if (!actor) throw new Error('spawn Angie first');
+    const s = await world.workspotState(actor.id);
+    return `${JSON.stringify(s)}; in a scene: ${await inScene(actor.id)}`;
+  });
+
 const probeSpawned = () =>
   step('B: probe (no line)', async () => {
     const before = new Set((await angiesNear()).map((e) => e.id.hash));
@@ -569,6 +594,8 @@ ui.window({
     ui.text('Probes first: a line plays only after its probe has seen Angie in the scene.', { tone: 'dim' }),
     ui.text("A, REDnode's Angie in the scene: 1 spawn her, 2 probe, 3 her line.", { tone: 'accent' }),
     ui.row(ui.button("A1: spawn REDnode's Angie (tagged)", spawnForScene), ui.button('A2: probe REDnode\'s Angie', probeFound), ui.button('A3: REDnode\'s Angie says her line', () => playScene('found'))),
+    ui.text('A in a workspot (0.4.1): Write and swap in section 1 first, then A1w, A2, A3, and Jump to gesture while she speaks.', { tone: 'accent' }),
+    ui.row(ui.button('A1w: spawn her tagged, in the workspot', spawnInWorkspot), ui.button('Jump to gesture', () => jump('gesture'), { variant: 'ghost' }), ui.button('Jump to idle', () => jump('idle'), { variant: 'ghost' }), ui.button('Workspot state', workspotNow, { variant: 'ghost' })),
     ui.text("B, the scene spawns its own Angie: its line and its end crash the game (2026-12-11); kept for the record.", { tone: 'dim' }),
     ui.row(ui.button('B probe (scene\'s own Angie)', probeSpawned, { variant: 'ghost' }), ui.button('B line (crashes)', () => playScene('spawned'), { variant: 'ghost' })),
     ui.heading('8. Faces by spawn route'),
@@ -579,4 +606,4 @@ ui.window({
     log,
   ],
 });
-say('Speak spike 0.4.0 ready');
+say('Speak spike 0.4.1 ready');

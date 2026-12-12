@@ -3373,6 +3373,8 @@ With the game closed, REDcode's test archives that replace game files were taken
 
 **#69 round 3 passed: a person REDnode spawns speaks one of the game's lines, with voice, lips and subtitle, through a scene of our own that finds her by an entity tag.** What it took: actors numbered as the game's scenes number them (the scene's own actors from 0, V after them), her lip sync set listed in the scene (no lip sync map entry needed), her facial idle from the game's meeting scene, and a face graph no mod replaces. Round 1 and 2's routes (the face graph without a scene) were never tried on a clean face and stay untested; the scene route is the one to build on.
 
+**Round 2 again, on the clean face (2026-12-12, Speak spike 0.4.0):** Angie in a written workspot, the line queued as a `gameaudioeventsDialogLine`: the control (voice only), **A** (her voice tag set on her record), **B** (a face event in the workspot naming the line's lip clip) and **C** (the lip clip as a body clip) all gave her voice and **no lip movement**. So round 2's answers stand on a clean face: outside a scene, none of these routes drives the lips. The scene is the route.
+
 Still open for a call: a scene for any line (the generator writes one per line today), the body held in a written workspot while she speaks (#69's ask), the 10-minute hold and the other guesses still in the build (no-owner value, spawn settings, `keepAlive`, her cinematic sets), and a scene's own spawn (route B), which is never linked to its actor slot.
 
 ## Game 2.51: the static reading (2026-12-10 and 11)
