@@ -64,6 +64,10 @@ const LINE_MS = 1620;
 // When her line starts in the scene, in ms. A scene's own spawn takes 3 to 4 s (probe B, 2026-12-11), and a
 // line whose speaker is not there yet crashes the game (the fifth run, with the line at 0.5 s).
 const LINE_START = 5000;
+// Every scene stays up 10 minutes after its line (a probe from its start): when a scene with its own spawn
+// ended, the game crashed despawning her (the third to sixth runs, 2026-12-11; the spawn's id was never
+// recorded). The lips are the question; the end of a scene is set aside.
+const HOLD_MS = 600000;
 const LIPSYNC = "base\\localization\\en-us\\lipsync\\ep1\\quest\\minor_quests\\mq306\\scenes\\mq306_04b_angie_meeting\\angelica_whelan.anims";
 const TAG = "rednode_s69_angie";
 const SPOT = "rednode_s69_spot"; // scene B's local marker for its own Angie
@@ -189,7 +193,7 @@ async function writeScene(inst, variant) {
       isEnabled: 1,
       validateSpawnPostion: 1, // as the game's own scene spawns: with 0 the scene's end found no spawn id to despawn and crashed (fourth run)
       alwaysSpawned: 0,
-      keepAlive: 0,
+      keepAlive: 1, // a guess at keeping the scene's end from despawning her (its despawn crashed); unverified
       findInWorld: 0,
       forceMaxVisibility: 0,
       prefetchAppearance: 0, // as the game's own scene spawns
@@ -214,8 +218,7 @@ async function writeScene(inst, variant) {
       screenplayLineId: { $type: "scnscreenplayItemId", id: 1 }, startTime: LINE_START, type: "0", visualStyle: "regular",
       voParams: { $type: "scnDialogLineVoParams", alwaysUseBrainGender: 0, customVoEvent: cname(""), disableHeadMovement: 0, ignoreSpeakerIncapacitation: 0, isHolocallSpeaker: 0, voContext: "Vo_Context_Quest", voExpression: "Vo_Expression_Spoken" },
     })],
-    // A probe lasts 15 s, long enough for the spike to look for her.
-    ffStrategy: "automatic", isFocusClue: 0, nodeId: nodeId(3), sectionDuration: { $type: "scnSceneTime", stu: probe ? 15000 : LINE_START + LINE_MS + 800 },
+    ffStrategy: "automatic", isFocusClue: 0, nodeId: nodeId(3), sectionDuration: { $type: "scnSceneTime", stu: (probe ? 0 : LINE_START + LINE_MS) + HOLD_MS },
   });
   const graph = [
     handle({ ...start, outputSockets: [outSocket(0, 0, [{ id: 3, ordinal: 0 }])] }),

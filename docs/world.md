@@ -3282,6 +3282,8 @@ Before: with the game closed, Claude copies `zzz_rednode_s69.archive` and `zzz_r
 
 **Fifth run (2026-12-11):** probe B spawned her again; **B: with her line** was pressed about 9 s later, before the probe ended, and the game crashed at the speaker lookup (`+0x2f51829`): the line scene spawns its own Angie, which takes 3 to 4 s, and its line started at 0.5 s. The sixth build starts the line 5 s into the scene, and Speak spike 0.3.2 starts no scene while a probe scene is still playing (20 s), so the probe's end can be watched alone.
 
+**Sixth run (2026-12-11):** probe B, then standing still: **the game crashed as the probe ended**, so matching `validateSpawnPostion` and `prefetchAppearance` did not keep the scene's end from despawning her through an unrecorded id. The spawn manager records that id in several places (`+0x2f0d0cc`, `+0x2f0d28a`, `+0x2f0d84a` and others), each on a different spawn path; which one a scene's own spawn takes is not read yet. **Seventh build:** the lips do not need a scene to end, so every scene stays up 10 minutes after its line (a probe from its start), and the spawn sets `keepAlive` (a guess at the end, unverified); Speak spike 0.3.3 drops 0.3.2's wait. The end of a scene with its own spawn stays open.
+
 ### #69 round 3: test (third build, Speak spike 0.3.1)
 
 | Step | Do | Look |
