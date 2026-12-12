@@ -100,7 +100,7 @@ Last updated 2026-12-07. A step whose result is something to look at (the owner'
 | [A person speaks a line (#69)](#a-person-speaks-a-line-69) | In the game | Research | Not run (waits for game 2.51 support) | Speak spike 0.1.0 on REDnode 0.88.0 or later, game 2.51 | Built 2026-12-08. Stand-in check: 18 (scratchpad `s69/stand/check.mjs`) |
 | [G3 Archive swaps on game 2.51 (0.92.1)](#g3-archive-swaps-on-game-251-0921) | In the game | Game 2.51 | Not run | 0.92.1, REDswap 1.1.0 | Built 2026-12-11 from a static reading of 2.51's archive loader (docs/world.md, "REDswap on 2.51") |
 | [G2 REDnode on game 2.51 (0.92.0)](#g2-rednode-on-game-251-0920) | In the game | Game 2.51 | Passed 2026-12-11 (dev PC, all 10 steps) | 0.92.0 | Built 2026-12-11 against the RED4ext.SDK fork's `patch-2.51`. Native tests pass, with the bones and sound patterns checked on the 2.51 exe; every compiled-in address hash checked against 2.51's list |
-| [Get REDagent in the Mod Manager (0.91.0)](#get-redagent-in-the-mod-manager-0910) | In the game | Overlay | Not run (waits for game 2.51 support) | 0.91.0, REDagent 0.4.6 from GitHub | Built 2026-12-11. Mock game: 20 checks on the dev and packaged host, with a real download from GitHub (scratchpad `ra/run.sh`) |
+| [Get REDagent in the Mod Manager (0.91.0)](#get-redagent-in-the-mod-manager-0910) | In the game | Overlay | Passed 2026-12-11 (dev PC, 0.92.0, all 9 steps) | 0.91.0, REDagent 0.4.6 from GitHub | Built 2026-12-11. Mock game: 20 checks on the dev and packaged host, with a real download from GitHub (scratchpad `ra/run.sh`) |
 | [Drop where I click (0.90.0)](#drop-where-i-click-0900) | In the game | World | Not run | 0.90.0, game 2.5 | Built 2026-12-08. Unit test `pins_test` (the line through a screen point lands back on it); mock game: 19 checks on the dev and packaged host (scratchpad `pc/run.sh`) |
 | [World pins WP3: the Pins window (#43)](#world-pins-wp3-the-pins-window-43) | In the game, with the Console | World | Passed | 0.64.0, game 2.5 | Mock game: 43 checks (`world.pinSet`, `world.goTo`, the window's drops, sets, Hide all, clicks on pins, the session's end; scratchpad `wp3/check.mjs`). First run 2026-11-14: [results](world.md#wp3-test-results) |
 | [World pins WP2 (#43)](#world-pins-wp2-43) | In the game, with the Console | World | Passed 2026-11-10 | 0.60.0, game 2.5 | **Pass**, every step (dev PC): about 60 us a frame with 11 followed pins (entity lookups 2.4 us each, ray casts about 22 us each, under one a frame). Before it: Mock game: 19 checks (styles, refusals, an entity pin, package and pin styles, a spawn's label) and a picture of the labels page (scratchpad `pins/run.sh`); MCP tools: 8 checks (`pins/run-mcp.sh`); unit test `pins_test` (24 checks) |
@@ -1809,7 +1809,7 @@ The Mod Manager lists REDagent while it is not installed, and **Get REDagent** i
 
 | Run | Result |
 |---|---|
-| Not run yet | |
+| 2026-12-11, dev PC, REDnode 0.92.0 on game 2.51 | Passed, all 9 steps (the owner) |
 
 ## Drop where I click (0.90.0)
 
