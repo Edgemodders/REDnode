@@ -404,6 +404,12 @@ export const quests = path(['quests'], {
   },
 });
 export const journal = path(['journal']);
+// The preview's game has no quest phases or scenes: a scene is refused as a game with no mod would.
+export const scenes = {
+  async play(fact) {
+    throw new Error(`scenes.play: no phase took ${fact} within 3000 ms: the preview's game has no scenes (in the game, install the scene's mod and load a save)`);
+  },
+};
 // Quickhack functions stay in the worker: the simulated game has no enemies to scan, so they are kept
 // and listed but never asked. Each item stands for its own quickhack action.
 const quickhackDefines = new Set();

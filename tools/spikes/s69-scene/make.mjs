@@ -378,10 +378,13 @@ async function writePhase(inst) {
     const reset = await g.node("questFactsDBManagerNodeDefinition", { type: handle(await inst.make("questSetVar_NodeType", { factName: fact, value: 0, setExactValue: 1 })) }, ["In"], ["Out"]);
     const location = { $type: "scnWorldMarker", type: "Tag", tag: cname("around_player"), nodeRef: nodeRef("") };
     const scene = await g.node("questSceneNodeDefinition", { sceneFile: resource(FILES[variant]), sceneLocation: location }, ["start"], ["end"]);
+    // <fact>_done set to 1 when the scene ends: REDnode's scenes.play waits for it (2026-12-12).
+    const done = await g.node("questFactsDBManagerNodeDefinition", { type: handle(await inst.make("questSetVar_NodeType", { factName: `${fact}_done`, value: 1, setExactValue: 1 })) }, ["In"], ["Out"]);
     g.connect(input, "Out", wait, "In");
     g.connect(wait, "Out", reset, "In");
     g.connect(reset, "Out", scene, "start");
-    g.connect(scene, "end", wait, "In"); // again, whenever the fact is set again
+    g.connect(scene, "end", done, "In");
+    g.connect(done, "Out", wait, "In"); // again, whenever the fact is set again
   }
   await g.node("questOutputNodeDefinition", { socketName: cname("Out1"), type: "Terminating" }, ["In"], []);
   const graph = handle(await inst.make("questGraphDefinition", { nodes: g.nodes }));

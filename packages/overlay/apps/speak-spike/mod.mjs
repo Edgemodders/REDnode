@@ -19,7 +19,7 @@
 // no call in the game's script API that this spike could find; it needs REDcode's LS1 archive (the
 // face graph's inputs) and is for a second round if step 2 here gives the voice without the lips.
 
-import { api, audio, game, kernel, pkg, quests, tweakdb, ui, world } from 'rednode';
+import { api, audio, game, kernel, pkg, quests, scenes, tweakdb, ui, world } from 'rednode';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -406,6 +406,15 @@ const madeLine = () =>
     return `the scene started and the WAV plays (flat, not from her): say whether her lips move with "Home. Something definitely feels different."`;
   });
 
+// 0.4.3: REDnode 0.92.3's scenes.play: refuses while she is not in the world, sets the fact, and answers when
+// the phase sets rednode_s69_found_done at the scene's end (the scene spike's seventeenth build and later).
+const playByCall = () =>
+  step('A3 by scenes.play', async () => {
+    if (!actor) throw new Error('spawn Angie first (A1w)');
+    if (!probed.found) throw new Error('run A2: probe first');
+    const r = await scenes.play(sceneFact('found'), { people: [actor.id], timeoutMs: 30000 });
+    return r.ended ? `the scene ended ${(r.ms / 1000).toFixed(1)} s after it was asked for: say whether she spoke with lips, and whether the log came as she finished` : `no end heard in ${(r.ms / 1000).toFixed(0)} s (${r.why})`;
+  });
 const workspotNow = () =>
   step('Workspot state', async () => {
     if (!actor) throw new Error('spawn Angie first');
@@ -618,7 +627,7 @@ ui.window({
     ui.row(ui.button("A1: spawn REDnode's Angie (tagged)", spawnForScene), ui.button('A2: probe REDnode\'s Angie', probeFound), ui.button('A3: REDnode\'s Angie says her line', () => playScene('found'))),
     ui.text('A in a workspot (0.4.1): Write and swap in section 1 first, then A1w, A2, A3, and Jump to gesture while she speaks.', { tone: 'accent' }),
     ui.row(ui.button('A1w: spawn her tagged, in the workspot', spawnInWorkspot), ui.button('Jump to gesture', () => jump('gesture'), { variant: 'ghost' }), ui.button('Jump to idle', () => jump('idle'), { variant: 'ghost' }), ui.button('Workspot state', workspotNow, { variant: 'ghost' })),
-    ui.row(ui.button("P-line: her made line (Judy's take), with its WAV", madeLine)),
+    ui.row(ui.button("P-line: her made line (Judy's take), with its WAV", madeLine), ui.button('A3 by scenes.play (0.92.3)', playByCall)),
     ui.text("B, the scene spawns its own Angie: its line and its end crash the game (2026-12-11); kept for the record.", { tone: 'dim' }),
     ui.row(ui.button('B probe (scene\'s own Angie)', probeSpawned, { variant: 'ghost' }), ui.button('B line (crashes)', () => playScene('spawned'), { variant: 'ghost' })),
     ui.heading('8. Faces by spawn route'),
@@ -629,4 +638,4 @@ ui.window({
     log,
   ],
 });
-say('Speak spike 0.4.2 ready');
+say('Speak spike 0.4.3 ready');

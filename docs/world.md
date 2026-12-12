@@ -3436,6 +3436,16 @@ The owner's direction (2026-12-12): EDGEdirector and EDGEquest define their scen
 
 Filed on 2026-12-12: [EDGEquest #12](https://github.com/Edgemodders/EDGEquest/issues/12) (the scene writer) and [EDGEdirector #4](https://github.com/Edgemodders/EDGEdirector/issues/4) (lines on its timeline, baked, swapped on edit).
 
+**`scenes.play` (built 2026-12-12 in REDnode 0.92.3, the owner's yes the same day; not run in the game):** `scenes.play(fact, { people, timeoutMs = 120000, startMs = 3000 })` in `packages/rednode/src/scenes.ts`. It refuses when a person in `people` is not in the world (`world.entity`), or when the same fact is still playing from the package; sets `<fact>_done` to 0, watches it (`quests.watch`, game events), sets the fact, and refuses (setting the fact back) when no phase takes it within `startMs`; it resolves `{ ended: true, ms }` when the phase sets `<fact>_done` to 1, or `{ ended: false, why: "timeout" }`. The phase's part, written by the scene spike's generator from its eighteenth build and asked of EDGEquest's writer: after the scene node, a fact node setting `<fact>_done` to 1, then back to the wait. Stand-in check: scratchpad `scenes-check/check.mjs` (8). Speak spike 0.4.3 has **A3 by scenes.play**. A changed phase is read at a save load, so the eighteenth build needs one.
+
+**`scenes.play` and the matched clip: test.** Before: with the game closed and the owner's go, Claude deploys REDnode 0.92.3 (built on the SDK fork's e40ca883) and copies Speak spike 0.4.3 in; with the game running, Claude swaps in the scene spike's eighteenth build (REDcode's clip `f_47D34481EC97E33C` made from V's registered take, and the phase that sets `<fact>_done`).
+
+| Step | Do | Look |
+|---|---|---|
+| 1 | Load the save from before the tests (the new phase is read at the load) | |
+| 2 | **Write and swap**, **A1w**, **A2**, wait about 7 s, **A3 by scenes.play (0.92.3)** | Look: do her lips follow V's take of "Home. Something feels different." more closely than last time? The log says when the scene ended |
+| 3 | **Remove Angie**, then **A3 by scenes.play (0.92.3)** | The log refuses: she is not in the world, and nothing starts |
+
 **Spikes before anyone builds on it:**
 
 | Spike | Question |

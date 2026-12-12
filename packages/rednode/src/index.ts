@@ -40,6 +40,8 @@ export type { TweakId, Flat, RecordTypeName } from "./tweakdb.js";
 export { audio } from "./audio.js";
 export { ink, InkMarkupError } from "./ink.js";
 export { quests, journal } from "./quests.js";
+export { scenes } from "./scenes.js";
+export type { ScenePlayOptions, ScenePlayResult } from "./scenes.js";
 export type { FactChange, JournalState, JournalEntry, JournalKind } from "./quests.js";
 export { quickhacks } from "./quickhacks.js";
 export { input } from "./input.js";
