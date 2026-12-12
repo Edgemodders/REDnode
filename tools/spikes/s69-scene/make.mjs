@@ -84,7 +84,11 @@ const FILES = {
 const FACTS = Object.fromEntries(VARIANTS.map((v) => [v, `rednode_s69_${v}`]));
 const NoId = 4294967295;
 const NoPerformer = 4294967040; // 0xFFFFFF00
-const V = 0, ANGIE = 1; // actor ids; a performer id is actorId * 256 + 1
+// Actor ids: a scene numbers its own actors from 0 and its player actors after them, and uses the id as an
+// index into those two lists (the meeting scene: Aaron 0, Angie 1, animals 2 and 3, V 4). With Angie 1 and
+// V 0 her slot was never registered: her line found no speaker and every scene's end crashed releasing it
+// (the runs of 2026-12-11). A performer id is actorId * 256 + 1.
+const ANGIE = 0, V = 1;
 
 // ---- WolvenKit JSON (EDGEquest's wk.ts shapes) -------------------------------------------------------
 
