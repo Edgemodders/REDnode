@@ -98,7 +98,7 @@ Last updated 2026-12-07. A step whose result is something to look at (the owner'
 | [The controller (0.65.1)](#the-controller-0651) | In the game, with a controller | Input | Passed 2026-11-15 | 0.65.2 with Controller test 0.1.0, game 2.5 | **Pass**, every step, with an Xbox pad on the laptop (XInput). A DualSense passed in use through the VATS spike on 2026-11-14 (the right trigger entered VATS many times), with no test of its own |
 | [EDGEmat and EDGEhack from npm (0.65.2)](#edgemat-and-edgehack-from-npm-0652) | In the game, with REDagent | MCP | Passed 2026-11-15 | 0.65.3 (EDGEmat 0.3.2, EDGEhack 0.1.2 from npm), REDagent 0.4.4, game 2.5 | Packaged host outside the game: EDGEhack's 8 checks (scratchpad `h46/run-packaged.sh`) and EDGEmat's 4 (`em32/run.sh`), both on the shared REDbridge |
 | [A person speaks a line (#69)](#a-person-speaks-a-line-69) | In the game | Research | Not run (waits for game 2.51 support) | Speak spike 0.1.0 on REDnode 0.88.0 or later, game 2.51 | Built 2026-12-08. Stand-in check: 18 (scratchpad `s69/stand/check.mjs`) |
-| [G3 Archive swaps on game 2.51 (0.92.1)](#g3-archive-swaps-on-game-251-0921) | In the game | Game 2.51 | Not run | 0.92.1, REDswap 1.1.0 | Built 2026-12-11 from a static reading of 2.51's archive loader (docs/world.md, "REDswap on 2.51") |
+| [G3 Archive swaps on game 2.51 (0.92.1)](#g3-archive-swaps-on-game-251-0921) | In the game | Game 2.51 | Passed 2026-12-11 (dev PC, all 6 steps) | 0.92.1, REDswap 1.1.0 | Built 2026-12-11 from a static reading of 2.51's archive loader (docs/world.md, "REDswap on 2.51") |
 | [G2 REDnode on game 2.51 (0.92.0)](#g2-rednode-on-game-251-0920) | In the game | Game 2.51 | Passed 2026-12-11 (dev PC, all 10 steps) | 0.92.0 | Built 2026-12-11 against the RED4ext.SDK fork's `patch-2.51`. Native tests pass, with the bones and sound patterns checked on the 2.51 exe; every compiled-in address hash checked against 2.51's list |
 | [Get REDagent in the Mod Manager (0.91.0)](#get-redagent-in-the-mod-manager-0910) | In the game | Overlay | Passed 2026-12-11 (dev PC, 0.92.0, all 9 steps) | 0.91.0, REDagent 0.4.6 from GitHub | Built 2026-12-11. Mock game: 20 checks on the dev and packaged host, with a real download from GitHub (scratchpad `ra/run.sh`) |
 | [Drop where I click (0.90.0)](#drop-where-i-click-0900) | In the game | World | Not run | 0.90.0, game 2.5 | Built 2026-12-08. Unit test `pins_test` (the line through a screen point lands back on it); mock game: 19 checks on the dev and packaged host (scratchpad `pc/run.sh`) |
@@ -1754,6 +1754,19 @@ Before: REDnode 0.92.1 and REDswap 1.1.0 deployed with the game closed. The test
 6. Quit to the desktop. Claude reads `redswap-*.log` (each swap's line, "Loaded 1 archive(s)"), the plugin log (no fault) and the host log, then removes `EDGEmatA.archive` from `archive\pc\mod` with your OK.
 
 Expected: every swap answers with `via: "redswap"`, the archive in `done` ("added" at step 2, "replaced" after), no crash. If a swap answers but V keeps the old look, say so: that would mean 2.51 keeps an index of archives that REDswap does not refresh.
+
+### G3: results (2026-12-11, dev PC)
+
+**Passed, all 6 steps**: the first archive swaps on game 2.51. The owner wore the trousers and answered the looks; Claude made the four swaps with MCP `archives_reload`.
+
+| Step | Swap | REDswap | What the owner saw |
+|---|---|---|---|
+| 2 | V1, added | 91 ms; 9 resources (1 dropped) | V in V1, the game running |
+| 3 | V2, replaced | 86 ms; 7 left by the old archive (3 dropped) | V in V2 |
+| 4 | V1 back, inventory open | 85 ms; 7 left (3 dropped) | V and the inventory's preview in V1 |
+| 5 | V2, inventory closed | 82 ms; 7 left (3 dropped) | V in V2, no crash |
+
+Every answer had `via: "redswap"` and no failure; REDnode refreshed V's six outfit slots and the preview after each. The fault watch counted 0 faults in each 15 s window, the game quit cleanly, and there was no crash report. So 2.51's new depot lists keep no index of archives that a swap leaves stale. The 7 left paths are real: V1 and V2 share only 2 of their 9 files (scratchpad `swap251/hashes.py`), so no other archive held them and none was loaded again.
 
 ## G2 REDnode on game 2.51 (0.92.0)
 

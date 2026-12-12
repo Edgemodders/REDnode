@@ -3149,7 +3149,7 @@ Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read besid
 
 ### REDswap on 2.51 (static reading, 2026-12-11)
 
-Read from the 2.51 exe beside 2.5's (`Cyberpunk 2077.bak`), with the helpers in the scratchpad `g251/` and `swap251/`. Built in REDswap 1.1.0 (REDnode 0.92.1); not run in the game yet (docs/testing.md, "G3 Archive swaps on game 2.51").
+Read from the 2.51 exe beside 2.5's (`Cyberpunk 2077.bak`), with the helpers in the scratchpad `g251/` and `swap251/`. Built in REDswap 1.1.0 (REDnode 0.92.1); **G3 passed in game on 2026-12-11** (four swaps, added and replaced, with the inventory open and closed, 82 to 91 ms, 0 faults; docs/testing.md, "G3: results").
 
 | What | 2.5 | 2.51 |
 |---|---|---|
@@ -3160,4 +3160,4 @@ Read from the 2.51 exe beside 2.5's (`Cyberpunk 2077.bak`), with the helpers in 
 | Mod groups | scope 6 | scope 6 (the two mod group builders, `+0x3833f00` and `+0x3834c60`); patch archives are scope 5, base content scope 1 |
 | The depot's lock | none known | a spin lock at depot +0xC0 (RED4ext.SDK's 2.51 `ResourceDepot::lock`), held by the depot's archive loading (`+0x3835da0`) from its start to its end |
 
-So REDswap 1.1.0 accepts either start, and holds the depot's lock while it puts the loaded archives into the mod group (the loader itself runs outside the lock, into REDswap's own group, as before). Open: whether 2.51's resource lookup keeps any index of the groups' archives that a swap would leave stale (the depot gained four unnamed lists, +0x28 to +0x58, and the mods list at +0xB0); the in-game test answers it. A swap that only replaces archives already in the mod group changes no list length; an added archive grows the list.
+So REDswap 1.1.0 accepts either start, and holds the depot's lock while it puts the loaded archives into the mod group (the loader itself runs outside the lock, into REDswap's own group, as before). Whether 2.51's resource lookup keeps an index of the groups' archives that a swap would leave stale (the depot gained four unnamed lists, +0x28 to +0x58, and the mods list at +0xB0) was the open question; G3 answered it: each swapped version showed at once, so none does for these swaps. A swap that only replaces archives already in the mod group changes no list length; an added archive grows the list.
