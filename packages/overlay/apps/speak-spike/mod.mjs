@@ -341,8 +341,12 @@ const showSubtitle = () =>
 const SCENE_TAG = 'rednode_s69_angie';
 const sceneFact = (variant) => `rednode_s69_${variant}`;
 const probed = { found: false, spawned: false };
+let probeStarted = 0; // a probe scene runs 15 s; nothing else starts until it has ended
 
 async function startScene(variant) {
+  const left = probeStarted + 20000 - Date.now();
+  if (left > 0) throw new Error(`a probe scene is still playing: wait ${Math.ceil(left / 1000)} s for it to end, and say whether the game stays up when it does`);
+  if (variant.startsWith('probe')) probeStarted = Date.now();
   const fact = sceneFact(variant);
   await quests.setFact(fact, 1);
   await wait(1500);
@@ -452,4 +456,4 @@ ui.window({
     log,
   ],
 });
-say('Speak spike 0.3.1 ready');
+say('Speak spike 0.3.2 ready');

@@ -61,6 +61,9 @@ const LINE_RUID = "3236329426782126080"; // "There you are." (0x2CE9C077837E0000
 const LINE_HEX = "2CE9C077837E0000";
 const LINE_TEXT = "There you are.";
 const LINE_MS = 1620;
+// When her line starts in the scene, in ms. A scene's own spawn takes 3 to 4 s (probe B, 2026-12-11), and a
+// line whose speaker is not there yet crashes the game (the fifth run, with the line at 0.5 s).
+const LINE_START = 5000;
 const LIPSYNC = "base\\localization\\en-us\\lipsync\\ep1\\quest\\minor_quests\\mq306\\scenes\\mq306_04b_angie_meeting\\angelica_whelan.anims";
 const TAG = "rednode_s69_angie";
 const SPOT = "rednode_s69_spot"; // scene B's local marker for its own Angie
@@ -208,11 +211,11 @@ async function writeScene(inst, variant) {
       $type: "scnDialogLineEvent",
       additionalSpeakers: { $type: "scnAdditionalSpeakers", executionTag: 0, role: "Full", speakers: [] },
       duration: LINE_MS + 300, executionTagFlags: 0, id: { $type: "scnSceneEventId", id: lineEvent }, scalingData: null,
-      screenplayLineId: { $type: "scnscreenplayItemId", id: 1 }, startTime: 500, type: "0", visualStyle: "regular",
+      screenplayLineId: { $type: "scnscreenplayItemId", id: 1 }, startTime: LINE_START, type: "0", visualStyle: "regular",
       voParams: { $type: "scnDialogLineVoParams", alwaysUseBrainGender: 0, customVoEvent: cname(""), disableHeadMovement: 0, ignoreSpeakerIncapacitation: 0, isHolocallSpeaker: 0, voContext: "Vo_Context_Quest", voExpression: "Vo_Expression_Spoken" },
     })],
     // A probe lasts 15 s, long enough for the spike to look for her.
-    ffStrategy: "automatic", isFocusClue: 0, nodeId: nodeId(3), sectionDuration: { $type: "scnSceneTime", stu: probe ? 15000 : 500 + LINE_MS + 800 },
+    ffStrategy: "automatic", isFocusClue: 0, nodeId: nodeId(3), sectionDuration: { $type: "scnSceneTime", stu: probe ? 15000 : LINE_START + LINE_MS + 800 },
   });
   const graph = [
     handle({ ...start, outputSockets: [outSocket(0, 0, [{ id: 3, ordinal: 0 }])] }),

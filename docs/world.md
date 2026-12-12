@@ -3280,6 +3280,8 @@ Before: with the game closed, Claude copies `zzz_rednode_s69.archive` and `zzz_r
 
 **Fourth run (2026-12-11):** probe B spawned her again ("1 new Angie near V (2.0 m), 1 of them in the scene"); about 16 s after the scene started the game crashed at the same place as the third run, the key again `0xFFFFFFFF`. The owner was walking up to her each time and suspected a bark; the timing points at the scene's end (its section is 15 s). The callers say the same: `+0x2f49969` is the scene instance's teardown, and `+0x2f0cd62` despawns each person the scene spawned by an id recorded with the spawn (entry +0x28, entries of 0xB0 bytes), which for Angie was never set. The spawn's settings still differed from the game's own scene spawns in `validateSpawnPostion` (1 there, 0 here) and `prefetchAppearance` (0 there, 1 here); the fifth build matches both. Unverified which, if either, leaves the id unset.
 
+**Fifth run (2026-12-11):** probe B spawned her again; **B: with her line** was pressed about 9 s later, before the probe ended, and the game crashed at the speaker lookup (`+0x2f51829`): the line scene spawns its own Angie, which takes 3 to 4 s, and its line started at 0.5 s. The sixth build starts the line 5 s into the scene, and Speak spike 0.3.2 starts no scene while a probe scene is still playing (20 s), so the probe's end can be watched alone.
+
 ### #69 round 3: test (third build, Speak spike 0.3.1)
 
 | Step | Do | Look |
