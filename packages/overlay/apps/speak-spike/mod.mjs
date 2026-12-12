@@ -415,6 +415,15 @@ const playByCall = () =>
     const r = await scenes.play(sceneFact('found'), { people: [actor.id], timeoutMs: 30000 });
     return r.ended ? `the scene ended ${(r.ms / 1000).toFixed(1)} s after it was asked for: say whether she spoke with lips, and whether the log came as she finished` : `no end heard in ${(r.ms / 1000).toFixed(0)} s (${r.why})`;
   });
+// 0.4.4: EDGEquest's test 13 (EDGEquest #12): two scenes written by EDGEquest's own writer, in
+// zzz_edgequest_t13.archive with its phase (facts rednode_t13_a and rednode_t13_b), played through scenes.play.
+// Scene a: Angie's game line "There you are."; scene b: V's registered line with REDcode's made clip.
+const playT13 = (which) =>
+  step(`T13 ${which} by scenes.play`, async () => {
+    if (!actor) throw new Error('spawn Angie first (A1w)');
+    const r = await scenes.play(`rednode_t13_${which}`, { people: [actor.id], timeoutMs: 30000 });
+    return r.ended ? `the scene ended ${(r.ms / 1000).toFixed(1)} s after it was asked for: say whether she spoke with voice, subtitle and lips, and went back to her workspot` : `no end heard in ${(r.ms / 1000).toFixed(0)} s (${r.why})`;
+  });
 const workspotNow = () =>
   step('Workspot state', async () => {
     if (!actor) throw new Error('spawn Angie first');
@@ -628,6 +637,8 @@ ui.window({
     ui.text('A in a workspot (0.4.1): Write and swap in section 1 first, then A1w, A2, A3, and Jump to gesture while she speaks.', { tone: 'accent' }),
     ui.row(ui.button('A1w: spawn her tagged, in the workspot', spawnInWorkspot), ui.button('Jump to gesture', () => jump('gesture'), { variant: 'ghost' }), ui.button('Jump to idle', () => jump('idle'), { variant: 'ghost' }), ui.button('Workspot state', workspotNow, { variant: 'ghost' })),
     ui.row(ui.button("P-line: her made line (Judy's take), with its WAV", madeLine), ui.button('A3 by scenes.play (0.92.3)', playByCall)),
+    ui.text("EDGEquest's test 13 (0.4.4): A1w first, then a, a again, then b.", { tone: 'accent' }),
+    ui.row(ui.button('T13 a: her game line', () => playT13('a')), ui.button('T13 b: the made line', () => playT13('b'))),
     ui.text("B, the scene spawns its own Angie: its line and its end crash the game (2026-12-11); kept for the record.", { tone: 'dim' }),
     ui.row(ui.button('B probe (scene\'s own Angie)', probeSpawned, { variant: 'ghost' }), ui.button('B line (crashes)', () => playScene('spawned'), { variant: 'ghost' })),
     ui.heading('8. Faces by spawn route'),
@@ -638,4 +649,4 @@ ui.window({
     log,
   ],
 });
-say('Speak spike 0.4.3 ready');
+say('Speak spike 0.4.4 ready');
