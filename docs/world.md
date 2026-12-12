@@ -3130,6 +3130,27 @@ Needs game 2.51 support in RED4ext, redscript and Codeware, REDnode on 2.51, and
 | 9 | Watch steps 3 and 5 again closely | Say how late the lips are against the voice: none seen, a little, or clearly late |
 | 10 | Press **Remove Angie** | She is gone |
 
+### #69 test: first run (2026-12-11, dev PC, game 2.51)
+
+REDnode 0.92.1 with REDswap 1.1.0, beside the owner's 2.51 fork frameworks; Speak spike 0.1.0, then 0.1.1. Every step ran; the owner watched and listened, Claude read the calls and logs.
+
+| Step | What happened |
+|---|---|
+| 1 | 0.1.0: Angie did a quick T pose at **Play**, then stood in her own idle, not arms crossed, while the game called her in the workspot (`IsActorInWorkspot` true, `isActive` false). The game's own arms-crossed workspot played on a second Angie spawned by MCP, so the fault was ours: 0.1.0 wrote her workspot with `writeWorkspot`'s default rig, the male `man_base.rig`, and a woman's clips play only on the female rig. **0.1.1 passes `woman_base.rig`, and she crossed her arms** |
+| 2 | The bark control said nothing: Angie's record has no voice tag (`Character.mq306_angie.voiceTag` is None), so she has no voice set for barks like `greeting`. A fault of the spike's design, not of REDnode; a control needs a person with a voice set |
+| 3 | **Her own line plays**: "There you are.", queued as the game's dialog line event by its string id. **No lip sync and no subtitles**; a close look confirmed her face stays still |
+| 4 | Skipped (step 3 was not silent) |
+| 5 | The voice carries on through the jump to the gesture |
+| 6 | She walks and talks; her lips could not be seen (she faced away) |
+| 7 | The voice comes from her and fades with distance |
+| 8 | The stop cuts the line at about 1 s; **the start at 1 s plays from the beginning** (the event's `seekTime` is ignored) |
+| 9 | Not answerable: no lip sync |
+| 10 | Removed |
+
+No faults (the three swaps of the written workspot, 0 faults each); the game quit cleanly.
+
+**What it answers for #69:** a spawned person can say one of the game's own voiced lines, positioned in the world, while she plays a written workspot, through a clip change and while she walks, and it can be stopped part way. Lip sync and subtitles do not come with the dialog line event, and a start part way in does not work through it. The lips need the face's own clip played apart from the body (the spike's notes: no script call found; REDcode's LS1 archive and the face graph's inputs are the lead), for a second round.
+
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
 Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read beside 2.5's (the 2.5 exe kept in `Cyberpunk 2077.bak`) for every place REDnode finds by pattern or by RED4ext's address hash. The helpers are in this session's scratchpad (`g251/`: `pe.py`, `dis.sh` through cdbX64 `-z`, `xref.py`, `calls.py`, `path.py`, `strref.py`, `hashes.py`, `syms.py`); no game code is kept. The address lists the game ships (`bin\x64\cyberpunk2077_addresses.json`) give offsets from the code section, which starts at +0x1000.
