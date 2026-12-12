@@ -2450,7 +2450,7 @@ In the game, REDnode 0.90.0. A loaded save, outdoors, with buildings in view.
 | 4 | Move it near a corner of the screen, then click on the ground there | **Look:** is the pin still under the cursor near the screen's edge? A cyan **Corner** pin stays there, the yellow one goes, the button reads **Drop where I click** again, a notice says "Corner" dropped, and the list shows Corner with its distance |
 | 5 | Type `Row`, press **Drop where I click**, then **Shift+click** three places on the ground, then click a fourth without Shift | Four pins: Row, Row 2, Row 3, Row 4. The yellow pin keeps following after each Shift+click and goes after the last click. A notice says 4 pins dropped |
 | 6 | Press **Drop where I click**, then right-click on the game | The yellow pin goes, nothing is dropped, the overlay stays open |
-| 7 | Press **Drop where I click**, then press **Esc** | The overlay closes, the yellow pin goes, nothing is dropped |
+| 7 | Press **Drop where I click**, then press **Esc** | The yellow pin goes, nothing is dropped, and the overlay stays open (from 0.92.2; before, the overlay closed too). Esc again closes it as usual |
 | 8 | **F10**, then **Go there** on **Corner** | V stands beside the Corner pin, facing it |
 
 Claude then reads the host's `Pins: Drop where I click` lines and the plugin's `Pins: Drop where I click cast ... lines` cost line (written about every 30 s while placing).
