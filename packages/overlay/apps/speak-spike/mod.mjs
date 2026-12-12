@@ -401,14 +401,130 @@ const playScene = (variant) =>
     return 'the scene started: say whether she says "There you are." with her lips moving, and whether the subtitle shows';
   });
 
+// ---- 8. Faces by spawn route (0.4.0) ----------------------------------------------
+// Round 3 found every person REDnode spawns wearing a strong open-mouthed expression (jaw 20°, lower
+// lip 53°), while the game's own people stay near rest (docs/world.md, "#69 round 3: the open jaw").
+// The same Angie is spawned by each route the game offers, and her face read with world.bones: the
+// jaw (mid_J_jaw_JNT) and a lower lip (l_J_mug_lip_dn_3_JNT), in degrees from their bind pose, at
+// 0.1 to 4 s after she appears (the owner saw a relaxed mouth open at once).
+//   R1 world.spawn by record (Codeware's DynamicEntitySystem), as A1
+//   R2 world.spawn by entity template (DynamicEntitySystem too, with no record)
+//   R3 the game's own native spawner, PreventionSpawnSystem.RequestUnitSpawn (the police system's;
+//      experimental: the police system is told of the unit)
+//   R4 the scene's own spawn (B probe's scene, spawnDespawn), last: its line and end crashed before
+//      the actors were numbered as the game does
+// Read faces near V reads every person within 6 m, the game's own people included, as the control.
+const TEMPLATE = 'ep1\\quest\\minor_quests\\mq306\\characters\\mq306_angie.ent';
+const APPEARANCE = 'woman_average__mq306__angie_default';
+const FACE_BONES = ['mid_J_jaw_JNT', 'l_J_mug_lip_dn_3_JNT'];
+const routeOf = new Map(); // entity hash -> route label
+const prevention = []; // entity ids the prevention spawner made, for Remove
+const hashOf = (id) => String(id?.hash ?? id);
+
+function turned(b) {
+  if (!b?.local || !b?.bind) return null;
+  const q = b.local.r, p = b.bind.r;
+  const dot = Math.min(1, Math.abs(q[0] * p[0] + q[1] * p[1] + q[2] * p[2] + q[3] * p[3]));
+  return (2 * Math.acos(dot) * 180) / Math.PI;
+}
+async function faceOf(id) {
+  const read = await world.bones(id, { bones: FACE_BONES, bind: true });
+  const c = read.components.find((x) => x.bones?.length);
+  if (!c) return 'no face bones read';
+  const by = Object.fromEntries(c.bones.map((b) => [b.name, turned(b)]));
+  const deg = (v) => (v == null ? '?' : `${v.toFixed(1)}°`);
+  return `jaw ${deg(by.mid_J_jaw_JNT)}, lower lip ${deg(by.l_J_mug_lip_dn_3_JNT)}, LOD ${c.lod?.level ?? '?'} at ${c.lod ? c.lod.distance.toFixed(1) : '?'} m`;
+}
+// Her face over her first seconds: the owner saw it relaxed, then open.
+async function timeline(id, label) {
+  routeOf.set(hashOf(id), label);
+  let last = 0;
+  for (const at of [100, 500, 1000, 2000, 4000]) {
+    await wait(at - last);
+    last = at;
+    say(`  ${label} at ${at / 1000} s: ${await faceOf(id).catch((e) => `unread (${e.message})`)}`);
+  }
+}
+// A new Angie near V, waited for (the game's spawners answer later than world.spawn).
+async function newAngie(before, ms = 8000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const found = (await angiesNear()).filter((e) => e.type === 'NPCPuppet' && !before.has(hashOf(e.id)));
+    if (found.length) return found[0];
+    await wait(250);
+  }
+  return null;
+}
+const angieHashes = async () => new Set((await angiesNear()).map((e) => hashOf(e.id)));
+
+const routeRecord = () =>
+  step('R1: world.spawn by record', async () => {
+    const { id } = await world.spawn({ record: RECORD, ...(await inFront(2.5, -1.5)) });
+    await timeline(id, 'R1 record');
+    return 'read above';
+  });
+
+const routeTemplate = () =>
+  step('R2: world.spawn by template', async () => {
+    const { id } = await world.spawn({ template: TEMPLATE, appearance: APPEARANCE, npc: true, ...(await inFront(2.5, 1.5)) });
+    await timeline(id, 'R2 template');
+    return 'read above';
+  });
+
+const FIXED_BITS = (m) => Math.round(m * FIXED);
+const routePrevention = () =>
+  step('R3: the game\'s prevention spawner', async () => {
+    const before = await angieHashes();
+    const { position, yaw } = await inFront(3.5);
+    const half = ((yaw * Math.PI) / 180) / 2;
+    const spawner = await api.GameInstance.GetPreventionSpawnSystem(game.instance);
+    const ticket = await spawner.RequestUnitSpawn(RECORD, {
+      Position: { x: { Bits: FIXED_BITS(position.x) }, y: { Bits: FIXED_BITS(position.y) }, z: { Bits: FIXED_BITS(position.z) } },
+      Orientation: { i: 0, j: 0, k: Math.sin(half), r: Math.cos(half) },
+    });
+    say(`  R3 asked, ticket ${ticket}`);
+    const e = await newAngie(before);
+    if (!e) return 'no new Angie near V within 8 s: this spawner did not make her (or made her elsewhere)';
+    prevention.push(e.id);
+    say(`  R3: an Angie appeared ${e.distance.toFixed(1)} m from V`);
+    await timeline(e.id, 'R3 prevention');
+    return 'read above';
+  });
+
+const routeScene = () =>
+  step('R4: the scene\'s own spawn', async () => {
+    const before = await angieHashes();
+    await startScene('probe_spawned');
+    const e = await newAngie(before);
+    if (!e) return 'no new Angie near V within 8 s: the scene spawned no one';
+    say(`  R4: the scene's Angie appeared ${e.distance.toFixed(1)} m from V`);
+    await timeline(e.id, 'R4 scene');
+    return 'read above. The scene holds her 10 minutes: load a save to end it, rather than waiting';
+  });
+
+const readFaces = () =>
+  step('Read faces near V', async () => {
+    const people = (await world.near({ radius: 6 })).filter((e) => e.type === 'NPCPuppet');
+    if (!people.length) return 'no one within 6 m';
+    for (const e of people) {
+      const label = routeOf.get(hashOf(e.id)) ?? (/angie/i.test(e.appearance) ? 'an Angie (route not known)' : `the game's own (${e.appearance})`);
+      say(`  ${label}, ${e.distance.toFixed(1)} m: ${await faceOf(e.id).catch((err) => `unread (${err.message})`)}`);
+    }
+    return `${people.length} people read`;
+  });
+
 // ---- clean-up ---------------------------------------------------------------------
 
 const remove = () =>
   step('Remove Angie', async () => {
     let n = 0;
     for (const s of world.spawned()) if (await world.remove(s.id).catch(() => false)) n += 1;
+    if (prevention.length) {
+      const spawner = await api.GameInstance.GetPreventionSpawnSystem(game.instance);
+      for (const id of prevention.splice(0)) if (await spawner.RequestDespawn(id).then(() => true, () => false)) n += 1;
+    }
     actor = null;
-    return `${n} removed`;
+    return `${n} removed (the scene's own Angie stays until its scene ends: load a save)`;
   });
 
 const chosenLine = ui.text(`Line: ${lineLabel(0)}`, { tone: 'accent' });
@@ -418,7 +534,7 @@ ui.window({
   x: 40,
   y: 60,
   width: 640,
-  height: 860,
+  height: 940,
   closable: true,
   children: [
     status,
@@ -455,8 +571,12 @@ ui.window({
     ui.row(ui.button("A1: spawn REDnode's Angie (tagged)", spawnForScene), ui.button('A2: probe REDnode\'s Angie', probeFound), ui.button('A3: REDnode\'s Angie says her line', () => playScene('found'))),
     ui.text("B, the scene spawns its own Angie: its line and its end crash the game (2026-12-11); kept for the record.", { tone: 'dim' }),
     ui.row(ui.button('B probe (scene\'s own Angie)', probeSpawned, { variant: 'ghost' }), ui.button('B line (crashes)', () => playScene('spawned'), { variant: 'ghost' })),
+    ui.heading('8. Faces by spawn route'),
+    ui.text('Each route spawns Angie and reads her jaw over her first 4 s. Wait for one to finish before the next; R4 last.', { tone: 'dim' }),
+    ui.row(ui.button('R1: by record', routeRecord), ui.button('R2: by template', routeTemplate), ui.button("R3: game's spawner", routePrevention)),
+    ui.row(ui.button("R4: the scene's spawn", routeScene, { variant: 'ghost' }), ui.button('Read faces near V', readFaces)),
     ui.row(ui.button('Remove Angie', remove, { variant: 'ghost' })),
     log,
   ],
 });
-say('Speak spike 0.3.5 ready');
+say('Speak spike 0.4.0 ready');

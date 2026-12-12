@@ -3325,7 +3325,34 @@ So **every person REDnode spawns wears a strong open-mouthed expression**, not o
 
 Ruled out: REDnode's after-spawn steps (the record-id spawn got none), the game's `FacialReaction` anim feature (the reaction component's `ResetFacial(0)` and `TriggerFacialLookAtReaction` called on the woman left her jaw at 20°), and our scene. The game's scripts (2.51, decompiled with redscript-cli) apply no other face feature (`FacialReaction`, `Undead`, `ragdollState`, `SceneGameplayOverrides` are all the anim features they name), so the expression is set natively.
 
-Next (not started): find what native step the game's own spawns get and Codeware's `DynamicEntitySystem` spawns do not. Spawn the same record through other routes (the scene's own spawn, route B; the game's other spawners) and read the jaw, and compare the face component's state between a spawned person and a game person.
+Next: find what native step the game's own spawns get and Codeware's `DynamicEntitySystem` spawns do not, starting with the spawn-route comparison below.
+
+### #69: faces by spawn route (Speak spike 0.4.0, built 2026-12-11)
+
+Section 8 of the Speak spike spawns the same Angie by each route the game offers and reads her face with `world.bones` at 0.1, 0.5, 1, 2 and 4 s after she appears: the jaw (`mid_J_jaw_JNT`) and a lower lip (`l_J_mug_lip_dn_3_JNT`), in degrees from their bind pose. An open face reads about 20° and 53°; the game's people read under 1° and about 8°.
+
+| Route | How |
+|---|---|
+| R1 | `world.spawn` by record, as A1 (Codeware's `DynamicEntitySystem`) |
+| R2 | `world.spawn` by her entity template, `ep1\quest\minor_quests\mq306\characters\mq306_angie.ent`, with no record (`DynamicEntitySystem` too) |
+| R3 | The game's own native spawner, `PreventionSpawnSystem.RequestUnitSpawn` (the police system's; experimental: the police system is told of the unit) |
+| R4 | The scene's own spawn (B probe's scene, `spawnDespawn`). Last, since its line and end crashed before the actors were numbered as the game does; it holds her 10 minutes |
+
+**Read faces near V** reads every person within 6 m, the game's own people included, as the control. Stand-in check: scratchpad `s69b/face/run.mjs`.
+
+### #69: faces by spawn route: test
+
+Needs the scene spike's `zzz_rednode_s69.archive` and its `.xl` (in the game's `archive\pc\mod` since round 3) for R4 only.
+
+| Step | Do | Look |
+|---|---|---|
+| 1 | Load the save from before these tests. Switch on **Speak spike (#69)** 0.4.0, allow **bridge** and **archives** | |
+| 2 | **R1: by record**. Wait for the log's "read above" | Look: does her mouth open after she appears? |
+| 3 | **R2: by template** | Look: does her mouth open? |
+| 4 | **R3: game's spawner** | Look: does an Angie appear, and does her mouth open? |
+| 5 | Walk V up to one of the game's own people (within 2 m) and press **Read faces near V** | Claude reads the log |
+| 6 | **R4: the scene's spawn** | Look: does her mouth open? |
+| 7 | Load a save (ends R4's scene), then quit | Claude reads the logs |
 
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
