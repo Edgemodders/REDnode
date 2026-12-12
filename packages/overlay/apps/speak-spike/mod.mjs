@@ -433,6 +433,22 @@ const playTry = (n) =>
     const r = await scenes.play(`rednode_try_${n}`, { people: [actor.id], timeoutMs: 30000 });
     return r.ended ? `ended ${(r.ms / 1000).toFixed(1)} s after it was asked for: say which words you heard, and whether the subtitle and lips came` : `no end heard in ${(r.ms / 1000).toFixed(0)} s (${r.why})`;
   });
+// 0.4.6: REDnode 0.92.4's world.speak. Setup installs REDnode's speaking slots (restart the game after it);
+// Speak puts REDcode's made clip (V's line, on Judy's head) and EDGEquest_Q2's .wem of the same take into a
+// free slot, swaps it in and plays it on the Angie spawned by A1w.
+const MADE_SET = 'E:\\Modding\\Cyberpunk 2077\\Projects\\LipSyncProbe\\source\\archive\\lipsyncprobe\\lipsync\\en-us\\judy.anims';
+const MADE_WEM = 'E:\\Modding\\Cyberpunk 2077\\Projects\\EDGEquest_Q2\\source\\archive\\mod\\edgemodders\\eq_test\\vo\\v_eq_test_f_47d34481ec97e33c.wem';
+const speakSetup = () =>
+  step('world.speakSetup', async () => {
+    const r = await world.speakSetup({ slots: 4 });
+    return `${r.slots.length} slots installed (${r.slots.map((s) => s.hex).join(', ')}): quit and restart the game, then load a save`;
+  });
+const speakMade = () =>
+  step('world.speak', async () => {
+    if (!actor) throw new Error('spawn Angie first (A1w)');
+    const r = await world.speak(actor.id, { set: MADE_SET, clip: 'f_47D34481EC97E33C', wem: MADE_WEM, seconds: 3.6 });
+    return `slot ${r.slot}: swapped in ${r.swapMs} ms; ${r.ended ? `the scene ended ${(r.ms / 1000).toFixed(1)} s after it started` : 'no end heard'}: say whether she said "Home. Something feels different." with lips, and what the subtitle showed`;
+  });
 const workspotNow = () =>
   step('Workspot state', async () => {
     if (!actor) throw new Error('spawn Angie first');
@@ -650,6 +666,8 @@ ui.window({
     ui.row(ui.button('T13 a: her game line', () => playT13('a')), ui.button('T13 b: the made line', () => playT13('b'))),
     ui.text('Try ids (0.4.5): TRY 1 and TRY 2, before and after Claude swaps version 2 in.', { tone: 'accent' }),
     ui.row(ui.button('TRY 1', () => playTry(1)), ui.button('TRY 2', () => playTry(2))),
+    ui.text('world.speak (0.4.6, REDnode 0.92.4): Setup once, restart the game; then A1w and Speak.', { tone: 'accent' }),
+    ui.row(ui.button('Speak setup (then restart)', speakSetup, { variant: 'ghost' }), ui.button('Speak: the made line', speakMade)),
     ui.text("B, the scene spawns its own Angie: its line and its end crash the game (2026-12-11); kept for the record.", { tone: 'dim' }),
     ui.row(ui.button('B probe (scene\'s own Angie)', probeSpawned, { variant: 'ghost' }), ui.button('B line (crashes)', () => playScene('spawned'), { variant: 'ghost' })),
     ui.heading('8. Faces by spawn route'),
@@ -660,4 +678,4 @@ ui.window({
     log,
   ],
 });
-say('Speak spike 0.4.5 ready');
+say('Speak spike 0.4.6 ready');

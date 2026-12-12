@@ -790,6 +790,20 @@ function isPerson(options: SpawnOptions): boolean {
   return !!options.npc || (options.record ?? "").startsWith("Character.");
 }
 
+// Each person REDnode spawns carries a tag of its own (2026-12-12, #69), kept across respawns in its
+// options: a scene finds a person in the world by a tag, and world.speak's scenes find them by this one.
+const PERSON_TAG = "rednode_p_";
+function withPersonTag(options: SpawnOptions): SpawnOptions {
+  if (!isPerson(options) || (options.tags ?? []).some((t) => t.startsWith(PERSON_TAG))) return options;
+  const token = Array.from({ length: 4 }, () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, "0")).join("");
+  return { ...options, tags: [...(options.tags ?? []), `${PERSON_TAG}${token}`] };
+}
+
+/** The tag of its own a person spawned by this package carries, or undefined. @internal */
+export function personTagOf(id: EntityId | string): string | undefined {
+  return mine.get(idOf(id).hash)?.options.tags?.find((t) => t.startsWith(PERSON_TAG));
+}
+
 // Stand still and stay friendly to V: the calls H2c-a tried (AIHoldPositionCommand through
 // the AI controller, AIA_Friendly through the attitude agents).
 async function settlePerson(entity: GameRef, options: SpawnOptions): Promise<void> {
@@ -1078,6 +1092,7 @@ export const world = {
       throw new Error("world.spawn needs one of template, record and mesh");
     }
     listen();
+    options = withPersonTag(options);
     // #59: a person (or anything asked to) goes on the ground under the place given.
     if (options.ground ?? isPerson(options)) {
       const ground = await groundUnder(options.position);
@@ -1855,6 +1870,42 @@ export const world = {
   /** The entity with this ID, or null if it is not in the world. */
   async entity(id: EntityId | string): Promise<GameRef | null> {
     return (await api.$static("GameInstance", "FindEntityByID", game.instance, idOf(id))) as GameRef | null;
+  },
+
+  /**
+   * Installs REDnode's speaking slots into the game (experimental, #69): a few line ids registered
+   * once, each with a fixed voice file path, played through a quest phase. **Restart the game after
+   * it**: the game reads line ids only at its start. Needs the `bridge` and `archives` permissions.
+   * Then {@link world.speak} says made lines with no restart.
+   *
+   * @example
+   * ```ts
+   * const r = await world.speakSetup({ slots: 4 });
+   * console.log(`${r.slots.length} slots installed: restart the game`);
+   * ```
+   */
+  async speakSetup(options?: import("./speak.js").SpeakSetupOptions): Promise<import("./speak.js").SpeakSetupResult> {
+    return (await import("./speak.js")).speakSetup(options);
+  },
+
+  /**
+   * A person this package spawned says a made line, with voice, lips and subtitle, while a written
+   * workspot keeps their body (experimental, #69). The line is files on disk: a lip sync set with its
+   * clip (REDcode's `makeLine` writes one) and the voice as a `.wem` (EDGEwave makes them). REDnode puts
+   * them into a free slot, swaps it into the running game (about 110 ms) and plays it, answering when
+   * the line's scene has ended. Needs {@link world.speakSetup} once, and a game restart after it. The
+   * subtitle shows "…": a slot's text is fixed at the game's start.
+   *
+   * @example
+   * ```ts
+   * const { id } = await world.spawn({ record: "Character.mq306_angie", position, workspot });
+   * await world.useWorkspot(id);
+   * const r = await world.speak(id, { set: made.setFile, wem: made.wem, seconds: made.seconds });
+   * console.log(r.ended ? `spoken in slot ${r.slot}` : "no end heard");
+   * ```
+   */
+  async speak(person: EntityId | string, line: import("./speak.js").SpeakLine, options?: import("./speak.js").SpeakOptions): Promise<import("./speak.js").SpeakResult> {
+    return (await import("./speak.js")).speakLine(person, line, options);
   },
 
   /**

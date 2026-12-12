@@ -42,6 +42,7 @@ export { ink, InkMarkupError } from "./ink.js";
 export { quests, journal } from "./quests.js";
 export { scenes } from "./scenes.js";
 export type { ScenePlayOptions, ScenePlayResult } from "./scenes.js";
+export type { SpeakLine, SpeakOptions, SpeakResult, SpeakSetupOptions, SpeakSetupResult } from "./speak.js";
 export type { FactChange, JournalState, JournalEntry, JournalKind } from "./quests.js";
 export { quickhacks } from "./quickhacks.js";
 export { input } from "./input.js";

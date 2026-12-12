@@ -3470,6 +3470,25 @@ Filed on 2026-12-12: [EDGEquest #12](https://github.com/Edgemodders/EDGEquest/is
 
 **So the try-now path works:** a few ids registered once, each with a fixed voice file; a made line is tried by swapping its audio, its clip (under that id, on any head) and its scene in, with no restart. The subtitle text stays the one registered for the id. A line given a new id needs a restart before it speaks. The new frameworks ran this session with no fault seen.
 
+**`world.speak` (built 2026-12-12 in REDnode 0.92.4 at the owner's word, on TR1's results; not run in the game).** `packages/rednode/src/speak.ts`, as `world.speakSetup(options)` and `world.speak(person, line, options)`:
+
+| Part | What it does |
+|---|---|
+| `world.speakSetup({ slots = 4, from })` | Writes, on the player's PC through REDbridge, REDnode's speaking archive `zzz_rednode_speak.archive` with its `.xl` into the calling package's data folder, and installs both through `archives.reload`: a phase with one slot per id (FNV-1a 64 of `rednode_speak_<n>`, top bit clear; wait for `rednode_speak_<n>`, set it back, play `mod\rednode\speak\slot_<n>.scene`, set `<fact>_done`), a voice-over map giving each id the fixed paths `mod\rednode\speak\vo\slot_<n>_<f|m>.wem`, and a subtitle "…" per id. `from` names a game scene and a speaking character in it, whose facial idle and cinematic sets every slot scene copies (default Angie in `mq306_04b_angie_meeting`). Answers `restart: true`: the ids are read at the game's start |
+| `world.speak(person, { set, clip, wem, wemMale, seconds }, { slot, tag, holdMs, timeoutMs })` | Picks a slot not playing; writes the line's clip, renamed `f_<slot hex>` and alone, as the slot's set; copies the `.wem` to the slot's paths; writes the slot's scene (the person found by their tag, numbered 0, V 1, the facial idle, the line at 1000 ms, no body event, ended `holdMs` after the line); packs the whole archive and swaps it in; then `scenes.play` on the slot's fact. Writes and swaps one at a time. Refuses a person with no tag, a missing file, a set of several clips with no clip named, a slot still playing |
+| `world.spawn` | Every person it makes carries a tag of its own, `rednode_p_<16 hex>`, kept across respawns in its options; `world.speak` finds it (`personTagOf`) |
+
+Offline check (real REDbridge, the host's parts stood in): scratchpad `speak-check/check.mjs`, 18 of 18; writing and packing a slot took 87 ms. Speak spike 0.4.6 has **Speak setup (then restart)** and **Speak: the made line** (REDcode's clip of V's line on Judy's head and EDGEquest_Q2's `.wem` of the same take). Unverified: a slot scene with the generic actor name "Speaker", and a slot swap while another slot plays.
+
+**`world.speak`: test.** Before: with the game closed and the owner's go, Claude deploys REDnode 0.92.4 and Speak spike 0.4.6.
+
+| Step | Do | Look |
+|---|---|---|
+| 1 | Start the game, load a save. **Speak setup (then restart)** | The log lists 4 slots installed |
+| 2 | Quit and start the game again, then load a save | |
+| 3 | **Write and swap**, **A1w**, **Speak: the made line** | Look: does Angie say "Home. Something feels different." with lips, about a second after the press? The subtitle should show "…" |
+| 4 | **Speak: the made line** again (the next slot) | Look: the same again? |
+
 **Spikes before anyone builds on it:**
 
 | Spike | Question |
