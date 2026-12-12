@@ -3354,6 +3354,14 @@ Needs the scene spike's `zzz_rednode_s69.archive` and its `.xl` (in the game's `
 | 6 | **R4: the scene's spawn** | Look: does her mouth open? |
 | 7 | Load a save (ends R4's scene), then quit | Claude reads the logs |
 
+### #69: faces by spawn route: results (2026-12-11, dev PC, game 2.51)
+
+Every route opened her mouth: R1, R2 and R3 read 0° at 0.1 s (her face not yet at full detail, LOD 2), then jaw 20.0° and lower lip 53° to 62° from 0.5 s; R4, the scene's own Angie, 20.0° and about 37° from the start. The owner saw R3's and R4's Angie appear with a closed mouth that then opened. **Read faces near V** gave the answer: two game men read 0.0° and 0.7°, but a game woman (`citizen__workout_wa_jock_wa_04`) read 20.0° and 54.6°, and another (`queen_of_the_stoop_wa_04`) 20.0°. The open jaw is every woman's on this install, not the spawn's.
+
+The cause: `edgefab_ls2_shapes.archive` in the game's `archive\pc\mod` (since 2026-11-20), REDcode's lip sync test LS2, which replaces `base\animations\facial\_facial_graphs\woman_average_sermo.animgraph`, the women's face graph, with a copy holding 13 hand-made mouth shapes (REDcode docs/testing.md, LS2; its docs/design/lipsync.md says to remove it once LS2 has run, or before playing normally). Men use another graph. The copy was made from game 2.5's graph; whether it is broken on 2.51 or holds its shapes open on any version is unverified. Found by matching the file tables of the 39 archives in `archive\pc\mod` against the path hashes the women's entities use (scratchpad `s69b/face/mods.cjs`).
+
+So every lip test with Angie since 2026-11-20 ran on a held-open face: round 1 and 2's "no lips" and round 3's "lips under an open jaw" must be run again without the archive.
+
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
 Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read beside 2.5's (the 2.5 exe kept in `Cyberpunk 2077.bak`) for every place REDnode finds by pattern or by RED4ext's address hash. The helpers are in this session's scratchpad (`g251/`: `pe.py`, `dis.sh` through cdbX64 `-z`, `xref.py`, `calls.py`, `path.py`, `strref.py`, `hashes.py`, `syms.py`); no game code is kept. The address lists the game ships (`bin\x64\cyberpunk2077_addresses.json`) give offsets from the code section, which starts at +0x1000.
