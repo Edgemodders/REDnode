@@ -3151,6 +3151,42 @@ No faults (the three swaps of the written workspot, 0 faults each); the game qui
 
 **What it answers for #69:** a spawned person can say one of the game's own voiced lines, positioned in the world, while she plays a written workspot, through a clip change and while she walks, and it can be stopped part way. Lip sync and subtitles do not come with the dialog line event, and a start part way in does not work through it. The lips need the face's own clip played apart from the body (the spike's notes: no script call found; REDcode's LS1 archive and the face graph's inputs are the lead), for a second round.
 
+### #69 round 2: the lips (Speak spike 0.2.0, built 2026-12-11)
+
+Asked for by the owner on 2026-12-11 ("the lip speaking is a much needed behavior"): can a spawned person's lips move with one of the game's own lines? Read first, then built as four tries in one session.
+
+| Found | Where |
+|---|---|
+| A game bark moved a spawned NPC's lips outside a scene (REDcode's LS1, 2026-11-20), so the game's lip sync runs on spawned people for voice set lines | REDcode docs/research/lipsync.md, "Live lip sync" |
+| A scene line's lip sync is looked up through `animLipsyncMapping` by the scene's path and the actor's voice tag (`sceneEntries[].actorVoiceTags`, `animSets`); a scene gives each actor a lip sync set (`scnActorDef.lipsyncAnimSet`) and each screenplay line its clip (`maleLipsyncAnimationName`, `femaleLipsyncAnimationName`). Angie spawned outside a scene has neither a scene nor a voice tag (`Character.mq306_angie.voiceTag` is None) | the game's type dump |
+| Her lip sync set (`base\localization\en-us\lipsync\ep1\quest\minor_quests\mq306\scenes\mq306_04b_angie_meeting\angelica_whelan.anims`) holds 9 clips named `f_<line id>`, additive (`AdditiveFromRefPose`) on her head rig (`h0_019_wa_c__young_skeleton.rig`) | read with REDbridge from 2.51 |
+| A workspot can play a face clip: `animAnimEvent_WorkspotPlayFacialAnim(facialAnimName)` in a body clip's events. In 2.51 an animation graph node (`+0x89cb40`) takes the newest such event's name (event +0x40) into its own field (+0x120), and the next step (`+0x89cc40`) looks that name up among the node's animation sets (+0x78) and plays it. Unverified: whether a written workspot's sets reach those | static reading of 2.51 |
+| Subtitles come from the UI blackboard: the subtitle controller listens on `UIGameData.ShowDialogLine` (a Variant of `array<scnDialogLineData>`: id, text, type, speaker, speakerName, duration) and hides by id on `HideDialogLine` | the game's scripts (2.31 decompiled; the 2.51 blob has the same names) |
+| REDcode's LS1 drove a jaw through an anim feature into a changed face graph (about 50 ms a change) | the fallback for made lines (route A there) |
+
+The tries, each a button in section 6 of Speak spike 0.2.0 (`api`, `world`, `tweakdb`, `kernel.bridge`; no REDnode change):
+
+| Try | What it does |
+|---|---|
+| A | `tweakdb.set("Character.mq306_angie.voiceTag", "angelica_whelan")`, then spawn her again and say the line |
+| B | Extracts the arms-crossed set through REDbridge, renames its idle `speak69_talk`, gives it a `WorkspotPlayFacialAnim` event at frame 0 naming the chosen line's clip, writes it as `rednode\workspots\speak_spike\speak69_face.anims` into `writeWorkspot`'s own folder (packed with it), and writes the workspot with that clip (`talk`) and her lip sync set (as a clip, `lips`, so it is in the workspot's animation setup). **B: talk** jumps to `talk` and says the line |
+| C | Jumps to `lips`, her face clip as a body clip, and says the line (a long shot) |
+| D | Says the line and shows its subtitle through `ShowDialogLine`, hidden after the line's length |
+
+### #69 round 2: test
+
+Needs REDnode 0.92.1 on game 2.51 and Speak spike 0.2.0 with **bridge** and **archives** allowed. A save outdoors, sound on, subtitles on in the game's settings. Watch her face closely for each try.
+
+| Step | Do | Look |
+|---|---|---|
+| 1 | **Write and swap**, **Spawn Angie**, **Play**, then **Say the line** | As round 1: arms crossed, the voice, no lips (the control) |
+| 2 | **A: give her her voice tag**, then **Spawn Angie**, **Play**, **Say the line** | Do her lips move with the voice now? |
+| 3 | **B: write with the face clip**, then **Spawn Angie**, **Play**, **B: talk with the face clip** | Do her lips move with the voice? Does her body stay arms crossed? |
+| 4 | **C: the face clip as a workspot clip** | What do her face and body do? |
+| 5 | **D: say it with a subtitle** | Does "There you are." show as a subtitle, under her name? |
+| 6 | Choose the last line (9.67 s), then **B: write with the face clip** again, **Spawn Angie**, **Play**, **B: talk with the face clip** | If step 3 moved the lips: do they follow the longer line? |
+| 7 | **Remove Angie** | She is gone |
+
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
 Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read beside 2.5's (the 2.5 exe kept in `Cyberpunk 2077.bak`) for every place REDnode finds by pattern or by RED4ext's address hash. The helpers are in this session's scratchpad (`g251/`: `pe.py`, `dis.sh` through cdbX64 `-z`, `xref.py`, `calls.py`, `path.py`, `strref.py`, `hashes.py`, `syms.py`); no game code is kept. The address lists the game ships (`bin\x64\cyberpunk2077_addresses.json`) give offsets from the code section, which starts at +0x1000.

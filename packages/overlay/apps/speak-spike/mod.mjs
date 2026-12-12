@@ -19,7 +19,7 @@
 // no call in the game's script API that this spike could find; it needs REDcode's LS1 archive (the
 // face graph's inputs) and is for a second round if step 2 here gives the voice without the lips.
 
-import { api, game, ui, world } from 'rednode';
+import { api, game, kernel, pkg, tweakdb, ui, world } from 'rednode';
 
 const RECORD = 'Character.mq306_angie';
 const FEMALE_RIG = 'base\\characters\\base_entities\\woman_base\\woman_base.rig';
@@ -43,6 +43,21 @@ const LINES = [
   ['2DA354B50B555000', 9.67],
 ];
 const CONTEXTS = ['Vo_Context_Quest', 'Vo_Context_Community', 'Default_Vo_Context'];
+
+// Round 2 (0.2.0, 2026-12-11): the lips. Round 1 heard the voice with no lip sync and no subtitles.
+// Lip sync for a scene line is looked up through the lip sync map by scene and the actor's voice
+// tag, and Angie spawned outside a scene has neither. Four tries:
+//   A her record's voice tag set to hers (TweakDB, through TweakXL), then spawned again;
+//   B a written clip whose animation carries the game's animAnimEvent_WorkspotPlayFacialAnim event
+//     naming the line's face clip, with her lip sync set added to the workspot (the face graph takes
+//     the newest such event's name and plays that animation; static reading of 2.51, +0x89cb40);
+//   C the line's face clip itself as a workspot clip (a long shot: it is additive, on the head rig);
+//   D the subtitle, through the UI blackboard's ShowDialogLine, as the game's subtitles read it.
+const VOICE_TAG = 'angelica_whelan';
+const LIPSYNC = 'base\\localization\\en-us\\lipsync\\ep1\\quest\\minor_quests\\mq306\\scenes\\mq306_04b_angie_meeting\\angelica_whelan.anims';
+const BASE_IDLE = 'stand__arms_crossed_front__01';
+const TALK_ANIM = 'speak69_talk';
+const FACE_SET = 'rednode\\workspots\\speak_spike\\speak69_face.anims'; // written into writeWorkspot's own folder, packed with it
 
 let line = 0;
 let context = CONTEXTS[0];
@@ -225,6 +240,92 @@ const speakThenStop = () =>
     return 'line queued, stop queued 1 s later: say whether it was cut there';
   });
 
+// ---- 6. The lips, round 2 ---------------------------------------------------------
+
+const giveVoiceTag = () =>
+  step('A: give her her voice tag', async () => {
+    const ok = await tweakdb.set(`${RECORD}.voiceTag`, VOICE_TAG);
+    if (!ok) throw new Error('TweakXL did not take it');
+    return `${RECORD}.voiceTag is now ${VOICE_TAG} (undone when this app stops): press Spawn Angie and Play again, then Say the line, and say whether her lips move`;
+  });
+
+const cn = (v) => ({ $type: 'CName', $storage: 'string', $value: v });
+
+// B: a copy of the arms-crossed set whose idle, renamed, carries the face event at its first
+// frame, written where writeWorkspot packs from; then the workspot with that clip and the lip
+// sync set (as a clip, so the set is in the workspot's animation setup).
+const writeFace = () =>
+  step('B: write with the face clip', async () => {
+    const lip = `f_${LINES[line][0]}`;
+    const bridge = await kernel.bridge();
+    const work = `${pkg.dataDir}\\workspots`;
+    await bridge.call('archive.extract', { path: CROSSED, outFile: `${work}\\face-source.anims` });
+    const { json } = await bridge.call('cr2w.fileToJson', { file: `${work}\\face-source.anims` });
+    const doc = JSON.parse(json);
+    const ids = [...json.matchAll(/"HandleId": ?"(\d+)"/g)].map((m) => Number(m[1]));
+    let handle = Math.max(...ids);
+    const entry = doc.Data.RootChunk.animations.map((a) => a.Data).find((e) => e.animation?.Data?.name?.$value === BASE_IDLE);
+    if (!entry) throw new Error(`${BASE_IDLE} is not in the arms-crossed set`);
+    entry.animation.Data.name = cn(TALK_ANIM);
+    entry.events = {
+      HandleId: String(++handle),
+      Data: {
+        $type: 'animEventsContainer',
+        events: [{ HandleId: String(++handle), Data: { $type: 'animAnimEvent_WorkspotPlayFacialAnim', eventName: cn('speak69_face'), startFrame: 0, durationInFrames: 0, facialAnimName: cn(lip) } }],
+      },
+    };
+    await bridge.call('cr2w.fromJson', { outFile: `${work}\\archive\\${FACE_SET}`, json: JSON.stringify(doc) });
+    workspot = await world.writeWorkspot('speak69', {
+      clips: [...CLIPS, { set: FACE_SET, anim: TALK_ANIM, name: 'talk' }, { set: LIPSYNC, anim: lip, name: 'lips' }],
+      rig: FEMALE_RIG,
+    });
+    say(`  ${workspot.path}: ${workspot.entries.map((e) => `${e.name} ${e.entry}`).join(', ')}; the face event names ${lip}`);
+    return `${workspot.swap ? `swapped via ${workspot.swap.via}` : 'not swapped'}: press Spawn Angie and Play, then B: talk with the face clip`;
+  });
+
+const talkFace = () =>
+  step('B: talk with the face clip', async () => {
+    if (!actor) throw new Error('Spawn Angie first');
+    const jumped = await world.jumpWorkspot(actor.id, 'talk');
+    if (!jumped) throw new Error('not in the workspot: press Play first');
+    await sendLine();
+    return `jumped to the clip with the face event, line queued (f_${hex()}): say whether her lips move with the voice`;
+  });
+
+const playLipClip = () =>
+  step('C: the face clip as a workspot clip', async () => {
+    if (!actor) throw new Error('Spawn Angie first');
+    const jumped = await world.jumpWorkspot(actor.id, 'lips');
+    if (!jumped) throw new Error('not in the workspot (press Play), or no lips clip (press B: write with the face clip)');
+    await sendLine();
+    return 'jumped to the line\'s face clip as a body clip, line queued: say what her face and body do';
+  });
+
+// D: the subtitle, through the UI blackboard the game's subtitles listen to.
+async function uiBoard() {
+  const defs = await api.GetAllBlackboardDefs();
+  const ui = await defs.$get('UIGameData');
+  const bb = await (await api.GameInstance.GetBlackboardSystem(game.instance)).Get(ui);
+  return { bb, ui };
+}
+const showSubtitle = () =>
+  step('D: say it with a subtitle', async () => {
+    const e = await person();
+    const { bb, ui: defs } = await uiBoard();
+    const text = LINES[line][2] ? LINES[line][2].replace(/^"|"$/g, '') : `(line f_${hex()})`;
+    const data = { id: stringId(), text, type: 'Regular', speaker: e, speakerName: 'Angie', isPersistent: false, duration: LINES[line][1] };
+    await sendLine();
+    await bb.SetVariant(await defs.$get('ShowDialogLine'), { $type: 'array:scnDialogLineData', value: [data] }, true);
+    setTimeout(async () => {
+      try {
+        await bb.SetVariant(await defs.$get('HideDialogLine'), { $type: 'array:CRUID', value: [stringId()] }, true);
+      } catch (err) {
+        say(`  D: hiding the subtitle failed: ${err.message}`);
+      }
+    }, LINES[line][1] * 1000 + 300);
+    return `line queued and its subtitle shown for ${LINES[line][1]} s: say whether "${text}" shows under her name`;
+  });
+
 // ---- clean-up ---------------------------------------------------------------------
 
 const remove = () =>
@@ -267,8 +368,13 @@ ui.window({
     ui.text('Say the line again and walk round her, or turn away: does the voice come from her?', { tone: 'dim' }),
     ui.heading('5. Stop and seek'),
     ui.row(ui.button('Stop the line', stopLine), ui.button('Say it, stop at 1 s', speakThenStop, { variant: 'ghost' }), ui.button('Say it from 1 s', () => speak('Say it from 1 s', { seek: 1 }), { variant: 'ghost' })),
+    ui.heading('6. The lips, round 2'),
+    ui.text('A, then Spawn and Play again and Say the line. B writes a third clip; then Spawn, Play and B: talk. C needs B first. D needs Angie.', { tone: 'dim' }),
+    ui.row(ui.button('A: give her her voice tag', giveVoiceTag), ui.button('B: write with the face clip', writeFace, { variant: 'ghost' })),
+    ui.row(ui.button('B: talk with the face clip', talkFace), ui.button('C: the face clip as a workspot clip', playLipClip, { variant: 'ghost' })),
+    ui.row(ui.button('D: say it with a subtitle', showSubtitle, { variant: 'ghost' })),
     ui.row(ui.button('Remove Angie', remove, { variant: 'ghost' })),
     log,
   ],
 });
-say('Speak spike 0.1.1 ready');
+say('Speak spike 0.2.0 ready');
