@@ -3417,6 +3417,8 @@ The owner's direction (2026-12-12): EDGEdirector and EDGEquest define their scen
 | REDcode | Made lines (below) |
 | REDnode | The runtime: `world.spawn` with tags (built); starting a scene by its fact and telling when it ends; **refusing to start a scene whose tagged people are not in the world**, since that crashes the game; the swap while authoring (built) |
 
+Filed on 2026-12-12: [EDGEquest #12](https://github.com/Edgemodders/EDGEquest/issues/12) (the scene writer) and [EDGEdirector #4](https://github.com/Edgemodders/EDGEdirector/issues/4) (lines on its timeline, baked, swapped on edit).
+
 **Spikes before anyone builds on it:**
 
 | Spike | Question |
