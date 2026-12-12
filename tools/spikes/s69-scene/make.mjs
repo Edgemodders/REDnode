@@ -74,6 +74,7 @@ const HOLD_MS = 600000;
 const PROBE_FOUND_MS = 5000;
 const LIPSYNC = "base\\localization\\en-us\\lipsync\\ep1\\quest\\minor_quests\\mq306\\scenes\\mq306_04b_angie_meeting\\angelica_whelan.anims";
 const TAG = "rednode_s69_angie";
+const MEETING = "ep1\\quest\\minor_quests\\mq306\\scenes\\mq306_04b_angie_meeting.scene";
 const SPOT = "rednode_s69_spot"; // scene B's local marker for its own Angie
 const VARIANTS = ["probe_spawned", "probe_found", "spawned", "found"];
 const FILES = {
@@ -165,7 +166,7 @@ class Instances {
 // A variant: "found" or "spawned", with her line, or "probe_found" or "probe_spawned", the same scene with no
 // event at all, so an actor the scene could not get crashes nothing (a line whose speaker is missing does:
 // the second run, 2026-12-11).
-async function writeScene(inst, variant) {
+async function writeScene(inst, variant, cinematic) {
   const found = variant.endsWith("found");
   const probe = variant.startsWith("probe");
   const lineEvent = stableId(`${variant}/line`);
@@ -174,6 +175,8 @@ async function writeScene(inst, variant) {
     actorName: "Angie",
     voicetagId: { $type: "scnVoicetagId", id: ANGIE_VOICE_TAG },
     lipsyncAnimSet: { $type: "scnLipsyncAnimSetSRRefId", id: 0 },
+    // Her cinematic animation sets, as her actor in the game's meeting scene lists them (none crashed every scene's end).
+    bodyCinematicAnimSets: cinematic.map((_, i) => ({ $type: "scnCinematicAnimSetSRRefId", id: i })),
     specCharacterRecordId: tweakId(ANGIE_RECORD),
     acquisitionPlan: found ? "findInWorld" : "spawnDespawn",
     findActorInWorldParams: { $type: "scnFindEntityInWorldParams", actorRef: entityRef({ type: "Tag", names: [cname(TAG)] }), forceMaxVisibility: 0 },
@@ -249,6 +252,7 @@ async function writeScene(inst, variant) {
   });
   const refs = await inst.make("scnSRRefCollection", {
     lipsyncAnimSets: [{ $type: "scnLipsyncAnimSetSRRef", asyncRefLipsyncAnimSet: resource(LIPSYNC, "Soft"), lipsyncAnimSet: resource("") }],
+    cinematicAnimSets: cinematic,
   });
   return inst.make("scnSceneResource", {
     cookingPlatform: "PLATFORM_PC",
@@ -346,7 +350,16 @@ try {
     await bridge.call("cr2w.fromJson", { outFile, json: JSON.stringify(cr2wJson(root)) });
     console.log(`wrote ${rel}`);
   };
-  for (const variant of VARIANTS) await write(FILES[variant], await writeScene(inst, variant));
+  // Angie's actor in the game's meeting scene, read on this PC: her cinematic animation sets, copied as
+  // they are (every scene whose actor listed none crashed at its end, releasing an entry with no id).
+  const meeting = path.join(out, "mq306_04b_angie_meeting.scene");
+  await bridge.call("archive.extract", { path: MEETING, outFile: meeting });
+  const mj = await bridge.call("cr2w.fileToJson", { file: meeting });
+  const md = JSON.parse(typeof mj === "string" ? mj : mj.json).Data.RootChunk;
+  const angie = md.actors.find((a) => a.actorName === "Angie");
+  const cinematic = angie.bodyCinematicAnimSets.map((r) => md.resouresReferences.cinematicAnimSets[r.id]);
+  console.log(`her cinematic sets: ${cinematic.map((c) => c.asyncAnimSet.DepotPath.$value.split("\\").pop()).join(", ")}`);
+  for (const variant of VARIANTS) await write(FILES[variant], await writeScene(inst, variant, cinematic));
   await write(FILES.phase, await writePhase(inst));
   const r = await bridge.call("project.pack", { dir: tree, outDir: packed, modName: "zzz_rednode_s69" });
   const archive = r.archive ?? r.path ?? JSON.stringify(r);
