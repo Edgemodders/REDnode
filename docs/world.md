@@ -3362,6 +3362,19 @@ The cause: `edgefab_ls2_shapes.archive` in the game's `archive\pc\mod` (since 20
 
 So every lip test with Angie since 2026-11-20 ran on a held-open face: round 1 and 2's "no lips" and round 3's "lips under an open jaw" must be run again without the archive.
 
+### #69 round 3: passed (2026-12-12, dev PC, game 2.51)
+
+With the game closed, REDcode's test archives that replace game files were taken out of `archive\pc\mod` at the owner's OK (moved, not deleted, to `E:\Modding\Cyberpunk 2077\Projects\Removed from game\2026-12-11\`): `edgefab_ls2_shapes`, `REDcode_Tests` (the sound index and two sound paks, from 2.5) and `PhoneProbe`, and `AnimProbeD` switched off in EDGEdeck (its deploy put back an older hand-placed copy, moved out too). Then, on the save from before the tests, Speak spike 0.4.0 and the scene spike's twelfth build:
+
+| Step | Result |
+|---|---|
+| **R1: by record**, then **Read faces near V** | Her mouth stayed closed (the owner). Jaw 0.0° and lower lip 0.0 to 0.2° from 0.5 s to 4 s at full detail; a later read at 0.4 m, jaw 0.2° and lower lip 17°, her own idle face |
+| **A1**, **A2**, wait, **A3** | **Her lips moved with the line**, and she crossed her arms (the twelfth build's body idle). The log: the probe found REDnode's Angie in the scene, the line scene started; no crash |
+
+**#69 round 3 passed: a person REDnode spawns speaks one of the game's lines, with voice, lips and subtitle, through a scene of our own that finds her by an entity tag.** What it took: actors numbered as the game's scenes number them (the scene's own actors from 0, V after them), her lip sync set listed in the scene (no lip sync map entry needed), her facial idle from the game's meeting scene, and a face graph no mod replaces. Round 1 and 2's routes (the face graph without a scene) were never tried on a clean face and stay untested; the scene route is the one to build on.
+
+Still open for a call: a scene for any line (the generator writes one per line today), the body held in a written workspot while she speaks (#69's ask), the 10-minute hold and the other guesses still in the build (no-owner value, spawn settings, `keepAlive`, her cinematic sets), and a scene's own spawn (route B), which is never linked to its actor slot.
+
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
 Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read beside 2.5's (the 2.5 exe kept in `Cyberpunk 2077.bak`) for every place REDnode finds by pattern or by RED4ext's address hash. The helpers are in this session's scratchpad (`g251/`: `pe.py`, `dis.sh` through cdbX64 `-z`, `xref.py`, `calls.py`, `path.py`, `strref.py`, `hashes.py`, `syms.py`); no game code is kept. The address lists the game ships (`bin\x64\cyberpunk2077_addresses.json`) give offsets from the code section, which starts at +0x1000.
