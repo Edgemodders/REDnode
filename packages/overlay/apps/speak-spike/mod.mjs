@@ -22,6 +22,7 @@
 import { api, game, ui, world } from 'rednode';
 
 const RECORD = 'Character.mq306_angie';
+const FEMALE_RIG = 'base\\characters\\base_entities\\woman_base\\woman_base.rig';
 const CROSSED = 'base\\animations\\npc\\generic_characters\\female_average\\interactive_scene\\generic_female_average__stand__arms_crossed_front__01.anims';
 const CLIPS = [
   { set: CROSSED, anim: 'stand__arms_crossed_front__01', name: 'idle' },
@@ -105,7 +106,9 @@ const lineLabel = (i) => `f_${LINES[i][0]} (${LINES[i][1]} s)${LINES[i][2] ? ` $
 
 const write = () =>
   step('world.writeWorkspot', async () => {
-    workspot = await world.writeWorkspot('speak69', { clips: CLIPS });
+    // Angie is a woman: her clips need the female rig (writeWorkspot's default is the male one,
+    // which left her in a T pose and then her own idle in 0.1.0's first run, 2026-12-11).
+    workspot = await world.writeWorkspot('speak69', { clips: CLIPS, rig: FEMALE_RIG });
     say(`  ${workspot.path}: ${workspot.entries.map((e) => `${e.name} ${e.entry}`).join(', ')}`);
     return workspot.swap ? `swapped via ${workspot.swap.via}` : 'not swapped';
   });

@@ -3108,14 +3108,14 @@ Line used: Angie's "There you are." (`0x2CE9C077837E0000`, decimal 3236329426782
 
 | Part | What |
 |---|---|
-| Sample **Speak spike** (`packages/overlay/apps/speak-spike` 0.1.0) | `api` and `world` only, no REDnode change; needs REDnode 0.88.0. Not in the player zip |
+| Sample **Speak spike** (`packages/overlay/apps/speak-spike` 0.1.1) | `api` and `world` only, no REDnode change; needs REDnode 0.88.0. Not in the player zip |
 | Stand-in check | Scratchpad `s69/stand/check.mjs`, 18 checks (every button, the event's fields, the CRUID as a decimal string, the walk's place) |
 
 Found on the way: on 2026-12-08 every REDbridge started before game 2.51 rewrote the archives read wrong files ("is not a CR2W file", "Unpacked size 0"); a REDbridge started after the update read them right (REDbridge 0.23.0, 592,108 files). Restart VS Code, or the tool that runs a bridge, after a game update.
 
 ### #69: test
 
-Needs game 2.51 support in RED4ext, redscript and Codeware, REDnode on 2.51, and Speak spike 0.1.0 with its **bridge** and **archives** permissions allowed. Load a save outdoors, somewhere quiet. Sound on.
+Needs game 2.51 support in RED4ext, redscript and Codeware, REDnode on 2.51, and Speak spike 0.1.1 with its **bridge** and **archives** permissions allowed. Load a save outdoors, somewhere quiet. Sound on.
 
 | Step | Do | Expect |
 |---|---|---|
