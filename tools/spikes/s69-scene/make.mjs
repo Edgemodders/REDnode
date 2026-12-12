@@ -60,10 +60,15 @@ const ANGIE_APPEARANCE = "woman_average__mq306__angie_default"; // as REDnode's 
 const CROSSED_SET = "base\\animations\\npc\\generic_characters\\female_average\\interactive_scene\\generic_female_average__stand__arms_crossed_front__01.anims";
 const BODY_IDLE = "stand__arms_crossed_front__01";
 const ANGIE_VOICE_TAG = "2918415133783777280"; // her voice tag id, as her scenes and the lip sync map give it
-const LINE_RUID = "3236329426782126080"; // "There you are." (0x2CE9C077837E0000)
-const LINE_HEX = "2CE9C077837E0000";
-const LINE_TEXT = "There you are.";
-const LINE_MS = 1620;
+// Her line: "There you are." by default. The thirteenth build (2026-12-12) takes --line <hex> --ms <length> to
+// write another of her meeting lines into the same scene, swapped into the running game, to see whether the
+// game reads a swapped scene again (a scene written per line would then give lips to any line).
+const LINE_HEX = opt("--line", "2CE9C077837E0000");
+const LINE_RUID = BigInt(`0x${LINE_HEX}`).toString();
+let LINE_TEXT = "There you are."; // read from the meeting scene's own text store below for another line
+const LINE_MS = Number(opt("--ms", "1620"));
+// --no-body-idle leaves out the arms-crossed body idle, to see whether a workspot drives her body under the scene.
+const BODY_IDLE_ON = !args.includes("--no-body-idle");
 // When her line starts in the scene, in ms. A scene's own spawn takes 3 to 4 s (probe B, 2026-12-11), and a
 // line whose speaker is not there yet crashes the game (the fifth run, with the line at 0.5 s).
 const LINE_START = 5000;
@@ -242,7 +247,7 @@ async function writeScene(inst, variant, cinematic, facialIdle) {
     // A body idle too (the arms-crossed stand): with the face idle alone her jaw still hung open in the
     // twelfth run, the body left in its rig's rest pose. The shape is the game's own body idle events'
     // (q001's scenes): the idle and its additive on "body", no facial transition.
-    handle({
+    ...(BODY_IDLE_ON ? [handle({
       ...adopt(facialIdle),
       id: { $type: "scnSceneEventId", id: stableId(`${variant}/body`) },
       performer: { $type: "scnPerformerId", id: ANGIE * 256 + 1 },
@@ -256,7 +261,7 @@ async function writeScene(inst, variant, cinematic, facialIdle) {
         toIdleFemale: cname("None"), toIdleMale: cname("None"), toIdleNeckWeight: 0, toIdleWeight: 1,
         transitionDuration: 0, transitionType: "Fast",
       },
-    }),
+    })] : []),
     handle({
       $type: "scnDialogLineEvent",
       additionalSpeakers: { $type: "scnAdditionalSpeakers", executionTag: 0, role: "Full", speakers: [] },
@@ -407,6 +412,15 @@ try {
   const facialIdle = md.sceneGraph.Data.graph.flatMap((n) => n.Data.events ?? []).map((e) => e.Data)
     .find((e) => e.$type === "scnChangeIdleAnimEvent" && e.performer?.id === 257 && e.actorComponent?.$value === "head");
   if (!facialIdle) throw new Error("no facial idle for Angie in the meeting scene");
+  if (LINE_HEX !== "2CE9C077837E0000") {
+    const ls = md.locStore?.Data ?? md.locStore;
+    const ofLine = (ls?.vdEntries ?? []).filter((d) => d.locstringId?.ruid === LINE_RUID);
+    const desc = ofLine.find((d) => String(d.localeId) === "en_us") ?? ofLine.find((d) => String(d.localeId) === "db_db");
+    const pay = desc && (ls?.vpEntries ?? []).find((v) => v.variantId?.ruid === desc.variantId?.ruid);
+    if (!pay) throw new Error(`no English text for line ${LINE_HEX} in the meeting scene`);
+    LINE_TEXT = pay.content;
+  }
+  console.log(`her line: ${LINE_HEX} (${LINE_MS} ms) "${LINE_TEXT}"; body idle ${BODY_IDLE_ON ? "on" : "off"}`);
   console.log(`her facial idle: ${facialIdle.bakedFacialTransition?.toIdleFemale?.$value} (${facialIdle.bakedFacialTransition?.facialKey_Female?.$value})`);
   console.log(`her cinematic sets: ${cinematic.map((c) => c.asyncAnimSet.DepotPath.$value.split("\\").pop()).join(", ")}`);
   for (const variant of VARIANTS) await write(FILES[variant], await writeScene(inst, variant, cinematic, facialIdle));
