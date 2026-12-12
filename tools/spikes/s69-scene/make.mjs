@@ -68,6 +68,10 @@ const LINE_START = 5000;
 // ended, the game crashed despawning her (the third to sixth runs, 2026-12-11; the spawn's id was never
 // recorded). The lips are the question; the end of a scene is set aside.
 const HOLD_MS = 600000;
+// Probe A lasts 5 s: a person is in one scene at a time, so a probe holding REDnode's Angie for 10 minutes
+// kept the scene with her line from getting her (the ninth run crashed at its line). A scene that found her
+// in the world has no spawn of its own to despawn at its end.
+const PROBE_FOUND_MS = 5000;
 const LIPSYNC = "base\\localization\\en-us\\lipsync\\ep1\\quest\\minor_quests\\mq306\\scenes\\mq306_04b_angie_meeting\\angelica_whelan.anims";
 const TAG = "rednode_s69_angie";
 const SPOT = "rednode_s69_spot"; // scene B's local marker for its own Angie
@@ -218,7 +222,7 @@ async function writeScene(inst, variant) {
       screenplayLineId: { $type: "scnscreenplayItemId", id: 1 }, startTime: LINE_START, type: "0", visualStyle: "regular",
       voParams: { $type: "scnDialogLineVoParams", alwaysUseBrainGender: 0, customVoEvent: cname(""), disableHeadMovement: 0, ignoreSpeakerIncapacitation: 0, isHolocallSpeaker: 0, voContext: "Vo_Context_Quest", voExpression: "Vo_Expression_Spoken" },
     })],
-    ffStrategy: "automatic", isFocusClue: 0, nodeId: nodeId(3), sectionDuration: { $type: "scnSceneTime", stu: (probe ? 0 : LINE_START + LINE_MS) + HOLD_MS },
+    ffStrategy: "automatic", isFocusClue: 0, nodeId: nodeId(3), sectionDuration: { $type: "scnSceneTime", stu: variant === "probe_found" ? PROBE_FOUND_MS : (probe ? 0 : LINE_START + LINE_MS) + HOLD_MS },
   });
   const graph = [
     handle({ ...start, outputSockets: [outSocket(0, 0, [{ id: 3, ordinal: 0 }])] }),

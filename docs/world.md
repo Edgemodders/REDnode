@@ -3286,6 +3286,8 @@ Before: with the game closed, Claude copies `zzz_rednode_s69.archive` and `zzz_r
 
 **Seventh and eighth runs (2026-12-11, seventh build):** probe B, then B with her line: the line scene's own Angie **was spawned** and seen about 4 s after the scene started, and the game crashed at the speaker lookup when her line began at 5 s. So a scene's own spawn appears in the world (and `IsEntityInScene` is true for it) but is never linked to its actor slot: the same unrecorded id as the crash at the scene's end. Route B is set aside. In the eighth run B's buttons were pressed after A's spawn by mistake (B's row sat above A's), so route A is still untried; Speak spike 0.3.4 puts A first, numbered (A1 spawn, A2 probe, A3 her line), and marks B's as crashing.
 
+**Ninth run (2026-12-11, Speak spike 0.3.4):** route A: **probe A found REDnode's Angie in the scene** (`IsEntityInScene` true: a scene can take a person REDnode spawned, by an entity tag set through REDnode's spawn). A3, the scene with her line, crashed at the speaker lookup. Likely cause: the seventh build's 10-minute hold kept the probe scene holding her, and a person is in one scene at a time, so the line scene could not get her. **Eighth build:** probe A lasts 5 s (a scene that found her has no spawn to despawn at its end), and Speak spike 0.3.5 makes A3 wait until the probe has let her go.
+
 ### #69 round 3: test (third build, Speak spike 0.3.1)
 
 | Step | Do | Look |

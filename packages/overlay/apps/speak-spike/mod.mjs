@@ -341,6 +341,7 @@ const showSubtitle = () =>
 const SCENE_TAG = 'rednode_s69_angie';
 const sceneFact = (variant) => `rednode_s69_${variant}`;
 const probed = { found: false, spawned: false };
+let probeFoundAt = 0; // probe A holds her 5 s; her line waits until it has let her go
 
 async function startScene(variant) {
   // From 0.3.3 every scene stays up 10 minutes, so no scene ends during a test (a scene's end crashed).
@@ -383,6 +384,7 @@ const probeFound = () =>
   step('A: probe (no line)', async () => {
     if (!actor) throw new Error('press A: spawn Angie with the scene\'s tag first');
     await startScene('probe_found');
+    probeFoundAt = Date.now();
     await wait(1000);
     probed.found = await inScene(actor.id);
     return probed.found ? 'REDnode\'s Angie is in the scene: the tag reached the scene; A: with her line is open'
@@ -393,6 +395,8 @@ const playScene = (variant) =>
   step(`${variant === 'found' ? 'A' : 'B'}: with her line`, async () => {
     if (!probed[variant]) throw new Error(`run ${variant === 'found' ? 'A' : 'B'}: probe first: a line whose speaker the scene has not got crashes the game`);
     if (variant === 'found' && !actor) throw new Error('spawn Angie with the scene\'s tag first');
+    const left = probeFoundAt + 7000 - Date.now();
+    if (variant === 'found' && left > 0) throw new Error(`the probe scene still holds her: wait ${Math.ceil(left / 1000)} s (a person is in one scene at a time)`);
     await startScene(variant);
     return 'the scene started: say whether she says "There you are." with her lips moving, and whether the subtitle shows';
   });
@@ -455,4 +459,4 @@ ui.window({
     log,
   ],
 });
-say('Speak spike 0.3.4 ready');
+say('Speak spike 0.3.5 ready');

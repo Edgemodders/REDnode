@@ -1,7 +1,7 @@
 {
   "id": "speak-spike",
   "name": "Speak spike (#69)",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "author": "Edgemodders",
   "description": "#69's spike for EDGEdirector: spawns Angie in a written workspot of two clips and has her say one of her own lines through the game's dialog line event, beside a bark as the control; the line through a clip change and a walk, stopped part way and started at 1 s. Asks for the bridge and archives permissions (the workspot is written and swapped in).",
   "main": "mod.mjs",
