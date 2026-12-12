@@ -3252,6 +3252,24 @@ Chosen by the owner on 2026-12-11: lips through a scene of our own, the face gra
 
 **Open before building:** whether REDbridge round-trips a `.scene` and a `.questphase` through JSON with their graphs intact (EDGEquest's Q2 does, on 2.5); whether 2.51 changed either format; and whether ArchiveXL's 2.51 fork takes `quest` and `lipmaps` as on 2.5.
 
+### #69 round 3: built (2026-12-11)
+
+- **`tools/spikes/s69-scene/make.mjs`** (`node tools/spikes/s69-scene/make.mjs <outFolder>`): starts REDbridge, makes every object from the game's type defaults (`cr2w.createInstance`) in the shapes of EDGEquest's scene and phase writers, and writes `rednode\s69\s69_found.scene`, `rednode\s69\s69_spawned.scene` and `rednode\s69\s69.questphase`, packed as `zzz_rednode_s69.archive` with `zzz_rednode_s69.archive.xl` (the phase under `cyberpunk2077.quest`). Read back through REDbridge: the actor, her voice tag id, her lip sync set, the line (`f_2CE9C077837E0000`, speaker Angie, addressee V), the graph (start, a section holding the line, end) and the phase's two loops (wait for the fact, set it to 0, play the scene at `around_player`, wait again) are as written.
+- **No lip sync map entry yet:** when the map has no entry for a scene's path, the lookup (`+0x2f13758`) falls back to the lip sync sets the scene lists itself, at the actor's `lipsyncAnimSet` index, so the scenes list her set directly. The map entry through ArchiveXL's `lipmaps` is the next try if the lips do not come.
+- **Speak spike 0.3.0**, section 7: **A: spawn Angie with the scene's tag** (`world.spawn` with `tags`), **A: play the scene that finds her** and **B: play the scene that spawns its own Angie** (each sets its fact through `quests.setFact`, then reads it back: 0 after 1.5 s means the phase took it).
+
+### #69 round 3: test
+
+Before: with the game closed, Claude copies `zzz_rednode_s69.archive` and `zzz_rednode_s69.archive.xl` into the game's `archive\pc\mod`, and Speak spike 0.3.0 into the apps folder. Subtitles on in the game's settings, sound on.
+
+| Step | Do | Look |
+|---|---|---|
+| 1 | Start the game and load a save outdoors. Switch on **Speak spike**, allow **bridge** and **archives** | |
+| 2 | **B: play the scene that spawns its own Angie** | The log says the fact went back to 0. Does an Angie appear near V and say "There you are." with her lips moving? Does the subtitle show? |
+| 3 | **A: spawn Angie with the scene's tag**, then **A: play the scene that finds her** | Does the Angie REDnode spawned say it, lips moving, or does the fact stay at 1 (the scene did not find her)? |
+| 4 | Press **B: play the scene...** again | Does the scene play a second time? |
+| 5 | **Remove Angie**, then quit to the desktop | Claude reads the logs and takes the two files out of `archive\pc\mod` with your OK |
+
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
 Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read beside 2.5's (the 2.5 exe kept in `Cyberpunk 2077.bak`) for every place REDnode finds by pattern or by RED4ext's address hash. The helpers are in this session's scratchpad (`g251/`: `pe.py`, `dis.sh` through cdbX64 `-z`, `xref.py`, `calls.py`, `path.py`, `strref.py`, `hashes.py`, `syms.py`); no game code is kept. The address lists the game ships (`bin\x64\cyberpunk2077_addresses.json`) give offsets from the code section, which starts at +0x1000.

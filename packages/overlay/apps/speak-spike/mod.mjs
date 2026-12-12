@@ -19,7 +19,7 @@
 // no call in the game's script API that this spike could find; it needs REDcode's LS1 archive (the
 // face graph's inputs) and is for a second round if step 2 here gives the voice without the lips.
 
-import { api, game, kernel, pkg, tweakdb, ui, world } from 'rednode';
+import { api, game, kernel, pkg, quests, tweakdb, ui, world } from 'rednode';
 
 const RECORD = 'Character.mq306_angie';
 const FEMALE_RIG = 'base\\characters\\base_entities\\woman_base\\woman_base.rig';
@@ -326,6 +326,35 @@ const showSubtitle = () =>
     return `line queued and its subtitle shown for ${LINES[line][1]} s: say whether "${text}" shows under her name`;
   });
 
+// ---- 7. A scene of our own, round 3 ------------------------------------------------
+// The mod made by tools/spikes/s69-scene/make.mjs (zzz_rednode_s69.archive and its .xl, in archive\pc\mod)
+// adds a quest phase that plays a scene when its fact is set: scene A finds Angie in the world by the
+// tag rednode_s69_angie, scene B spawns its own Angie 2 m from V. Each scene has her say "There you
+// are." as a scene line, so the scene system should give it her lips and its subtitle (docs/world.md,
+// "#69 round 3").
+const SCENE_TAG = 'rednode_s69_angie';
+const SCENE_FACTS = { found: 'rednode_s69_found', spawned: 'rednode_s69_spawned' };
+
+const spawnForScene = () =>
+  step('A: spawn Angie with the scene\'s tag', async () => {
+    if (actor) await world.remove(actor.id).catch(() => false);
+    const { id } = await world.spawn({ record: RECORD, ...(await inFront(2.5)), tags: [SCENE_TAG] });
+    actor = { id };
+    return `she stands 2.5 m in front of V, tagged ${SCENE_TAG}: now A: play the scene that finds her`;
+  });
+
+const playScene = (which) =>
+  step(`${which === 'found' ? 'A' : 'B'}: play the scene`, async () => {
+    const fact = SCENE_FACTS[which];
+    const before = await quests.fact(fact);
+    await quests.setFact(fact, 1);
+    await wait(1500);
+    const after = await quests.fact(fact);
+    return `${fact} set to 1 (it was ${before}); 1.5 s later it is ${after}` +
+      (after === 0 ? ': the phase took it and started the scene. Say whether she says "There you are." with her lips moving, and whether the subtitle shows' :
+        ': the phase did not take it. Is zzz_rednode_s69.archive with its .xl in archive\\pc\\mod, and was a save loaded after installing it?');
+  });
+
 // ---- clean-up ---------------------------------------------------------------------
 
 const remove = () =>
@@ -373,8 +402,12 @@ ui.window({
     ui.row(ui.button('A: give her her voice tag', giveVoiceTag), ui.button('B: write with the face clip', writeFace, { variant: 'ghost' })),
     ui.row(ui.button('B: talk with the face clip', talkFace), ui.button('C: the face clip as a workspot clip', playLipClip, { variant: 'ghost' })),
     ui.row(ui.button('D: say it with a subtitle', showSubtitle, { variant: 'ghost' })),
+    ui.heading('7. A scene of our own, round 3'),
+    ui.text('Needs zzz_rednode_s69.archive and its .xl in archive\\pc\\mod (tools/spikes/s69-scene), and a save loaded after installing them.', { tone: 'dim' }),
+    ui.row(ui.button("A: spawn Angie with the scene's tag", spawnForScene), ui.button('A: play the scene that finds her', () => playScene('found'), { variant: 'ghost' })),
+    ui.row(ui.button('B: play the scene that spawns its own Angie', () => playScene('spawned'))),
     ui.row(ui.button('Remove Angie', remove, { variant: 'ghost' })),
     log,
   ],
 });
-say('Speak spike 0.2.0 ready');
+say('Speak spike 0.3.0 ready');
