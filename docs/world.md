@@ -3307,6 +3307,26 @@ Before: with the game closed, Claude copies `zzz_rednode_s69.archive` and `zzz_r
 | 5 | Only if step 4 found her: **A: with her line** | As step 3 |
 | 6 | **Remove Angie**, then quit | Claude reads the logs |
 
+### #69 round 3: the open jaw (2026-12-11, dev PC, game 2.51)
+
+The twelfth run (actors numbered Angie 0, V 1) was the first with no crash: REDnode's Angie, found by the scene's tag, said her line with its subtitle. Her lips did not follow it and her jaw hung open. The thirteenth (her facial idle copied from the meeting scene) showed the lips trying to sync, with the jaw still open. A body idle (the arms-crossed stand) is in the twelfth build of `make.mjs`, but the owner saw that her body was already moving in a standing idle: the body was never the cause.
+
+Bone reads with `world_bones` (`mid_J_jaw_JNT`, bind pose 0°):
+
+| Person | Jaw | Face bones turned more than 1° |
+|---|---|---|
+| REDnode's Angie inside our scene | 20.0° open, 1 cm down | |
+| REDnode's Angie after **A1** alone, no scene | 20.0° | |
+| Angie spawned with a workspot (section 1's Spawn) | 13.8°, moving | |
+| A homeless woman spawned by MCP `world_spawn` from her record id (no hold command, no attitude change) | 20.0° | 234 of 335, lower lip 53°, throat 27° |
+| The game's own copy of that woman, and a game man at 0.7 m (full level of detail) | 0.2° | 222 of 335, a few degrees each |
+
+So **every person REDnode spawns wears a strong open-mouthed expression**, not only Angie, and not because of our scene: the owner saw the workspot Angie appear with a relaxed mouth that opened at once. The face is live (the lip clip's override tracks pull against the expression, so the mouth "closes a little" during a line), but held under that pose. The lip sync is playing; the expression underneath hides it.
+
+Ruled out: REDnode's after-spawn steps (the record-id spawn got none), the game's `FacialReaction` anim feature (the reaction component's `ResetFacial(0)` and `TriggerFacialLookAtReaction` called on the woman left her jaw at 20°), and our scene. The game's scripts (2.51, decompiled with redscript-cli) apply no other face feature (`FacialReaction`, `Undead`, `ragdollState`, `SceneGameplayOverrides` are all the anim features they name), so the expression is set natively.
+
+Next (not started): find what native step the game's own spawns get and Codeware's `DynamicEntitySystem` spawns do not. Spawn the same record through other routes (the scene's own spawn, route B; the game's other spawners) and read the jaw, and compare the face component's state between a spawned person and a game person.
+
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
 Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read beside 2.5's (the 2.5 exe kept in `Cyberpunk 2077.bak`) for every place REDnode finds by pattern or by RED4ext's address hash. The helpers are in this session's scratchpad (`g251/`: `pe.py`, `dis.sh` through cdbX64 `-z`, `xref.py`, `calls.py`, `path.py`, `strref.py`, `hashes.py`, `syms.py`); no game code is kept. The address lists the game ships (`bin\x64\cyberpunk2077_addresses.json`) give offsets from the code section, which starts at +0x1000.
