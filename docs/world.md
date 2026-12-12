@@ -3455,6 +3455,7 @@ Filed on 2026-12-12: [EDGEquest #12](https://github.com/Edgemodders/EDGEquest/is
 | 3 | Claude swaps in version 2. **TRY 1** | Look: does she now say "Long day. Not now."? (Yes: a swapped voice file plays its new audio) |
 | 4 | **TRY 2** | Look: does she say "Was the door always this color?" (Yes: a registration added mid-game is read with no restart) |
 | 5 | If step 4 was no: load a save, then **A1w** and **TRY 2** again | Look: does she say it now? (Yes: a save load is enough; no: a game restart is needed) |
+| 6 | Claude swaps in the scene spike's nineteenth build: the same line and timing, its clip on Jackie's head rig (REDcode's `jackie_rig.anims`, `h0_001_mb_c__jackie_welles_skeleton.rig`) in place of Judy's. **A1w**, **A2**, **A3 by scenes.play** | Look: do her lips still move? (A set on another woman's head rig played on Angie in P-line; a man's is the question) |
 
 **Spikes before anyone builds on it:**
 
