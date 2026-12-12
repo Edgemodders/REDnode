@@ -56,6 +56,9 @@ const rpc = require("vscode-jsonrpc/node");
 
 const ANGIE_RECORD = "Character.mq306_angie";
 const ANGIE_APPEARANCE = "woman_average__mq306__angie_default"; // as REDnode's world.near reads it on a spawned Angie
+// Her body idle in the line scenes: the women's arms-crossed stand, the idle the workspot rounds used.
+const CROSSED_SET = "base\\animations\\npc\\generic_characters\\female_average\\interactive_scene\\generic_female_average__stand__arms_crossed_front__01.anims";
+const BODY_IDLE = "stand__arms_crossed_front__01";
 const ANGIE_VOICE_TAG = "2918415133783777280"; // her voice tag id, as her scenes and the lip sync map give it
 const LINE_RUID = "3236329426782126080"; // "There you are." (0x2CE9C077837E0000)
 const LINE_HEX = "2CE9C077837E0000";
@@ -236,6 +239,24 @@ async function writeScene(inst, variant, cinematic, facialIdle) {
     // Her facial idle from the start, as the meeting scene gives her one before her line: without one her
     // face sat in its rig's reference pose, mouth open, and the lip sync clip (additive) had nothing to add to.
     handle({ ...adopt(facialIdle), id: { $type: "scnSceneEventId", id: stableId(`${variant}/facial`) }, performer: { $type: "scnPerformerId", id: ANGIE * 256 + 1 }, startTime: 0 }),
+    // A body idle too (the arms-crossed stand): with the face idle alone her jaw still hung open in the
+    // twelfth run, the body left in its rig's rest pose. The shape is the game's own body idle events'
+    // (q001's scenes): the idle and its additive on "body", no facial transition.
+    handle({
+      ...adopt(facialIdle),
+      id: { $type: "scnSceneEventId", id: stableId(`${variant}/body`) },
+      performer: { $type: "scnPerformerId", id: ANGIE * 256 + 1 },
+      startTime: 0, duration: 1,
+      actorComponent: cname("body"),
+      idleAnimName: cname(BODY_IDLE),
+      addIdleAnimName: cname(`add__${BODY_IDLE}__dynamic`),
+      bakedFacialTransition: {
+        $type: "animFacialEmotionTransitionBaked", customTransitionAnim: cname("None"), facialKeyWeight: 0,
+        facialKey_Female: cname("None"), facialKey_Male: cname("None"), timeScale: 0,
+        toIdleFemale: cname("None"), toIdleMale: cname("None"), toIdleNeckWeight: 0, toIdleWeight: 1,
+        transitionDuration: 0, transitionType: "Fast",
+      },
+    }),
     handle({
       $type: "scnDialogLineEvent",
       additionalSpeakers: { $type: "scnAdditionalSpeakers", executionTag: 0, role: "Full", speakers: [] },
@@ -297,6 +318,7 @@ async function writeScene(inst, variant, cinematic, facialIdle) {
       sceneEventsDebugSymbols: probe ? [] : [
         { $type: "scnSceneEventSymbol", editorEventId: "268435456", originNodeId: nodeId(3), sceneEventIds: [{ $type: "scnSceneEventId", id: stableId(`${variant}/facial`) }] },
         { $type: "scnSceneEventSymbol", editorEventId: "268435457", originNodeId: nodeId(3), sceneEventIds: [{ $type: "scnSceneEventId", id: lineEvent }] },
+        { $type: "scnSceneEventSymbol", editorEventId: "268435458", originNodeId: nodeId(3), sceneEventIds: [{ $type: "scnSceneEventId", id: stableId(`${variant}/body`) }] },
       ],
       sceneNodesDebugSymbols: [1, 2, 3].map((id) => ({ $type: "scnNodeSymbol", editorEventId: "18446744073709551615", editorNodeId: nodeId(id), nodeId: nodeId(id) })),
       workspotsDebugSymbols: [],
@@ -379,6 +401,8 @@ try {
   const md = JSON.parse(typeof mj === "string" ? mj : mj.json).Data.RootChunk;
   const angie = md.actors.find((a) => a.actorName === "Angie");
   const cinematic = angie.bodyCinematicAnimSets.map((r) => md.resouresReferences.cinematicAnimSets[r.id]);
+  // Her sets there are all seated; she stands here, so the women's arms-crossed stand goes in too, for the body idle.
+  cinematic.push({ $type: "scnCinematicAnimSetSRRef", asyncAnimSet: { DepotPath: { $type: "ResourcePath", $storage: "string", $value: CROSSED_SET }, Flags: "Soft" }, isOverride: 1, priority: 200 });
   // Her facial idle in the meeting scene: the head idle event given to her performer (actor 1 there, so 257).
   const facialIdle = md.sceneGraph.Data.graph.flatMap((n) => n.Data.events ?? []).map((e) => e.Data)
     .find((e) => e.$type === "scnChangeIdleAnimEvent" && e.performer?.id === 257 && e.actorComponent?.$value === "head");
