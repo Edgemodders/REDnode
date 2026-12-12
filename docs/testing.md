@@ -98,6 +98,7 @@ Last updated 2026-12-07. A step whose result is something to look at (the owner'
 | [The controller (0.65.1)](#the-controller-0651) | In the game, with a controller | Input | Passed 2026-11-15 | 0.65.2 with Controller test 0.1.0, game 2.5 | **Pass**, every step, with an Xbox pad on the laptop (XInput). A DualSense passed in use through the VATS spike on 2026-11-14 (the right trigger entered VATS many times), with no test of its own |
 | [EDGEmat and EDGEhack from npm (0.65.2)](#edgemat-and-edgehack-from-npm-0652) | In the game, with REDagent | MCP | Passed 2026-11-15 | 0.65.3 (EDGEmat 0.3.2, EDGEhack 0.1.2 from npm), REDagent 0.4.4, game 2.5 | Packaged host outside the game: EDGEhack's 8 checks (scratchpad `h46/run-packaged.sh`) and EDGEmat's 4 (`em32/run.sh`), both on the shared REDbridge |
 | [A person speaks a line (#69)](#a-person-speaks-a-line-69) | In the game | Research | Not run (waits for game 2.51 support) | Speak spike 0.1.0 on REDnode 0.88.0 or later, game 2.51 | Built 2026-12-08. Stand-in check: 18 (scratchpad `s69/stand/check.mjs`) |
+| [G3 Archive swaps on game 2.51 (0.92.1)](#g3-archive-swaps-on-game-251-0921) | In the game | Game 2.51 | Not run | 0.92.1, REDswap 1.1.0 | Built 2026-12-11 from a static reading of 2.51's archive loader (docs/world.md, "REDswap on 2.51") |
 | [G2 REDnode on game 2.51 (0.92.0)](#g2-rednode-on-game-251-0920) | In the game | Game 2.51 | Passed 2026-12-11 (dev PC, all 10 steps) | 0.92.0 | Built 2026-12-11 against the RED4ext.SDK fork's `patch-2.51`. Native tests pass, with the bones and sound patterns checked on the 2.51 exe; every compiled-in address hash checked against 2.51's list |
 | [Get REDagent in the Mod Manager (0.91.0)](#get-redagent-in-the-mod-manager-0910) | In the game | Overlay | Not run (waits for game 2.51 support) | 0.91.0, REDagent 0.4.6 from GitHub | Built 2026-12-11. Mock game: 20 checks on the dev and packaged host, with a real download from GitHub (scratchpad `ra/run.sh`) |
 | [Drop where I click (0.90.0)](#drop-where-i-click-0900) | In the game | World | Not run | 0.90.0, game 2.5 | Built 2026-12-08. Unit test `pins_test` (the line through a screen point lands back on it); mock game: 19 checks on the dev and packaged host (scratchpad `pc/run.sh`) |
@@ -1738,6 +1739,21 @@ Until 0.65.1 a build took EDGEhack's server from the EDGEhack repo beside this o
 | Packaged host, mock game, 2026-11-15, by Claude | **Pass**: EDGEhack's 8 checks and EDGEmat's 4 (14 tools listed, `mat_templates` 386 surfaces after a 40 s library build, `mat_microblends`), both on the shared REDbridge |
 | In the game, 2026-11-15, by the owner, laptop, REDnode 0.65.2, REDagent 0.4.1 | **Pass**, steps 1 to 3 (before step 4 existed): EDGEmat 0.3.2 and EDGEhack 0.1.2 started in about 0.8 s, both `using REDnode's REDbridge`, one REDbridge 0.12.1 start (EDGEdeck's copy); `hack_find`, `hack_describe` (Overheat, 6 tiers; the catalog took 66 s on the laptop) and `mat_microblends`. The first question failed until REDagent's **Allowed** switch (the `mcp` permission) was on: a newly installed REDagent starts without it |
 | In the game, 2026-11-15, by the owner, laptop, REDnode 0.65.3, REDagent 0.4.4 | **Pass**, every step as written: REDagent answered with the saved key, **Replace the key** opened the Key request window with the saved key's last 4 and Replace, and Deny kept the saved key |
+
+## G3 Archive swaps on game 2.51 (0.92.1)
+
+REDswap 1.1.0 swaps archives on game 2.51 again, from a static reading of 2.51's archive loader ([docs/world.md, "REDswap on 2.51"](world.md#redswap-on-251-static-reading-2026-12-11)). The first swaps on 2.51, so a crash is possible: save first. Sound archive swaps stay refused on 2.51.
+
+Before: REDnode 0.92.1 and REDswap 1.1.0 deployed with the game closed. The test trousers are `Items.Pants_01_basic_01`, and their two versions are V1 (`E:\Gallery\Files\EDGEmat A\EDGEmatA.archive`) and V2 (`E:\Gallery\Files\EDGEmat B\EDGEmatA.archive`), with the same file list. Neither is installed in `archive\pc\mod` at the start. Claude makes the swaps with MCP `archives_reload`, which asks you in VS Code each time.
+
+1. Start the game and load a save. In the REDnode Console, run `await game.player.addItem('Items.Pants_01_basic_01')`, then put the trousers on from the inventory and close it. Tell Claude.
+2. Claude swaps V1 in (an archive not installed yet: added). Look: does V now wear the V1 trousers, with no crash?
+3. Claude swaps V2 (replaces V1 in place). Look: does V show V2?
+4. Open the inventory (I) and leave it open. Claude swaps V1 back. Look: do V and the inventory's preview both show V1?
+5. Close the inventory. Claude swaps V2 again. Expected: V shows V2, no crash.
+6. Quit to the desktop. Claude reads `redswap-*.log` (each swap's line, "Loaded 1 archive(s)"), the plugin log (no fault) and the host log, then removes `EDGEmatA.archive` from `archive\pc\mod` with your OK.
+
+Expected: every swap answers with `via: "redswap"`, the archive in `done` ("added" at step 2, "replaced" after), no crash. If a swap answers but V keeps the old look, say so: that would mean 2.51 keeps an index of archives that REDswap does not refresh.
 
 ## G2 REDnode on game 2.51 (0.92.0)
 

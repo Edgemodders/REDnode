@@ -73,8 +73,14 @@ constexpr uint32_t ForgetResourceHash = 2288918343;        // RED Hot Tools' Res
 constexpr uint32_t ResourceDepotHash = 0x659A0FC7;         // RED4ext.SDK's ResourceDepot
 constexpr uint32_t ResourceLoaderHash = 0x783C1034;        // RED4ext.SDK's ResourceLoader
 
-// The loader's first bytes on 2.5 (+0x22d7bd0): mov rax,rsp; mov [rax+20h],r9; mov [rax+8],rcx.
-constexpr uint8_t LoadArchivesStart[] = {0x48, 0x8B, 0xC4, 0x4C, 0x89, 0x48, 0x20, 0x48, 0x89, 0x48, 0x08};
+// The loader's first bytes, one form per game version REDswap was read against. 2.5 (+0x22d7bd0):
+// mov rax,rsp; mov [rax+20h],r9; mov [rax+8],rcx. 2.51 (+0x38357e0): mov rax,rsp; mov [rax+8],rcx;
+// push rbp, rbx, rdi, r13, r15 (r9 is kept in r13 instead of its home). Static reading of 2.51
+// (docs/world.md, "REDswap on 2.51"): the same six arguments in the same places, the archive
+// record still 0x50 bytes (handle +0x08, path +0x10), added to the group by a plain move, and the
+// mod groups still scope 6.
+constexpr uint8_t LoadArchivesStart25[] = {0x48, 0x8B, 0xC4, 0x4C, 0x89, 0x48, 0x20, 0x48, 0x89, 0x48, 0x08};
+constexpr uint8_t LoadArchivesStart251[] = {0x48, 0x8B, 0xC4, 0x48, 0x89, 0x48, 0x08, 0x55, 0x53, 0x57, 0x41, 0x55, 0x41, 0x57};
 
 // The game's archive loader. The game passes 0 or 1 ("load the whole archive into memory")
 // and 2; 2.5 returns a flag. Same arguments on 2.31.
@@ -145,7 +151,9 @@ const Functions& Find()
             }
         }
         const auto load = ResolveQuiet(LoadArchivesHash);
-        if (std::memcmp(reinterpret_cast<const void*>(load), LoadArchivesStart, sizeof(LoadArchivesStart)) != 0)
+        const auto* code = reinterpret_cast<const void*>(load);
+        if (std::memcmp(code, LoadArchivesStart25, sizeof(LoadArchivesStart25)) != 0 &&
+            std::memcmp(code, LoadArchivesStart251, sizeof(LoadArchivesStart251)) != 0)
         {
             f.missing = "the archive loader does not start as REDswap expects on this game version";
             return f;
@@ -549,6 +557,9 @@ SwapResult Swap(const std::vector<std::filesystem::path>& aFiles, const SwapOpti
             flag ? 1 : 0);
         result.resources = static_cast<uint32_t>(loaded.size());
 
+        // Game 2.51's depot has a lock (depot +0xC0) that its own archive loading holds while it
+        // changes the groups; REDswap holds it too while it puts the loaded archives in place.
+        std::lock_guard depotLock(depot->lock);
         for (auto& p : plan)
         {
             if (!p.archive || !p.placed)

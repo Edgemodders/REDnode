@@ -4,9 +4,13 @@ What changed in each release of REDswap, for its Nexus page (mod 36172) and the 
 
 ## Unreleased
 
+**Changed**
+
+- Swaps archives on game 2.51. 2.51's archive loader starts differently but takes the same arguments, so REDswap now knows both forms, and it holds the game's new depot lock while it puts the loaded archives in place.
+
 **Other**
 
-- Toward game 2.51: the files an archive left out are loaded again through the game's request call when the by-path call is not in RED4ext's address list, as on 2.51. REDswap itself stays off on 2.51 for now (its archive loader changed), so swaps there are refused.
+- Toward game 2.51: the files an archive left out are loaded again through the game's request call when the by-path call is not in RED4ext's address list, as on 2.51.
 - Built for game 2.51, against RED4ext.SDK's 2.51 work (wopss/RED4ext.SDK pull request #241), so RED4ext loads it on 2.51 and no longer on 2.5.
 
 ## 1.0.3 (2026-10-31)
