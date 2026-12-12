@@ -424,6 +424,15 @@ const playT13 = (which) =>
     const r = await scenes.play(`rednode_t13_${which}`, { people: [actor.id], timeoutMs: 30000 });
     return r.ended ? `the scene ended ${(r.ms / 1000).toFixed(1)} s after it was asked for: say whether she spoke with voice, subtitle and lips, and went back to her workspot` : `no end heard in ${(r.ms / 1000).toFixed(0)} s (${r.why})`;
   });
+// 0.4.5: the try-id spike (tools/spikes/s69-scene/try-ids.mjs, zzz_rednode_try.archive): try lines 1 and 2,
+// facts rednode_try_1 and _2, through scenes.play. Version 1 is installed before the game starts; version 2 is
+// swapped in while playing (try 1's voice file replaced, try 2 registered).
+const playTry = (n) =>
+  step(`TRY ${n} by scenes.play`, async () => {
+    if (!actor) throw new Error('spawn Angie first (A1w)');
+    const r = await scenes.play(`rednode_try_${n}`, { people: [actor.id], timeoutMs: 30000 });
+    return r.ended ? `ended ${(r.ms / 1000).toFixed(1)} s after it was asked for: say which words you heard, and whether the subtitle and lips came` : `no end heard in ${(r.ms / 1000).toFixed(0)} s (${r.why})`;
+  });
 const workspotNow = () =>
   step('Workspot state', async () => {
     if (!actor) throw new Error('spawn Angie first');
@@ -639,6 +648,8 @@ ui.window({
     ui.row(ui.button("P-line: her made line (Judy's take), with its WAV", madeLine), ui.button('A3 by scenes.play (0.92.3)', playByCall)),
     ui.text("EDGEquest's test 13 (0.4.4): A1w first, then a, a again, then b.", { tone: 'accent' }),
     ui.row(ui.button('T13 a: her game line', () => playT13('a')), ui.button('T13 b: the made line', () => playT13('b'))),
+    ui.text('Try ids (0.4.5): TRY 1 and TRY 2, before and after Claude swaps version 2 in.', { tone: 'accent' }),
+    ui.row(ui.button('TRY 1', () => playTry(1)), ui.button('TRY 2', () => playTry(2))),
     ui.text("B, the scene spawns its own Angie: its line and its end crash the game (2026-12-11); kept for the record.", { tone: 'dim' }),
     ui.row(ui.button('B probe (scene\'s own Angie)', probeSpawned, { variant: 'ghost' }), ui.button('B line (crashes)', () => playScene('spawned'), { variant: 'ghost' })),
     ui.heading('8. Faces by spawn route'),
@@ -649,4 +660,4 @@ ui.window({
     log,
   ],
 });
-say('Speak spike 0.4.4 ready');
+say('Speak spike 0.4.5 ready');

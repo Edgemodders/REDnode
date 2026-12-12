@@ -3446,6 +3446,16 @@ Filed on 2026-12-12: [EDGEquest #12](https://github.com/Edgemodders/EDGEquest/is
 | 2 | **Write and swap**, **A1w**, **A2**, wait about 7 s, **A3 by scenes.play (0.92.3)** | Look: do her lips follow V's take of "Home. Something feels different." more closely than last time? The log says when the scene ended |
 | 3 | **Remove Angie**, then **A3 by scenes.play (0.92.3)** | The log refuses: she is not in the world, and nothing starts |
 
+**The try-id spike, TR1 (built 2026-12-12, the owner's yes the same day; not run).** For REDcode's Try in Game (REDcode #51, its W3): can a made line be tried in the running game with no restart? The game reads its voice-over and subtitle maps at its start (unverified for ArchiveXL's merge), so a brand-new id would need a restart. `tools/spikes/s69-scene/try-ids.mjs` writes `zzz_rednode_try.archive` with its `.xl`: two try ids (FNV-1a 64 of `rednode_try_<n>`, top bit clear: `686EAD16975BECB6` and `686EAC16975BEB03`), each with a fixed voice file path (`mod\rednode\try\vo\try_<n>_<f|m>.wem`), a lip sync set holding REDcode's made clip under its id, and a scene and phase slot from EDGEquest's writer (facts `rednode_try_1`, `rednode_try_2`). Version 1 (installed before the start): try 1 registered with V's take "Home. Something feels different."; try 2 has its scene but no registration. Version 2 (swapped in while playing): try 1's voice file holds "Long day. Not now." at the same path; try 2 registered with "Was the door always this color?". Speak spike 0.4.5's **TRY 1** and **TRY 2** play them through `scenes.play`. The subtitle reads "REDnode try line 1" or "2" (a fixed text per id; REDnode can show the real one through `ShowDialogLine` later).
+
+| Step | Do | Look |
+|---|---|---|
+| 1 | After the combined test, with Angie from **A1w**: **TRY 1** | Look: does she say "Home. Something feels different." with subtitle and lips? |
+| 2 | **TRY 2** | Look: only the speaker's name (expected, not registered yet)? |
+| 3 | Claude swaps in version 2. **TRY 1** | Look: does she now say "Long day. Not now."? (Yes: a swapped voice file plays its new audio) |
+| 4 | **TRY 2** | Look: does she say "Was the door always this color?" (Yes: a registration added mid-game is read with no restart) |
+| 5 | If step 4 was no: load a save, then **A1w** and **TRY 2** again | Look: does she say it now? (Yes: a save load is enough; no: a game restart is needed) |
+
 **Spikes before anyone builds on it:**
 
 | Spike | Question |
