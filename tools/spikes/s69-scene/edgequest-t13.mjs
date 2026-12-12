@@ -12,7 +12,7 @@ const MEETING = "ep1\\quest\\minor_quests\\mq306\\scenes\\mq306_04b_angie_meetin
 const TAG = "rednode_s69_angie"; // the tag Speak spike's A1w gives her
 const DIR = "mod\\edgequest\\t13";
 const MADE = `${DIR}\\angie_made.anims`;
-const MADE_FROM = "E:\\Modding\\Cyberpunk 2077\\Projects\\LipSyncProbe\\source\\archive\\lipsyncprobe\\lipsync\\en-us\\judy.anims";
+const MADE_FROM = process.env.T13_MADE ?? "E:\\Modding\\Cyberpunk 2077\\Projects\\LipSyncProbe\\source\\archive\\lipsyncprobe\\lipsync\\en-us\\judy.anims";
 
 const settings = core.vscodeUserSettings();
 const game = await core.resolveGame(settings, {}, true);

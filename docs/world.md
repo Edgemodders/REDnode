@@ -3457,6 +3457,19 @@ Filed on 2026-12-12: [EDGEquest #12](https://github.com/Edgemodders/EDGEquest/is
 | 5 | If step 4 was no: load a save, then **A1w** and **TRY 2** again | Look: does she say it now? (Yes: a save load is enough; no: a game restart is needed) |
 | 6 | Claude swaps in the scene spike's nineteenth build: the same line and timing, its clip on Jackie's head rig (REDcode's `jackie_rig.anims`, `h0_001_mb_c__jackie_welles_skeleton.rig`) in place of Judy's. **A1w**, **A2**, **A3 by scenes.play** | Look: do her lips still move? (A set on another woman's head rig played on Angie in P-line; a man's is the question) |
 
+**Results, 2026-12-12 (dev PC, game 2.51; REDnode 0.92.3 on SDK e40ca883 and the frameworks' 2.51 fork builds on the same SDK, deployed by EDGEdeck at 07:30, their first run; Speak spike 0.4.5):**
+
+| Test | Result |
+|---|---|
+| Our s69 phase (eighteenth build) | **Took no fact** in two loads, while EDGEquest's and the try-id phases (merged in the same load) worked. ArchiveXL merged all four. Its structure matches EDGEquest's node for node (scratchpad `phasecmp.mjs`). Likely, unverified: the save loaded was made while an older s69 scene held Angie, so the phase resumed inside that scene. Its steps were run through EDGEquest's phase instead; a new phase path is the fix |
+| EDGEquest's test 13 (EDGEquest #12's writer) | **Passed:** T13 a, Angie's game line, with voice, subtitle and lips, back in her workspot after (5.6 s from the call to the end), and again; T13 b, V's registered line with REDcode's clip made from V's own take, lips moving |
+| RN34, `scenes.play` | **Passed, through EDGEquest's phase**: each play answered at the scene's end (`<fact>_done`); with Angie removed, T13 a refused with nothing started |
+| TR1, a swapped voice file | **Passed:** after version 2 was swapped in (109 ms), TRY 1 said the new take, "Long day. Not now.", under the same id |
+| TR1, a registration added mid-game | **Not read:** TRY 2 showed the speaker's name and no text and played no audio, before and after a save load. A new id needs a game restart (the game reads the voice-over and subtitle maps at its start; ArchiveXL's log shows them merged once) |
+| A clip made on a man's head rig on Angie | **Lips moved**: REDcode's `jackie_rig.anims` (`h0_001_mb_c__jackie_welles_skeleton.rig`), same line and timing, swapped into EDGEquest's scene b live |
+
+**So the try-now path works:** a few ids registered once, each with a fixed voice file; a made line is tried by swapping its audio, its clip (under that id, on any head) and its scene in, with no restart. The subtitle text stays the one registered for the id. A line given a new id needs a restart before it speaks. The new frameworks ran this session with no fault seen.
+
 **Spikes before anyone builds on it:**
 
 | Spike | Question |
