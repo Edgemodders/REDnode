@@ -31,8 +31,8 @@ export interface ReloadResult {
   reloaded: string[];
   /** The files that were not, and why. */
   failed: { file: string; why: string }[];
-  /** What did the swap. */
-  via: "red-hot-tools";
+  /** What did the swap: REDswap, installed with REDnode, or RED Hot Tools without it. */
+  via: "redswap" | "red-hot-tools";
   /** How long the swap took, in milliseconds. */
   ms: number;
   /**
