@@ -332,27 +332,68 @@ const showSubtitle = () =>
 // tag rednode_s69_angie, scene B spawns its own Angie 2 m from V. Each scene has her say "There you
 // are." as a scene line, so the scene system should give it her lips and its subtitle (docs/world.md,
 // "#69 round 3").
+//
+// 0.3.0's scene B crashed the game twice: a scene line whose speaker the scene has not got writes through
+// null in the game's code, and that scene spawned no one. The game's own phases put a scene's people in
+// the world before the scene plays (its community, then the scene finds them). So 0.3.1 first plays
+// probes, the same scenes with no line, which crash nothing, and looks for Angie; a scene with her line
+// plays only after its probe found her.
 const SCENE_TAG = 'rednode_s69_angie';
-const SCENE_FACTS = { found: 'rednode_s69_found', spawned: 'rednode_s69_spawned' };
+const sceneFact = (variant) => `rednode_s69_${variant}`;
+const probed = { found: false, spawned: false };
+
+async function startScene(variant) {
+  const fact = sceneFact(variant);
+  await quests.setFact(fact, 1);
+  await wait(1500);
+  const after = await quests.fact(fact);
+  if (after !== 0) throw new Error(`${fact} is still ${after} 1.5 s later: the phase did not take it. Is zzz_rednode_s69.archive with its .xl in archive\\pc\\mod, and was a save loaded after installing it?`);
+}
+async function inScene(id) {
+  const scenes = await (await api.GameInstance.GetSceneSystem(game.instance)).GetScriptInterface();
+  return (await scenes.IsEntityInScene(id)) === true;
+}
+const angiesNear = async () => (await world.near({ radius: 12 })).filter((e) => /angie/i.test(e.appearance));
 
 const spawnForScene = () =>
   step('A: spawn Angie with the scene\'s tag', async () => {
     if (actor) await world.remove(actor.id).catch(() => false);
     const { id } = await world.spawn({ record: RECORD, ...(await inFront(2.5)), tags: [SCENE_TAG] });
     actor = { id };
-    return `she stands 2.5 m in front of V, tagged ${SCENE_TAG}: now A: play the scene that finds her`;
+    probed.found = false;
+    return `she stands 2.5 m in front of V, tagged ${SCENE_TAG}: now A: probe`;
   });
 
-const playScene = (which) =>
-  step(`${which === 'found' ? 'A' : 'B'}: play the scene`, async () => {
-    const fact = SCENE_FACTS[which];
-    const before = await quests.fact(fact);
-    await quests.setFact(fact, 1);
-    await wait(1500);
-    const after = await quests.fact(fact);
-    return `${fact} set to 1 (it was ${before}); 1.5 s later it is ${after}` +
-      (after === 0 ? ': the phase took it and started the scene. Say whether she says "There you are." with her lips moving, and whether the subtitle shows' :
-        ': the phase did not take it. Is zzz_rednode_s69.archive with its .xl in archive\\pc\\mod, and was a save loaded after installing it?');
+const probeSpawned = () =>
+  step('B: probe (no line)', async () => {
+    const before = new Set((await angiesNear()).map((e) => e.id.hash));
+    await startScene('probe_spawned');
+    await wait(2000);
+    const found = (await angiesNear()).filter((e) => !before.has(e.id.hash));
+    const inIt = [];
+    for (const e of found) if (await inScene(e.id)) inIt.push(e);
+    probed.spawned = inIt.length > 0;
+    return found.length
+      ? `${found.length} new Angie near V (${found.map((e) => `${e.distance.toFixed(1)} m`).join(', ')}), ${inIt.length} of them in the scene: ${probed.spawned ? 'the scene got its Angie; B: with her line is open' : 'not in the scene'}`
+      : 'no new Angie near V 3.5 s after the scene started: the scene spawned no one, so B: with her line stays shut (it would crash)';
+  });
+
+const probeFound = () =>
+  step('A: probe (no line)', async () => {
+    if (!actor) throw new Error('press A: spawn Angie with the scene\'s tag first');
+    await startScene('probe_found');
+    await wait(1000);
+    probed.found = await inScene(actor.id);
+    return probed.found ? 'REDnode\'s Angie is in the scene: the tag reached the scene; A: with her line is open'
+      : 'REDnode\'s Angie is not in the scene: the tag did not reach it, so A: with her line stays shut (it would crash)';
+  });
+
+const playScene = (variant) =>
+  step(`${variant === 'found' ? 'A' : 'B'}: with her line`, async () => {
+    if (!probed[variant]) throw new Error(`run ${variant === 'found' ? 'A' : 'B'}: probe first: a line whose speaker the scene has not got crashes the game`);
+    if (variant === 'found' && !actor) throw new Error('spawn Angie with the scene\'s tag first');
+    await startScene(variant);
+    return 'the scene started: say whether she says "There you are." with her lips moving, and whether the subtitle shows';
   });
 
 // ---- clean-up ---------------------------------------------------------------------
@@ -404,10 +445,11 @@ ui.window({
     ui.row(ui.button('D: say it with a subtitle', showSubtitle, { variant: 'ghost' })),
     ui.heading('7. A scene of our own, round 3'),
     ui.text('Needs zzz_rednode_s69.archive and its .xl in archive\\pc\\mod (tools/spikes/s69-scene), and a save loaded after installing them.', { tone: 'dim' }),
-    ui.row(ui.button("A: spawn Angie with the scene's tag", spawnForScene), ui.button('A: play the scene that finds her', () => playScene('found'), { variant: 'ghost' })),
-    ui.row(ui.button('B: play the scene that spawns its own Angie', () => playScene('spawned'))),
+    ui.text('Probes first: a line plays only after its probe has seen Angie in the scene.', { tone: 'dim' }),
+    ui.row(ui.button('B: probe (no line)', probeSpawned), ui.button('B: with her line', () => playScene('spawned'), { variant: 'ghost' })),
+    ui.row(ui.button("A: spawn Angie with the scene's tag", spawnForScene), ui.button('A: probe (no line)', probeFound, { variant: 'ghost' }), ui.button('A: with her line', () => playScene('found'), { variant: 'ghost' })),
     ui.row(ui.button('Remove Angie', remove, { variant: 'ghost' })),
     log,
   ],
 });
-say('Speak spike 0.3.0 ready');
+say('Speak spike 0.3.1 ready');

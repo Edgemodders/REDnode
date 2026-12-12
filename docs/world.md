@@ -3272,6 +3272,21 @@ Before: with the game closed, Claude copies `zzz_rednode_s69.archive` and `zzz_r
 
 **First run (2026-12-11, dev PC, game 2.51):** ArchiveXL merged the phase at load (`[QuestPhase] Merged phase "rednode\s69\s69.questphase"`). Step 2 (scene B) **crashed the game**: a write to address 0 in the scene's lookup of the line's speaker (`+0x2f51829`, from `+0x2f52390` and the scene instance's update at `+0x2f40411`; read from the crash dump with cdbX64). When the speaker's performer is not in the scene's table, that code stores an error code through a pointer that is null there. Scene B had asked for its spawn on an empty marker name, so no Angie was spawned and the line had no speaker. Fixed in the generator the same day: scene B spawns her on a local marker of its own (`rednode_s69_spot`, 2 m from where the scene plays, turned to face back). The same crash will follow any scene line whose speaker was not acquired, so scene A (found by tag) crashes the game if the tag does not reach the scene's lookup: no script call resolves an entity reference by tag to check it first. Run A only after B works, after a save.
 
+**Second run (2026-12-11): step 2 crashed again**, at the same place. The dump shows the line asked for its speaker (actor 1, Angie) and addressee (actor 0, V), and the scene's actor table held only V: the scene still spawned no one. Asked by the owner the same day, and the likely root: **a game scene's people are in the world before it plays.** The game's own phase for Angie's meeting (`mq306_04b_angie_meeting.questphase`, read with EDGEquest) activates the scene's community entries (`angie (04b_meeting)` in `#mq306_com_animals_end` and the rest), switches world variants, sets attitudes, waits until V is in `#mq306_tr_boxing_ring_area`, saves, and only then plays the scene at its marker, which finds her in the community. Scenes trust the phase and do not check.
+
+**Third build (2026-12-11):** scene B's spawn gets what every spawn of the game's own scenes has, a unique spawn name (`p_<variant>_angie`) and an appearance (`woman_average__mq306__angie_default`); and **probe scenes**, the same two scenes with no event (15 s), which a missing actor cannot crash. Speak spike 0.3.1 plays a probe first and looks for her: for B, a new Angie near V and in the scene (`scnScriptInterface.IsEntityInScene`); for A, REDnode's Angie in the scene. A scene with her line plays only after its probe found her.
+
+### #69 round 3: test (third build, Speak spike 0.3.1)
+
+| Step | Do | Look |
+|---|---|---|
+| 1 | Load a save outdoors, subtitles on. Switch on **Speak spike (#69)**, allow **bridge** and **archives** | |
+| 2 | **B: probe (no line)** | The log says whether a new Angie appeared near V and is in the scene. Do you see her? |
+| 3 | Only if step 2 found her: save, then **B: with her line** | Does she say "There you are." with her lips moving and a subtitle? |
+| 4 | **A: spawn Angie with the scene's tag**, then **A: probe (no line)** | The log says whether REDnode's Angie is in the scene |
+| 5 | Only if step 4 found her: save, then **A: with her line** | As step 3 |
+| 6 | **Remove Angie**, then quit | Claude reads the logs |
+
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
 Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read beside 2.5's (the 2.5 exe kept in `Cyberpunk 2077.bak`) for every place REDnode finds by pattern or by RED4ext's address hash. The helpers are in this session's scratchpad (`g251/`: `pe.py`, `dis.sh` through cdbX64 `-z`, `xref.py`, `calls.py`, `path.py`, `strref.py`, `hashes.py`, `syms.py`); no game code is kept. The address lists the game ships (`bin\x64\cyberpunk2077_addresses.json`) give offsets from the code section, which starts at +0x1000.

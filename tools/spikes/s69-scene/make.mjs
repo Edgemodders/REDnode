@@ -7,10 +7,12 @@
 // EDGEquest does, and writes:
 //   rednode\s69\s69_found.scene     Angie found in the world by the tag rednode_s69_angie (REDnode spawns her)
 //   rednode\s69\s69_spawned.scene   Angie spawned by the scene itself, 2 m from V
+//   rednode\s69\s69_probe_*.scene   the same two with no line: 15 s with Angie as an actor and no event, so
+//                                   an actor the scene could not get crashes nothing
 //   rednode\s69\s69.questphase      added under the root quest: per scene, wait for its fact, set it back
 //                                   to 0, play the scene around V, and wait again
 // packed as <out>\packed\archive\pc\mod\zzz_rednode_s69.archive, with zzz_rednode_s69.archive.xl beside it.
-// The facts are rednode_s69_found and rednode_s69_spawned; Speak spike 0.3.0 sets them.
+// The facts are rednode_s69_<variant> (probe_spawned, probe_found, spawned, found); Speak spike 0.3.1 sets them.
 //
 // Nothing from the game is in this file: the line's ids and the lip sync set's path are names, and the
 // shapes follow EDGEquest's scene and phase writers (its extensions/edgequest/src/core/write), which play
@@ -53,6 +55,7 @@ const rpc = require("vscode-jsonrpc/node");
 // ---- the line --------------------------------------------------------------------------------------
 
 const ANGIE_RECORD = "Character.mq306_angie";
+const ANGIE_APPEARANCE = "woman_average__mq306__angie_default"; // as REDnode's world.near reads it on a spawned Angie
 const ANGIE_VOICE_TAG = "2918415133783777280"; // her voice tag id, as her scenes and the lip sync map give it
 const LINE_RUID = "3236329426782126080"; // "There you are." (0x2CE9C077837E0000)
 const LINE_HEX = "2CE9C077837E0000";
@@ -61,12 +64,12 @@ const LINE_MS = 1620;
 const LIPSYNC = "base\\localization\\en-us\\lipsync\\ep1\\quest\\minor_quests\\mq306\\scenes\\mq306_04b_angie_meeting\\angelica_whelan.anims";
 const TAG = "rednode_s69_angie";
 const SPOT = "rednode_s69_spot"; // scene B's local marker for its own Angie
+const VARIANTS = ["probe_spawned", "probe_found", "spawned", "found"];
 const FILES = {
-  found: "rednode\\s69\\s69_found.scene",
-  spawned: "rednode\\s69\\s69_spawned.scene",
+  ...Object.fromEntries(VARIANTS.map((v) => [v, `rednode\\s69\\s69_${v}.scene`])),
   phase: "rednode\\s69\\s69.questphase",
 };
-const FACTS = { found: "rednode_s69_found", spawned: "rednode_s69_spawned" };
+const FACTS = Object.fromEntries(VARIANTS.map((v) => [v, `rednode_s69_${v}`]));
 const NoId = 4294967295;
 const V = 0, ANGIE = 1; // actor ids; a performer id is actorId * 256 + 1
 
@@ -147,8 +150,12 @@ class Instances {
 
 // ---- the scene -----------------------------------------------------------------------------------------
 
+// A variant: "found" or "spawned", with her line, or "probe_found" or "probe_spawned", the same scene with no
+// event at all, so an actor the scene could not get crashes nothing (a line whose speaker is missing does:
+// the second run, 2026-12-11).
 async function writeScene(inst, variant) {
-  const found = variant === "found";
+  const found = variant.endsWith("found");
+  const probe = variant.startsWith("probe");
   const lineEvent = stableId(`${variant}/line`);
   const actor = await inst.make("scnActorDef", {
     actorId: { $type: "scnActorId", id: ANGIE },
@@ -160,7 +167,9 @@ async function writeScene(inst, variant) {
     findActorInWorldParams: { $type: "scnFindEntityInWorldParams", actorRef: entityRef({ type: "Tag", names: [cname(TAG)] }), forceMaxVisibility: 0 },
     spawnDespawnParams: {
       $type: "scnSpawnDespawnEntityParams",
-      dynamicEntityUniqueName: cname(""),
+      // A name for the spawn and an appearance, as every spawn of the game's own scenes has
+      // (q001_00c_rescuing_girl's props: p_<scene>_<prop>, appearance "default"); without them no one came.
+      dynamicEntityUniqueName: cname(`p_${variant}_angie`),
       // A local marker of the scene's own, 2 m from where the scene plays (around V). Its first run with
       // an empty marker name spawned no one, and the line's speaker lookup crashed the game.
       spawnMarker: cname(SPOT),
@@ -169,7 +178,7 @@ async function writeScene(inst, variant) {
       spawnOffset: { $type: "Transform", position: { $type: "Vector4", X: 0, Y: 0, Z: 0, W: 1 }, orientation: { $type: "Quaternion", i: 0, j: 0, k: 0, r: 1 } },
       itemOwnerId: { $type: "scnPerformerId", id: NoId },
       specRecordId: tweakId(ANGIE_RECORD),
-      appearance: cname(""),
+      appearance: cname(ANGIE_APPEARANCE),
       spawnOnStart: 1,
       isEnabled: 1,
       validateSpawnPostion: 0,
@@ -192,14 +201,15 @@ async function writeScene(inst, variant) {
   const end = await inst.make("scnEndNode", { ffStrategy: "automatic", nodeId: nodeId(2), type: "Terminating" });
   const section = await inst.make("scnSectionNode", {
     actorBehaviors: [V, ANGIE].map((id) => ({ $type: "scnSectionInternalsActorBehavior", actorId: { $type: "scnActorId", id }, behaviorMode: "OnlyIfAlive" })),
-    events: [handle({
+    events: probe ? [] : [handle({
       $type: "scnDialogLineEvent",
       additionalSpeakers: { $type: "scnAdditionalSpeakers", executionTag: 0, role: "Full", speakers: [] },
       duration: LINE_MS + 300, executionTagFlags: 0, id: { $type: "scnSceneEventId", id: lineEvent }, scalingData: null,
       screenplayLineId: { $type: "scnscreenplayItemId", id: 1 }, startTime: 500, type: "0", visualStyle: "regular",
       voParams: { $type: "scnDialogLineVoParams", alwaysUseBrainGender: 0, customVoEvent: cname(""), disableHeadMovement: 0, ignoreSpeakerIncapacitation: 0, isHolocallSpeaker: 0, voContext: "Vo_Context_Quest", voExpression: "Vo_Expression_Spoken" },
     })],
-    ffStrategy: "automatic", isFocusClue: 0, nodeId: nodeId(3), sectionDuration: { $type: "scnSceneTime", stu: 500 + LINE_MS + 800 },
+    // A probe lasts 15 s, long enough for the spike to look for her.
+    ffStrategy: "automatic", isFocusClue: 0, nodeId: nodeId(3), sectionDuration: { $type: "scnSceneTime", stu: probe ? 15000 : 500 + LINE_MS + 800 },
   });
   const graph = [
     handle({ ...start, outputSockets: [outSocket(0, 0, [{ id: 3, ordinal: 0 }])] }),
@@ -249,7 +259,7 @@ async function writeScene(inst, variant) {
         { $type: "scnPerformerSymbol", editorPerformerId: stableId(`${variant}/performer/V`), performerId: { $type: "scnPerformerId", id: V * 256 + 1 }, entityRef: entityRef({ reference: nodeRef("#player") }) },
         { $type: "scnPerformerSymbol", editorPerformerId: stableId(`${variant}/performer/Angie`), performerId: { $type: "scnPerformerId", id: ANGIE * 256 + 1 }, entityRef: found ? entityRef({ type: "Tag", names: [cname(TAG)] }) : entityRef({}) },
       ],
-      sceneEventsDebugSymbols: [{ $type: "scnSceneEventSymbol", editorEventId: "268435456", originNodeId: nodeId(3), sceneEventIds: [{ $type: "scnSceneEventId", id: lineEvent }] }],
+      sceneEventsDebugSymbols: probe ? [] : [{ $type: "scnSceneEventSymbol", editorEventId: "268435456", originNodeId: nodeId(3), sceneEventIds: [{ $type: "scnSceneEventId", id: lineEvent }] }],
       sceneNodesDebugSymbols: [1, 2, 3].map((id) => ({ $type: "scnNodeSymbol", editorEventId: "18446744073709551615", editorNodeId: nodeId(id), nodeId: nodeId(id) })),
       workspotsDebugSymbols: [],
     }),
@@ -291,7 +301,7 @@ class GraphBuilder {
 async function writePhase(inst) {
   const g = new GraphBuilder(inst);
   const input = await g.node("questInputNodeDefinition", { socketName: cname("In1") }, [], ["Out"]);
-  for (const variant of ["found", "spawned"]) {
+  for (const variant of VARIANTS) {
     const fact = FACTS[variant];
     const type = handle(await inst.make("questVarComparison_ConditionType", { factName: fact, value: 1, comparisonType: "GreaterOrEqual" }));
     const cond = handle(await inst.make("questFactsDBCondition", { type }));
@@ -323,8 +333,7 @@ try {
     await bridge.call("cr2w.fromJson", { outFile, json: JSON.stringify(cr2wJson(root)) });
     console.log(`wrote ${rel}`);
   };
-  await write(FILES.found, await writeScene(inst, "found"));
-  await write(FILES.spawned, await writeScene(inst, "spawned"));
+  for (const variant of VARIANTS) await write(FILES[variant], await writeScene(inst, variant));
   await write(FILES.phase, await writePhase(inst));
   const r = await bridge.call("project.pack", { dir: tree, outDir: packed, modName: "zzz_rednode_s69" });
   const archive = r.archive ?? r.path ?? JSON.stringify(r);
