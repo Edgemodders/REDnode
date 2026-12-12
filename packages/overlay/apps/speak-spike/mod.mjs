@@ -447,10 +447,12 @@ ui.window({
     ui.heading('7. A scene of our own, round 3'),
     ui.text('Needs zzz_rednode_s69.archive and its .xl in archive\\pc\\mod (tools/spikes/s69-scene), and a save loaded after installing them.', { tone: 'dim' }),
     ui.text('Probes first: a line plays only after its probe has seen Angie in the scene.', { tone: 'dim' }),
-    ui.row(ui.button('B: probe (no line)', probeSpawned), ui.button('B: with her line', () => playScene('spawned'), { variant: 'ghost' })),
-    ui.row(ui.button("A: spawn Angie with the scene's tag", spawnForScene), ui.button('A: probe (no line)', probeFound, { variant: 'ghost' }), ui.button('A: with her line', () => playScene('found'), { variant: 'ghost' })),
+    ui.text("A, REDnode's Angie in the scene: 1 spawn her, 2 probe, 3 her line.", { tone: 'accent' }),
+    ui.row(ui.button("A1: spawn REDnode's Angie (tagged)", spawnForScene), ui.button('A2: probe REDnode\'s Angie', probeFound), ui.button('A3: REDnode\'s Angie says her line', () => playScene('found'))),
+    ui.text("B, the scene spawns its own Angie: its line and its end crash the game (2026-12-11); kept for the record.", { tone: 'dim' }),
+    ui.row(ui.button('B probe (scene\'s own Angie)', probeSpawned, { variant: 'ghost' }), ui.button('B line (crashes)', () => playScene('spawned'), { variant: 'ghost' })),
     ui.row(ui.button('Remove Angie', remove, { variant: 'ghost' })),
     log,
   ],
 });
-say('Speak spike 0.3.3 ready');
+say('Speak spike 0.3.4 ready');
