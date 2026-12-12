@@ -308,3 +308,18 @@ On the dev PC, a game in a window helps for steps 6 and 7. Before each play, clo
 10. Press **Counts**. Claude reads the first callers from the log.
 
 If V keeps walking after a play, press **Stop**, or press and let go of W yourself.
+
+### Step 3 spike: results (2026-12-11, dev PC, game 2.51)
+
+REDnode 0.92.1 (which carries 0.89.0's spike) beside the owner's 2.51 fork frameworks. The owner ran steps 1 to 10; Claude read the `Input spike:` lines in the plugin log.
+
+| Step | Result |
+|---|---|
+| 2 to 5, route raw | **Worked**: V walked, turned, jumped and fired; the map and the pause menu opened. The game read every made-up raw input report (`rawFakeReadsByGame` 60 of 60 for the turn) |
+| 6, raw, the game not in front | **Worked**: V walked with another window in front |
+| 7, raw, INPUTSINK, not in front | **Worked** |
+| 8, route buffer | **Nothing happened**: the game never called `GetRawInputBuffer` (`bufferCallsByGame` 0 all session), so nothing added to the buffer reaches it |
+| 9, route message | **Nothing happened**: the key messages were posted, but the game takes gameplay keys and the map from raw input, not window messages |
+| 10 | Counts as above; the game's own raw reads rose to 1,305 by the end |
+
+**What it decides for #57 step 3:** raw input posted to the game's window is the route, and it works with the game in the background, so an assistant's input does not need the game in front. The buffer and message routes can go.

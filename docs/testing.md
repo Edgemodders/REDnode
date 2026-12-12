@@ -1565,7 +1565,7 @@ Keys, mouse moves and clicks played into the game by three routes (raw input pos
 | Run | Result |
 |---|---|
 | Unit tests, 2026-12-07, by Claude | **Pass**: `REDnode_inject_tests` 32 (key names, the timeline of holds, waits, moves in pieces, clicks and the wheel, refusals by step, raw keyboard and mouse records, message lParams, appending to a read buffer on 8-byte boundaries); every other native test passes on 0.89.0 |
-| In the game | Not run |
+| In the game, 2026-12-11, dev PC, REDnode 0.92.1 on game 2.51, the owner | **Answered**: route raw works (steps 2 to 7), also with the game not in front; buffer (step 8) and message (step 9) do nothing: the game never calls GetRawInputBuffer and takes no gameplay keys from window messages. docs/game-tests.md, "Step 3 spike: results" |
 
 ## Save Manager: SM1 (REDnode 0.84.0, pack 0.1.0)
 
