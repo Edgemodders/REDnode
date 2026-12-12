@@ -3288,15 +3288,17 @@ Before: with the game closed, Claude copies `zzz_rednode_s69.archive` and `zzz_r
 
 **Ninth run (2026-12-11, Speak spike 0.3.4):** route A: **probe A found REDnode's Angie in the scene** (`IsEntityInScene` true: a scene can take a person REDnode spawned, by an entity tag set through REDnode's spawn). A3, the scene with her line, crashed at the speaker lookup. Likely cause: the seventh build's 10-minute hold kept the probe scene holding her, and a person is in one scene at a time, so the line scene could not get her. **Eighth build:** probe A lasts 5 s (a scene that found her has no spawn to despawn at its end), and Speak spike 0.3.5 makes A3 wait until the probe has let her go.
 
+**No saves in these tests** (the owner asked why, 2026-12-11): the setup takes seconds, and a save made while a scene of ours plays can carry that scene and the actor it holds into the next run. Load the same save from before the tests for each run.
+
 ### #69 round 3: test (third build, Speak spike 0.3.1)
 
 | Step | Do | Look |
 |---|---|---|
 | 1 | Load a save outdoors, subtitles on. Switch on **Speak spike (#69)**, allow **bridge** and **archives** | |
 | 2 | **B: probe (no line)** | The log says whether a new Angie appeared near V and is in the scene. Do you see her? |
-| 3 | Only if step 2 found her: save, then **B: with her line** | Does she say "There you are." with her lips moving and a subtitle? |
+| 3 | Only if step 2 found her: **B: with her line** | Does she say "There you are." with her lips moving and a subtitle? |
 | 4 | **A: spawn Angie with the scene's tag**, then **A: probe (no line)** | The log says whether REDnode's Angie is in the scene |
-| 5 | Only if step 4 found her: save, then **A: with her line** | As step 3 |
+| 5 | Only if step 4 found her: **A: with her line** | As step 3 |
 | 6 | **Remove Angie**, then quit | Claude reads the logs |
 
 ## Game 2.51: the static reading (2026-12-10 and 11)
