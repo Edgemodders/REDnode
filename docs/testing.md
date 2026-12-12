@@ -98,7 +98,7 @@ Last updated 2026-12-07. A step whose result is something to look at (the owner'
 | [The controller (0.65.1)](#the-controller-0651) | In the game, with a controller | Input | Passed 2026-11-15 | 0.65.2 with Controller test 0.1.0, game 2.5 | **Pass**, every step, with an Xbox pad on the laptop (XInput). A DualSense passed in use through the VATS spike on 2026-11-14 (the right trigger entered VATS many times), with no test of its own |
 | [EDGEmat and EDGEhack from npm (0.65.2)](#edgemat-and-edgehack-from-npm-0652) | In the game, with REDagent | MCP | Passed 2026-11-15 | 0.65.3 (EDGEmat 0.3.2, EDGEhack 0.1.2 from npm), REDagent 0.4.4, game 2.5 | Packaged host outside the game: EDGEhack's 8 checks (scratchpad `h46/run-packaged.sh`) and EDGEmat's 4 (`em32/run.sh`), both on the shared REDbridge |
 | [A person speaks a line (#69)](#a-person-speaks-a-line-69) | In the game | Research | Not run (waits for game 2.51 support) | Speak spike 0.1.0 on REDnode 0.88.0 or later, game 2.51 | Built 2026-12-08. Stand-in check: 18 (scratchpad `s69/stand/check.mjs`) |
-| [G2 REDnode on game 2.51 (0.92.0)](#g2-rednode-on-game-251-0920) | In the game | Game 2.51 | Not run (deployed to the dev PC on 2026-12-11 with the 2.51 fork frameworks) | 0.92.0 | Built 2026-12-11 against the RED4ext.SDK fork's `patch-2.51`. Native tests pass, with the bones and sound patterns checked on the 2.51 exe; every compiled-in address hash checked against 2.51's list |
+| [G2 REDnode on game 2.51 (0.92.0)](#g2-rednode-on-game-251-0920) | In the game | Game 2.51 | Passed 2026-12-11 (dev PC, all 10 steps) | 0.92.0 | Built 2026-12-11 against the RED4ext.SDK fork's `patch-2.51`. Native tests pass, with the bones and sound patterns checked on the 2.51 exe; every compiled-in address hash checked against 2.51's list |
 | [Get REDagent in the Mod Manager (0.91.0)](#get-redagent-in-the-mod-manager-0910) | In the game | Overlay | Not run (waits for game 2.51 support) | 0.91.0, REDagent 0.4.6 from GitHub | Built 2026-12-11. Mock game: 20 checks on the dev and packaged host, with a real download from GitHub (scratchpad `ra/run.sh`) |
 | [Drop where I click (0.90.0)](#drop-where-i-click-0900) | In the game | World | Not run | 0.90.0, game 2.5 | Built 2026-12-08. Unit test `pins_test` (the line through a screen point lands back on it); mock game: 19 checks on the dev and packaged host (scratchpad `pc/run.sh`) |
 | [World pins WP3: the Pins window (#43)](#world-pins-wp3-the-pins-window-43) | In the game, with the Console | World | Passed | 0.64.0, game 2.5 | Mock game: 43 checks (`world.pinSet`, `world.goTo`, the window's drops, sets, Hide all, clicks on pins, the session's end; scratchpad `wp3/check.mjs`). First run 2026-11-14: [results](world.md#wp3-test-results) |
@@ -1757,6 +1757,23 @@ Before: the game at 2.51, with the owner's 2.51 fork builds of RED4ext, Codeware
 10. Quit to the desktop: no crash.
 
 Expected: every step as written; in RED4ext's log REDnode and REDswap loaded (not "incompatible"); in the plugin log no `fault` and no `not found` for a pattern; no REDnode errors in `r6/logs/redscript_rCURRENT.log`.
+
+### G2: results (2026-12-11, dev PC)
+
+**Passed, all 10 steps.** The owner ran steps 1 to 8 and 10; Claude ran step 9 through MCP.
+
+| What | Result |
+|---|---|
+| RED4ext (the owner's fork 1.31.1+patch-2.51.3) | Loaded REDnode 0.92.0 and REDswap 1.0.3 on game 2.51 (file version 3.0.88.65183) |
+| Steps 1 to 8 | Passed (the owner): launcher and Mod Manager, Vitals and Coords, the ink HUD widgets, Quest and TweakDB tests, a spawn and its removal, the Bones test's read, the Sound test and the Sound Tracer, a dropped pin |
+| Step 9 | `game_state`, `game_image` (3840 x 2160), `api_read`, `tweakdb` and `world_bones` answered; V's skeleton read live, 665 bones over six rigs, in 234 ms. `archives_reload` refused ("REDswap 1.0.3 cannot swap archives in this game"), and World nodes test's Start refused ("the world node registry is not available on this game version: the sector destructor is not in RED4ext's address list") |
+| Step 10 | The game quit cleanly; the host logged "The game has exited"; no crash report |
+| Plugin log | No fault, no pattern not found. Bones found at 2.51's places; the sound tables found in 172 ms; the Sound Tracer's hooks attached in 16 ms, 307 posts and 388 loads traced, none dropped |
+| redscript | Every script compiled, REDnode's eight files included |
+
+**Found on the way: a stale modded script cache.** The first start closed at RED4ext's script validation ("Missing native class 'RenderScriptInterface'"). The game compiles mods' scripts over its own copy of the base scripts in `r6/cache/modded/`, and that copy (`final.redscripts`, with `tweakdb.bin` and `tweakdb_ep1.bin`) was still game 2.5's from 2026-10-27: the patch to 2.51 replaced `r6/cache/final.redscripts` but not the copy. 2.5's copy names a class 2.51 removed. The owner copied the three 2.51 files from `r6/cache/` over the copies in `r6/cache/modded/`, and the next start passed. Not a REDnode fault; players moving a modded game from 2.5 to 2.51 may hit it too.
+
+Step 6 was first written as a read of V's bones; the Bones test reads a person it spawns, so the step now says so, and V's bones are read in step 9.
 
 ## Get REDagent in the Mod Manager (0.91.0)
 
