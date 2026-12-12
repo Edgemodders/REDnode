@@ -3234,6 +3234,24 @@ Read after round 2, to see whether a lip sync map entry added through ArchiveXL 
 
 Subtitles need no scene: round 2's D shows them through `UIGameData.ShowDialogLine`.
 
+### #69 round 3: a scene spike (plan, 2026-12-11)
+
+Chosen by the owner on 2026-12-11: lips through a scene of our own, the face graph route kept for later. A scene loads its actors' lip sync itself, keyed by its own path and each actor's voice tag, and its dialog lines play voice, lips and subtitle together.
+
+**What the spike builds** (a mod archive and an ArchiveXL file, made through REDbridge, with EDGEquest's knowledge of quest files; nothing of REDnode changes):
+
+| Part | Content |
+|---|---|
+| A quest phase | Added under the root quest through ArchiveXL's `quest` key, as EDGEquest's template does. It waits on a fact, then plays a scene node; one fact per scene below, so each can be started again |
+| Scene A, the found actor | One actor, Angie, `acquisitionPlan` `findInWorld` with `actorRef` a `gameEntityReference` of type `Tag` naming `rednode_s69_angie`; the scene's place a `scnWorldMarker` of type `Tag` naming `rednode_s69_here`. One dialog line node with her line "There you are." (`2CE9C077837E0000`), her voice tag id on the actor (`2918415133783777280`) and her lip sync set in the scene's references |
+| Scene B, the spawned actor | The same, but the scene spawns its own Angie (`spawnDespawn`, `Character.mq306_angie`) at a local marker beside the scene's place: the fallback if a tag set through Codeware does not count for the scene's lookup |
+| The lip sync map | An entry for each new scene's path with Angie's voice tag id and her lip sync set (`mq306_04b_angie_meeting\angelica_whelan.anims`), through ArchiveXL's `localization.lipmaps` key: the lookup is by the scene's own path, and a new scene is in no game map |
+| The REDnode app | Speak spike 0.3.0's section 7: spawn Angie with the tag `rednode_s69_angie` and a marker with `rednode_s69_here` in front of V, then set the fact that starts scene A or B (`game.facts` set through `api`, as the Quest test does) |
+
+**What it answers:** whether a scene of our own plays one of the game's lines with lips and subtitle; whether it can take a person REDnode spawned (scene A) or must spawn its own (scene B); whether a scene can be placed by an entity's tag; what a second play needs (the fact reset, the phase looping).
+
+**Open before building:** whether REDbridge round-trips a `.scene` and a `.questphase` through JSON with their graphs intact (EDGEquest's Q2 does, on 2.5); whether 2.51 changed either format; and whether ArchiveXL's 2.51 fork takes `quest` and `lipmaps` as on 2.5.
+
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
 Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read beside 2.5's (the 2.5 exe kept in `Cyberpunk 2077.bak`) for every place REDnode finds by pattern or by RED4ext's address hash. The helpers are in this session's scratchpad (`g251/`: `pe.py`, `dis.sh` through cdbX64 `-z`, `xref.py`, `calls.py`, `path.py`, `strref.py`, `hashes.py`, `syms.py`); no game code is kept. The address lists the game ships (`bin\x64\cyberpunk2077_addresses.json`) give offsets from the code section, which starts at +0x1000.
