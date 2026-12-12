@@ -11,7 +11,16 @@
 [quote][size=4][b][color=#fcee0a]STATUS: PREVIEW[/color][/b][/size]
 REDnode is built in the open and tested in the game after every phase, now on game version 2.5. Everything on this page works in the game today. It is a preview: the API can still change between versions, and some parts (listed in the roadmap) are still to come.
 [b]Players:[/b] install REDnode when a mod you want needs it.
-[b]Modders:[/b] start with the [url=https://edgemodders.github.io/REDnode/overlay-apps.html]guide[/url]; your first mod is one folder and one file.[/quote][line]
+[b]Modders:[/b] start with the [url=https://edgemodders.github.io/REDnode/overlay-apps.html]guide[/url]; your first mod is one folder and one file.[/quote]
+[quote][size=4][b][color=#ff2a52]IMPORTANT AFTER A GAME UPDATE[/color][/b][/size]
+If the game closes at start with RED4ext's [b]"Script validation has failed for an unknown reason"[/b] (its log in red4ext\logs says [b]Missing native class[/b]), the update left the old version's copies of the game's scripts and TweakDB in [b]r6\cache\modded[/b]. No mod is at fault. Seen when a modded game went from 2.5 to 2.51.
+With the game closed, in the game folder:
+[list=1]
+[*]Move [b]final.redscripts[/b], [b]tweakdb.bin[/b] and [b]tweakdb_ep1.bin[/b] out of [b]r6\cache\modded[/b] into a backup folder.
+[*]Copy the same three files from [b]r6\cache[/b] into [b]r6\cache\modded[/b].
+[*]Start the game.
+[/list]
+Steam's Verify integrity of game files may not fix it, since Steam doesn't manage that folder. More in the [url=https://edgemodders.ai/wiki/rednode/troubleshooting.html#after-a-game-update-script-validation-has-failed]troubleshooting guide[/url].[/quote][line]
 Make all kinds of screen apps, widgets, with true transparency even.
 [img]https://staticdelivery.nexusmods.com/mods/3333/images/35355/35355-1792177505-2048305127.png[/img]
 
