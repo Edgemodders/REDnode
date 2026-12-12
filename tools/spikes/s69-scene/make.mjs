@@ -71,6 +71,7 @@ const FILES = {
 };
 const FACTS = Object.fromEntries(VARIANTS.map((v) => [v, `rednode_s69_${v}`]));
 const NoId = 4294967295;
+const NoPerformer = 4294967040; // 0xFFFFFF00
 const V = 0, ANGIE = 1; // actor ids; a performer id is actorId * 256 + 1
 
 // ---- WolvenKit JSON (EDGEquest's wk.ts shapes) -------------------------------------------------------
@@ -176,7 +177,9 @@ async function writeScene(inst, variant) {
       spawnMarkerType: "Local",
       spawnMarkerNodeRef: nodeRef(""),
       spawnOffset: { $type: "Transform", position: { $type: "Vector4", X: 0, Y: 0, Z: 0, W: 1 }, orientation: { $type: "Quaternion", i: 0, j: 0, k: 0, r: 1 } },
-      itemOwnerId: { $type: "scnPerformerId", id: NoId },
+      // "No owner" for a performer is 0xFFFFFF00, as every spawn of the game's own scenes writes; 0xFFFFFFFF
+      // is taken for a performer, looked up when the scene ends, and not found: the third run crashed there.
+      itemOwnerId: { $type: "scnPerformerId", id: NoPerformer },
       specRecordId: tweakId(ANGIE_RECORD),
       appearance: cname(ANGIE_APPEARANCE),
       spawnOnStart: 1,

@@ -3276,6 +3276,8 @@ Before: with the game closed, Claude copies `zzz_rednode_s69.archive` and `zzz_r
 
 **Third build (2026-12-11):** scene B's spawn gets what every spawn of the game's own scenes has, a unique spawn name (`p_<variant>_angie`) and an appearance (`woman_average__mq306__angie_default`); and **probe scenes**, the same two scenes with no event (15 s), which a missing actor cannot crash. Speak spike 0.3.1 plays a probe first and looks for her: for B, a new Angie near V and in the scene (`scnScriptInterface.IsEntityInScene`); for A, REDnode's Angie in the scene. A scene with her line plays only after its probe found her.
 
+**Third run (2026-12-11):** **probe B spawned her**: "1 new Angie near V (2.0 m), 1 of them in the scene", and the owner saw her. About 20 s after the probe started, just after its 15 s section ended, the game crashed with no button pressed: a table lookup with the key `0xFFFFFFFF` found nothing and read through null (`+0x2dbee13`, from `+0x2f0cd67`). That key was the spawn's `itemOwnerId`: the game's own scene spawns write `4294967040` (`0xFFFFFF00`) there for "no owner", and the generator wrote `0xFFFFFFFF`, taken for a performer when the scene ends. Fixed the same day (fourth build).
+
 ### #69 round 3: test (third build, Speak spike 0.3.1)
 
 | Step | Do | Look |
