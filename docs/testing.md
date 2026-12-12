@@ -1843,6 +1843,7 @@ The Speak spike (sample, not in the player zip): Angie, spawned in a written wor
 | Stand-in `rednode`, by Claude, 2026-12-08 | **Pass**: 18 checks (scratchpad `s69/stand/check.mjs`) |
 | 2026-12-11, dev PC, game 2.51, REDnode 0.92.1, Speak spike 0.1.0 then 0.1.1 | **Answered**: her own line plays from her, through a clip change and a walk, and stops part way; no lip sync, no subtitles, and the start at 1 s plays from the beginning. 0.1.0 wrote the workspot for the male rig (fixed in 0.1.1); the bark control cannot work on Angie (no voice tag). Details: docs/world.md, "#69 test: first run" |
 | 2026-12-11 and 12, dev PC, game 2.51, Speak spike 0.3.0 to 0.4.0, scene spike builds 1 to 12 | **Pass** (round 3): a scene of our own casts REDnode's Angie by an entity tag and plays her line with voice, lips and subtitle. Details: docs/world.md, "#69 round 3: passed" |
+| 2026-12-12, dev PC, game 2.51, Speak spike 0.4.1, scene spike thirteenth build swapped in live | **Pass**: a scene swapped through REDswap is read again (she says the new line, lips moving), and with no body idle in the scene a written workspot keeps her body (Jump to gesture plays while she speaks). Outside a scene no try gives lips, nor does a line sent while a scene holds her. Details: docs/world.md, "#69 round 3: passed" |
 
 ## World pins WP3: the Pins window (#43)
 

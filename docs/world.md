@@ -3377,7 +3377,17 @@ With the game closed, REDcode's test archives that replace game files were taken
 
 **A scene holding her is not enough (2026-12-12, Speak spike 0.4.1):** after A3's line (lips moved), with the line scene still holding her, a second line from the same lip sync set (`2DA354B50B555000`, 9.67 s) queued as a `gameaudioeventsDialogLine` played her voice with **no lips**. So the lips belong to a line node playing inside the scene, not to the person being held by a scene with her set loaded. Ways left to trigger lips for a chosen line: a scene written for that line and swapped in live (as `world.writeWorkspot` writes and swaps a workspot; unverified that a swapped `.scene` is read again rather than kept cached), the bark route through voice sets (needs a static reading), or the plugin calling the lip sync manager itself.
 
-Still open for a call: a scene for any line (the generator writes one per line today), the body held in a written workspot while she speaks (#69's ask), the 10-minute hold and the other guesses still in the build (no-owner value, spawn settings, `keepAlive`, her cinematic sets), and a scene's own spawn (route B), which is never linked to its actor slot.
+**Lips with a workspot, and a scene swapped live (2026-12-12, Speak spike 0.4.1, the thirteenth build):** with the twelfth build in the game, A1w (the tagged Angie spawned in the written workspot), A2, A3 gave her lips, but **Jump to gesture** showed nothing although the workspot system said she was still in it, active: the scene's body idle held her body. The thirteenth build (`make.mjs --line 2D7E88583D555000 --ms 2900 --no-body-idle`: no body idle, and another of her meeting lines, its text read from the meeting scene's own text store) was swapped into the running game through REDswap (108 ms) after a save load. Then A1w, A2, A3:
+
+| Look | Result |
+|---|---|
+| Which line? | **The new one**, "Scratch you were promised, here.": the game reads a swapped scene again |
+| Lips | **Moved with the line** |
+| Jump to gesture while she speaks | **She played the gesture** (hand and arm, leaning forward); a second run on a reloaded save without the jump showed no gesture |
+
+**So:** a scene of ours gives lips to any line we write into it, and a scene with no body event leaves her body to the workspot. **#69's ask works: a person REDnode spawned plays a written workspot and speaks one of the game's lines with voice, lips and subtitle.** The way to trigger it from code: write the scene for the line, swap it in (about 100 ms), set the fact that starts it.
+
+Still open for a call: writing the scene in the host rather than a tool (finding a line's lip sync set and its text for any speaker: the lip sync map pairs scene paths with voice tag ids), the quest phase merged only at a load (so it must ship installed), one scene per speaker or per line at a time, the scene's end, the 10-minute hold and the other guesses still in the build (no-owner value, spawn settings, `keepAlive`, her cinematic sets), and a scene's own spawn (route B), which is never linked to its actor slot.
 
 ## Game 2.51: the static reading (2026-12-10 and 11)
 
