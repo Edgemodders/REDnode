@@ -271,4 +271,4 @@ ui.window({
     log,
   ],
 });
-say('Speak spike 0.1.0 ready');
+say('Speak spike 0.1.1 ready');
