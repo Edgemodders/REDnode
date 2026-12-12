@@ -3389,6 +3389,14 @@ With the game closed, REDcode's test archives that replace game files were taken
 
 Still open for a call: writing the scene in the host rather than a tool (finding a line's lip sync set and its text for any speaker: the lip sync map pairs scene paths with voice tag ids), the quest phase merged only at a load (so it must ship installed), one scene per speaker or per line at a time, the scene's end, the 10-minute hold and the other guesses still in the build (no-owner value, spawn settings, `keepAlive`, her cinematic sets), and a scene's own spawn (route B), which is never linked to its actor slot.
 
+**A written set, a scene that ends, and a replay (2026-12-12, Speak spike 0.4.1, the fourteenth build):** Angie's lip sync set exported to GLB and imported back through REDbridge 0.23.0 (all 414 tracks, 1,581 float keys and 315 constant keys kept, the same values; 50 frames became 49) was packed at a mod path, `rednode\s69\angie_written.anims`, and listed in the scene in place of the game's set (`make.mjs --no-body-idle --hold 3000 --lipsync-file <set>`). After a save load and the swap: A1w, A2, A3.
+
+| Look | Result |
+|---|---|
+| Lips, from the written set | **Moved with the line** |
+| About 10 s after the line: Workspot state, Jump to gesture | **She played the gesture**; the log: still in the workspot, **in a scene: false**. S1 answered: a scene that found its person ends after the line (3 s hold) and gives her back to the workspot |
+| A3 again, no new probe | **She said the line again**, lips moving: a scene plays again once it has ended |
+
 ### #69 next: scenes that ship with their mods (plan, 2026-12-12)
 
 The owner's direction (2026-12-12): EDGEdirector and EDGEquest define their scenes ahead of time, and the scenes are in the game before they are needed, so playing a line has no swap in its way. So:
