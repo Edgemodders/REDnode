@@ -2330,7 +2330,7 @@ Before: with the game closed, deploy REDnode 0.95.0 (Claude does it with your OK
 | 4 | Look up by the chosen node's id found it again (34 ms) |
 | 5 | `#q001_door_v_flat`: **0 nodes** (hash 18429895926244297877). A `#name` reference does not hash to the global id the sector records, at least for this door; a full `$/...` path is untried |
 | 6 | MCP `world_pick`, `world_nodes`, `world_node` answered from Claude Code without asking (a pick named an `NPCPuppet` entity in `AI`; `world_node` found a spline node by its global id) |
-| 7 | MCP `world_highlight` and `world_set_visible`: a thin cooked mesh 2 m away was outlined and hidden (done) but not seen (likely inside a wall); then on a person (`entity:10009768`) the owner saw the outline and the person disappear (29 visual parts), and both were undone. The bench aimed at had no node of its own: likely baked into a 14 m cooked mesh holding the room's furniture (unverified) |
+| 7 | MCP `world_highlight` and `world_set_visible`: Claude Code asked the owner before every call (the owner confirmed). A thin cooked mesh 2 m away was outlined and hidden (done) but not seen (likely inside a wall); then on a person (`entity:10009768`) the owner saw the outline and the person disappear (29 visual parts), and both were undone. The bench aimed at had no node of its own: likely baked into a 14 m cooked mesh holding the room's furniture (unverified) |
 
 ## World pins (#43): plan
 
