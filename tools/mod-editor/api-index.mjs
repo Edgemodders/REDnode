@@ -253,6 +253,7 @@ const manifest = {
     ['requires', 'object', 'Names and version ranges it needs, such as { "rednode": ">=0.80.0", "codeware": ">=1.16" }'],
     ['sounds', 'object', 'Names and sound files, for audio.play(name)'],
     ['isolation', '"process" | "any"', 'process gives its Node mod a process of its own'],
+    ['worldNodes', 'boolean', 'Starts the world node registry with the game while it is switched on, so world.pick knows the sectors from the first load'],
   ].map(([name, type, what]) => ({ name, type, what })),
   permissions,
   hideWith: listOf('HIDE_WITH').map((name) => ({ name, what: HIDE_WHAT[name] ?? '' })),

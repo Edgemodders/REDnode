@@ -436,6 +436,25 @@ bool ReadGroups(const json::Value* aGroups, std::vector<std::string>& aOut, std:
 // One cast per group, the hit nearest aFrom winning; aGroup names it.
 bool RaycastGroups(const float aFrom[3], const float aTo[3], const std::vector<std::string>& aGroups, bool& aHit,
                    float aPoint[3], std::string& aGroup);
+// N2a: a cast with what it hit, the physics proxy PhysicsProxy_GetHitObject takes.
+struct RayTrace
+{
+    bool hit = false;
+    float point[3] = {};
+    uint32_t proxyId = 0;
+    uint32_t actorIndex = 0;
+    uint32_t shapeIndex = 0;
+};
+bool RaycastTrace(const float aFrom[3], const float aTo[3], const char* aGroup, RayTrace& aOut, std::string& aError);
+bool RaycastGroupsTrace(const float aFrom[3], const float aTo[3], const std::vector<std::string>& aGroups, RayTrace& aOut,
+                        std::string& aGroup);
+// N2a: an entity's outline (entRenderHighlightEvent) and its visual components hidden or shown
+// (TemporaryHide; Codeware lists them). aCount: how many components changed.
+bool EntityOutline(uint64_t aHash, bool aOn, uint8_t aOutline, uint8_t aFill, bool aSeeThrough, float aOpacity,
+                   std::string& aError);
+bool EntityShow(uint64_t aHash, bool aVisible, int& aCount, std::string& aError);
+// The entity id of an object, or 0 when it is no entity.
+uint64_t EntityIdOf(const RED4ext::Handle<RED4ext::IScriptable>& aObject);
 // bones.cpp (#62): the live pose of a component's animated object, on the game thread. Appends the
 // answer's fields (no braces) to aOut: "object", "lod", "rigs", "count", "bones". aObject is the
 // animated object; when it is in skip, nothing is appended (it was read for another component).

@@ -11,6 +11,9 @@
 //   Hide/Show  world.setVisible for the session; hidden nodes show again when the app stops
 //   Again      world.node(id): the same node again by its id
 //   Timing     20 picks, for the cost
+//   N2a (0.2.0): the pick logs what the collision line hit (physicsHit.object: an entity, a node);
+//   Choose the hit entity acts on that entity by its id even when no node is known for it;
+//   Exclude leaves node classes out; Kinds lists the classes the registry has recorded.
 //
 // With the bridge permission, sector and resource hashes are named through REDbridge.
 
@@ -18,6 +21,8 @@ import { kernel, ui, world } from 'rednode';
 
 let max = 50;
 let kinds = '';
+let exclude = '';
+let hitEntity = null; // the entity the last pick's collision line hit, { hash }
 let all = false;
 let helpers = false;
 let picked = []; // the last pick's hits
@@ -101,9 +106,12 @@ async function mark(n) {
 
 function choose(n) {
   chosen = n;
-  target.set({ text: n ? `Chosen: ${n.kind} ${n.id}` : 'No node chosen.', tone: n ? 'accent' : 'dim' });
+  target.set({ text: n ? `Chosen: ${n.kind} ${n.id}${n.fromHit ? ' (what the line hit)' : ''}` : 'No node chosen.', tone: n ? 'accent' : 'dim' });
   mark(n);
 }
+
+// What the outline and hide buttons act on: the chosen node's id, or an entity's { hash }.
+const targetOf = (n) => (n.entityOnly ? { hash: n.entityOnly } : n.id);
 
 const start = (instances = true) =>
   step(instances ? 'Start' : 'Start (sectors only)', async () => {
@@ -128,12 +136,37 @@ const refresh = () =>
 
 const pick = () =>
   step(`Pick (${max} m${kinds ? `, ${kinds}` : ''}${all ? ', all' : ''})`, async () => {
-    const r = await world.pick({ max, limit: 12, all, helpers, ...(kinds.trim() ? { kinds: kinds.split(',').map((k) => k.trim()) } : {}) });
+    const list = (text) => text.split(',').map((k) => k.trim()).filter(Boolean);
+    const r = await world.pick({
+      max,
+      limit: 12,
+      all,
+      helpers,
+      ...(kinds.trim() ? { kinds: list(kinds) } : {}),
+      ...(exclude.trim() ? { exclude: list(exclude) } : {}),
+    });
     picked = r.hits;
-    say(`  physics hit: ${r.physicsHit ? `${r.physicsHit.distance.toFixed(1)} m at ${r.physicsHit.point.map((c) => c.toFixed(1)).join(', ')}` : 'none'}`);
+    const h = r.physicsHit;
+    say(`  physics hit: ${h ? `${h.distance.toFixed(1)} m at ${h.point.map((c) => c.toFixed(1)).join(', ')} (${h.group})` : 'none'}`);
+    const o = h?.object;
+    hitEntity = o?.entity ? { hash: o.entity } : null;
+    if (h) say(`  it hit: ${o ? `${o.kind} ${o.class}${o.node ? `, node ${o.node}` : ''}${o.entity ? `, entity ${o.entity}` : ''}` : 'nothing the game names'}`);
     for (const [i, n] of r.hits.entries()) say(`  ${i + 1}. ${await describe(n)}`);
     choose(r.hits[0] ?? null); // nearest fit: the smallest box that holds the hit
     return `${r.found} crossed, ${r.hits.length} shown; ${r.looked} looked at in ${r.ms} ms in the game`;
+  });
+
+const chooseEntity = () => {
+  if (!hitEntity) return say('No entity: pick first, aimed at an entity (a street lamp, a door, a person)');
+  choose({ id: `entity:${hitEntity.hash}`, kind: 'entity', entityOnly: hitEntity.hash });
+  say(`Chose the hit entity ${hitEntity.hash}`);
+};
+
+const listKinds = () =>
+  step('Kinds', async () => {
+    const kinds = await world.nodeKinds();
+    for (const k of kinds.slice(0, 25)) say(`  ${k.kind}: ${k.count} (${k.streamed} streamed in)`);
+    return `${kinds.length} classes${kinds.length > 25 ? ', the 25 most shown' : ''}`;
   });
 
 const pickNth = (i) => {
@@ -149,20 +182,20 @@ const need = () => {
 const outline = (on) =>
   step(on ? 'Outline' : 'Outline off', async () => {
     const n = need();
-    const done = await world.highlight(n.id, on ? { outline: 1, seeThrough: false } : null);
+    const done = await world.highlight(targetOf(n), on ? { outline: 1, seeThrough: false } : null);
     return `${n.id}: ${done ? 'done' : 'not done (see the warning line)'}`;
   });
 const outlineRed = () =>
   step('Outline, see-through, fill', async () => {
     const n = need();
-    const done = await world.highlight(n.id, { outline: 2, fill: 2, seeThrough: true, opacity: 0.6 });
+    const done = await world.highlight(targetOf(n), { outline: 2, fill: 2, seeThrough: true, opacity: 0.6 });
     return `${n.id}: ${done ? 'done' : 'not done'}`;
   });
 const hide = () =>
   step('Hide', async () => {
     const n = need();
-    const done = await world.setVisible(n.id, false);
-    if (done) hidden.add(n.id);
+    const done = await world.setVisible(targetOf(n), false);
+    if (done) hidden.add(n.entityOnly ? `entity:${n.entityOnly}` : n.id);
     return `${n.id}: ${done ? 'hidden' : 'not done (see the warning line)'}`;
   });
 const showAll = () =>
@@ -175,6 +208,7 @@ const showAll = () =>
 const again = () =>
   step('Again by id', async () => {
     const n = need();
+    if (n.entityOnly) return `${n.id}: an entity, not a node`;
     const again = await world.node(n.id);
     return again ? await describe(again) : `${n.id}: its sector is not loaded`;
   });
@@ -204,9 +238,15 @@ ui.window({
     ui.heading('Pick (aim with the camera first, then F10)'),
     ui.slider('Reach (m)', (v) => (max = v), { min: 5, max: 200, step: 5, value: max }),
     ui.input({ placeholder: 'Only these kinds, comma separated (e.g. worldMeshNode, worldInstancedMeshNode)', onChange: (v) => (kinds = v), onSubmit: (v) => (kinds = v) }),
+    ui.input({ placeholder: 'Leave out these kinds, comma separated (e.g. worldStaticDecalNode)', onChange: (v) => (exclude = v), onSubmit: (v) => (exclude = v) }),
     ui.toggle('Also nodes not streamed in', (on) => (all = on)),
     ui.toggle('Also stand-ins and helpers (LOD proxies, occluders, collision)', (on) => (helpers = on)),
-    ui.row(ui.button('Pick', pick), ui.button('20 picks (timing)', timing, { variant: 'ghost' })),
+    ui.row(
+      ui.button('Pick', pick),
+      ui.button('Choose the hit entity', chooseEntity, { variant: 'ghost' }),
+      ui.button('Kinds', listKinds, { variant: 'ghost' }),
+      ui.button('20 picks (timing)', timing, { variant: 'ghost' }),
+    ),
     ui.row(...[1, 2, 3, 4, 5, 6].map((i) => ui.button(`Choose ${i}`, () => pickNth(i - 1), { variant: 'ghost' }))),
     target,
     ui.heading('The chosen node'),

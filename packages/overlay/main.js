@@ -489,6 +489,9 @@ function readManifest(dir) {
     hideWith: m.hideWith ?? [],
     requires: m.requires ?? {},
     open: m.open !== false,
+    // N2 (#24): the world node registry starts with the game while this package is switched on,
+    // so it knows the sectors from the first load (it otherwise starts at the first world call).
+    worldNodes: m.worldNodes === true,
   };
 }
 
@@ -1673,6 +1676,16 @@ function startPackage(entry) {
   if (hotReload && !entry.builtin) watchPackage(entry);
   if (shouldOpen(entry)) openApp(entry);
   if (isMod(entry.manifest)) mods.add(entry, { enabled: shouldOpen(entry), shared: modShared(entry.manifest.id) });
+  startWorldNodesFor();
+}
+
+// "worldNodes": true (N2, #24): the registry starts as soon as the game is there and such a
+// package is switched on. Once started it stays for the session (its hooks cost nothing between loads).
+function startWorldNodesFor() {
+  if (nodesStarted || !connected) return;
+  const asker = [...apps.values()].find((a) => a.manifest.worldNodes && isEnabled(a));
+  if (!asker) return;
+  nodesCall(asker.manifest.id, 'nodes.start', {}).catch((err) => log(`World nodes: could not start for ${asker.manifest.id}: ${err.message}`));
 }
 
 function stopPackage(id) {
@@ -2284,6 +2297,8 @@ function onGameMessage(m) {
         sendAppKeys();
         sendClickAway();
         sendPlainModdedLoad();
+        nodesStarted = false; // a new plugin (the game started again) has no hooks yet
+        startWorldNodesFor();
       } else {
         pauseOnMode(mode);
         appKeysOnMode(mode);
@@ -2631,7 +2646,7 @@ const nodeUsers = new Map(); // package id -> { hidden: Set, outlined: Set }
 let nodesStarted = false;
 
 async function nodesCall(id, method, params) {
-  if (!['nodes.start', 'nodes.state', 'nodes.pick', 'nodes.get', 'nodes.highlight', 'nodes.visible'].includes(method)) {
+  if (!['nodes.start', 'nodes.state', 'nodes.pick', 'nodes.get', 'nodes.kinds', 'nodes.highlight', 'nodes.visible'].includes(method)) {
     throw new Error(`Unknown world node call ${method}`);
   }
   const result = await bridgeCall(method, params ?? {});
@@ -4728,6 +4743,7 @@ function setPackageOpen(id, open) {
   }
   if (isMod(entry.manifest)) mods.setEnabled(id, !!open);
   if (!open) services?.removed(id);
+  if (open) startWorldNodesFor();
 }
 
 ipcMain.handle('rednode:apps:set-open', (event, id, open) => {

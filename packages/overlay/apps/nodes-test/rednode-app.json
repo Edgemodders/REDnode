@@ -1,13 +1,14 @@
 {
   "id": "nodes-test",
   "name": "World nodes test",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "author": "Edgemodders",
-  "description": "#24's spike: starts REDnode's world node registry (ported from RED Hot Tools), picks the world's nodes along the camera's view with the sector and node each comes from, outlines the chosen one, hides it for the session and shows it again. With the bridge permission, sectors and resources are named through REDbridge. Switching it off shows again what it hid.",
+  "description": "#24's spike: starts REDnode's world node registry (ported from RED Hot Tools), picks the world's nodes along the camera's view with the sector and node each comes from, outlines the chosen one, hides it for the session and shows it again. N2a: the entity the collision line hit (a street lamp), its outline and hiding, a filter that leaves node classes out, and the classes recorded. With the bridge permission, sectors and resources are named through REDbridge. Switching it off shows again what it hid.",
   "main": "mod.mjs",
   "open": false,
   "permissions": ["bridge"],
+  "worldNodes": true,
   "requires": {
-    "rednode": ">=0.66.2"
+    "rednode": ">=0.93.0"
   }
 }

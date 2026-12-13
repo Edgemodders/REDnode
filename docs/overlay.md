@@ -168,6 +168,7 @@ The plugin owns window placement, so moving a window never waits on Chromium. Th
 | `resizable` | `true`, with `minWidth` and `minHeight` | The UI kit's `<rn-window>` shows a grip in its bottom-right corner; the host resizes the page and the plugin's `window.size` the window, keeping its top-left corner. The size is kept with the position. Since REDnode 0.49.0 |
 | `draggable` | yes or no | Drag handles are marked in the page's HTML, for example `data-rednode-drag` |
 | `hideWith` | game UI states | For example `menu`, `photo-mode`, `scene`. The plugin hides the window while that state is on |
+| `worldNodes` | `true` | The world node registry starts with the game while the package is switched on, so `world.pick` knows the sectors from the first load. Since REDnode 0.93.0 |
 
 Rules that make borderless windows behave:
 

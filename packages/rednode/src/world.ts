@@ -301,6 +301,33 @@ export interface WorldNode {
   volume?: number;
   /** For an entity or device node: its entity's id (`world.entity` reaches it). */
   entity?: string;
+  /**
+   * For {@link world.pick}: this node is what the collision line hit (its own collision, or its
+   * entity's), so it comes first. Since REDnode 0.93.0.
+   */
+  fromHit?: boolean;
+}
+
+/** What the collision line of {@link world.pick} hit, from the game's physics. Since REDnode 0.93.0. */
+export interface PickHitObject {
+  /** `"entity"`: an entity (a street lamp, a door, a person); `"node"`: a node instance the registry knows; `"other"`: neither. */
+  kind: "entity" | "node" | "other";
+  /** The hit object's class, such as `"gameObject"` or `"worldStaticMeshNodeInstance"`. */
+  class: string;
+  /** The registry's node for it, when known: the node itself, or the entity node an entity comes from. */
+  node: string | null;
+  /** The entity's id hash, for an entity: {@link world.highlight} and {@link world.setVisible} take it as `{ hash }`. */
+  entity: string | null;
+}
+
+/** One node class the registry has recorded, for {@link world.nodeKinds}. */
+export interface NodeKind {
+  /** The node class, such as `"worldInstancedMeshNode"`: what {@link PickOptions.kinds} and `exclude` take. */
+  kind: string;
+  /** How many nodes of it the registry knows. */
+  count: number;
+  /** How many of them are streamed in now. */
+  streamed: number;
 }
 
 /** Options for {@link world.pick}. */
@@ -331,14 +358,20 @@ export interface PickOptions {
   limit?: number;
   /** Only these node classes, such as `["worldMeshNode", "worldInstancedMeshNode"]`. */
   kinds?: string[];
+  /**
+   * Leave these node classes out, such as `["worldStaticDecalNode"]` to pick through decals.
+   * {@link world.nodeKinds} lists the classes the registry has seen. Since REDnode 0.93.0.
+   */
+  exclude?: string[];
   /** Also nodes not streamed in now. Default `false`. */
   all?: boolean;
   /** Also cast against the static collision, so each hit says whether its box holds that point. Default `true`. */
   physics?: boolean;
   /**
    * The collision groups the physics line is cast over; the nearest hit across them wins, and
-   * `physicsHit.group` names it. Default `["Static"]`. Objects baked by EDGEbuilder are in
-   * `"Dynamic"`, which a `"Static"` line passes through. Only the game's own group names are taken
+   * `physicsHit.group` names it. Default `["Static", "Dynamic"]` (`["Static"]` before REDnode
+   * 0.93.0): entities such as street lamps and objects baked by EDGEbuilder are in `"Dynamic"`,
+   * which a `"Static"` line passes through. Only the game's own group names are taken
    * (`Static`, `Dynamic`, `Terrain`, `PlayerBlocker`, `Vehicle`, `Water` and the rest; another is refused
    * with the list). Each group costs one more ray cast; at most 8. Since REDnode 0.71.0.
    *
@@ -368,8 +401,11 @@ export interface PickResult {
   hits: WorldNode[];
   /** How many crossed it, before `limit`. */
   found: number;
-  /** Where the collision cast hit, or null; `group` is the collision group that stopped it. */
-  physicsHit: { point: [number, number, number]; distance: number; group: string } | null;
+  /**
+   * Where the collision cast hit, or null; `group` is the collision group that stopped it, and
+   * `object` what it hit (since REDnode 0.93.0), or null when the game names nothing.
+   */
+  physicsHit: { point: [number, number, number]; distance: number; group: string; object: PickHitObject | null } | null;
   /** How many nodes near the ray were looked at, and how long it took in the game. */
   looked: number;
   ms: number;
@@ -1061,6 +1097,11 @@ function planOptions(p: ScenePlan): SpawnOptions {
  * await world.remove(id);
  * ```
  */
+// A node id as the registry takes it: "0x<sector>:<instance>", or "entity:<hash>" for an entity id.
+function nodeKey(id: string | EntityId): string {
+  return typeof id === "string" ? id : `entity:${id.hash}`;
+}
+
 export const world = {
   /** True when REDnode's world support runs: Codeware is installed and a game is loaded. */
   async available(): Promise<boolean> {
@@ -1377,6 +1418,7 @@ export const world = {
       max: options.max ?? 50,
       limit: options.limit ?? 20,
       ...(options.kinds ? { kinds: options.kinds } : {}),
+      ...(options.exclude ? { exclude: options.exclude } : {}),
       all: !!options.all,
       physics: options.physics !== false,
       ...(options.groups ? { groups: options.groups } : {}),
@@ -1434,23 +1476,52 @@ export const world = {
   },
 
   /**
-   * Outlines a node with the game's highlight, or takes it off with `null`. Cleared when your
-   * package stops. Experimental (#24): on game 2.5, meshes, decals and bent meshes; other kinds
-   * answer `false` with the reason as a warning.
+   * The node classes the registry has recorded, most first, with how many are streamed in: the
+   * names {@link PickOptions.kinds} and `exclude` take. Experimental (#24); since REDnode 0.93.0.
+   *
+   * @example
+   * ```ts
+   * const kinds = await world.nodeKinds();
+   * console.log(kinds.slice(0, 5).map((k) => `${k.kind} ${k.count}`).join(", "));
+   * const { hits } = await world.pick({ exclude: ["worldStaticDecalNode"] });
+   * ```
    */
-  async highlight(id: string, style: NodeHighlight | null = {}): Promise<boolean> {
-    const r = (await invoke("nodes.highlight", { id, on: style !== null, ...(style ?? {}) })) as { done: boolean; why?: string };
-    if (!r.done && r.why) console.warn(`world.highlight ${id}: ${r.why}`);
+  async nodeKinds(): Promise<NodeKind[]> {
+    return ((await invoke("nodes.kinds", {})) as { kinds: NodeKind[] }).kinds;
+  },
+
+  /**
+   * Outlines a node with the game's highlight, or takes it off with `null`. Cleared when your
+   * package stops. Experimental (#24): on game 2.5, meshes, decals and bent meshes; an entity
+   * node (a street lamp, a door) is outlined through its entity. Since REDnode 0.93.0 it also
+   * takes an entity id, `{ hash }`, as {@link PickHitObject.entity} gives it, and outlines the
+   * whole entity. Other kinds answer `false` with the reason as a warning.
+   *
+   * @example
+   * ```ts
+   * const { physicsHit } = await world.pick();
+   * const target = physicsHit?.object?.node ?? (physicsHit?.object?.entity ? { hash: physicsHit.object.entity } : null);
+   * if (target) await world.highlight(target, { outline: 2 });
+   * ```
+   */
+  async highlight(id: string | EntityId, style: NodeHighlight | null = {}): Promise<boolean> {
+    const key = nodeKey(id);
+    const r = (await invoke("nodes.highlight", { id: key, on: style !== null, ...(style ?? {}) })) as { done: boolean; why?: string };
+    if (!r.done && r.why) console.warn(`world.highlight ${key}: ${r.why}`);
     return r.done;
   },
 
   /**
    * Hides a node for the session, or shows it again. A hidden node that streams out and back in
    * is hidden again. Everything your package hid shows again when it stops. Experimental (#24).
+   * Since REDnode 0.93.0 it also takes an entity id, `{ hash }`: the entity's visual components
+   * are hidden (the game's TemporaryHide; reading them needs Codeware), and shown again when your
+   * package stops. A hidden entity that streams out and back in is not hidden again.
    */
-  async setVisible(id: string, visible: boolean): Promise<boolean> {
-    const r = (await invoke("nodes.visible", { id, visible })) as { done: boolean; why?: string };
-    if (!r.done && r.why) console.warn(`world.setVisible ${id}: ${r.why}`);
+  async setVisible(id: string | EntityId, visible: boolean): Promise<boolean> {
+    const key = nodeKey(id);
+    const r = (await invoke("nodes.visible", { id: key, visible })) as { done: boolean; why?: string };
+    if (!r.done && r.why) console.warn(`world.setVisible ${key}: ${r.why}`);
     return r.done;
   },
 

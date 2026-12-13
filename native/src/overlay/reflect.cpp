@@ -2706,6 +2706,48 @@ bool RaycastGroups(const float aFrom[3], const float aTo[3], const std::vector<s
 // "Static" cast passes through.
 bool Raycast(const float aFrom[3], const float aTo[3], const char* aGroup, bool& aHit, float aPoint[3], std::string& aError)
 {
+    RayTrace trace;
+    const bool ok = RaycastTrace(aFrom, aTo, aGroup, trace, aError);
+    aHit = trace.hit;
+    if (trace.hit)
+        std::memcpy(aPoint, trace.point, 3 * sizeof(float));
+    return ok;
+}
+
+// N2a: RaycastGroups with what the nearest hit was: its physics proxy, for PhysicsProxy_GetHitObject.
+bool RaycastGroupsTrace(const float aFrom[3], const float aTo[3], const std::vector<std::string>& aGroups, RayTrace& aOut,
+                        std::string& aGroup)
+{
+    aOut = RayTrace{};
+    float best = -1;
+    bool any = false;
+    for (const auto& group : aGroups)
+    {
+        RayTrace t;
+        std::string why;
+        if (!RaycastTrace(aFrom, aTo, group.c_str(), t, why))
+            continue;
+        any = true;
+        if (!t.hit)
+            continue;
+        const float d2 = (t.point[0] - aFrom[0]) * (t.point[0] - aFrom[0]) + (t.point[1] - aFrom[1]) * (t.point[1] - aFrom[1]) +
+                         (t.point[2] - aFrom[2]) * (t.point[2] - aFrom[2]);
+        if (best < 0 || d2 < best)
+        {
+            best = d2;
+            aOut = t;
+            aGroup = group;
+        }
+    }
+    return any;
+}
+
+// The cast itself. The TraceResult is native: its position is found by name, its physics proxy
+// at RED4ext.SDK's offsets (proxyID +0x48, actorIndex +0x4C, shapeIndex +0x50; 0x60 bytes).
+bool RaycastTrace(const float aFrom[3], const float aTo[3], const char* aGroup, RayTrace& aOut, std::string& aError)
+{
+    bool& aHit = aOut.hit;
+    float* aPoint = aOut.point;
     aHit = false;
     Handle<IScriptable> none;
     Handle<IScriptable> sys;
@@ -2758,6 +2800,13 @@ bool Raycast(const float aFrom[3], const float aTo[3], const char* aGroup, bool&
         aError = "the ray cast gave no TraceResult";
         return false;
     }
+    if (slots[3]->type->GetSize() >= 0x5C)
+    {
+        const auto* mem = static_cast<const uint8_t*>(slots[3]->mem);
+        std::memcpy(&aOut.proxyId, mem + 0x48, 4);
+        std::memcpy(&aOut.actorIndex, mem + 0x4C, 4);
+        std::memcpy(&aOut.shapeIndex, mem + 0x50, 4);
+    }
     for (const CClass* c = static_cast<const CClass*>(slots[3]->type); c; c = c->parent)
     {
         for (const CProperty* p : c->props)
@@ -2771,5 +2820,143 @@ bool Raycast(const float aFrom[3], const float aTo[3], const char* aGroup, bool&
     }
     aError = "TraceResult has no position";
     return false;
+}
+
+// ---- N2a: entities for the world node registry (#24) ----
+
+namespace
+{
+Handle<IScriptable> FindEntity(uint64_t aHash, std::string& aError)
+{
+    Value hash;
+    hash.kind = Value::Kind::Object;
+    hash.fields.emplace_back("hash", Text(std::to_string(aHash)));
+    Value args = NullArgs(1);
+    args.items.push_back(std::move(hash));
+    Handle<IScriptable> none;
+    Handle<IScriptable> entity;
+    if (CallNative(none, "ScriptGameInstance", "FindEntityByID", args, &entity, aError) && !entity && aError.empty())
+        aError = "not in the world";
+    return entity;
+}
+
+Value BoolValue(bool aOn)
+{
+    Value v;
+    v.kind = Value::Kind::Bool;
+    v.boolean = aOn;
+    return v;
+}
+} // namespace
+
+// The game's outline on a whole entity: an entRenderHighlightEvent queued on it (as VATS does
+// through the api; RED Hot Tools' inspector too). Off is the same event with indexes 0.
+bool EntityOutline(uint64_t aHash, bool aOn, uint8_t aOutline, uint8_t aFill, bool aSeeThrough, float aOpacity,
+                   std::string& aError)
+{
+    Handle<IScriptable> entity = FindEntity(aHash, aError);
+    if (!entity)
+        return false;
+    CClass* cls = CRTTISystem::Get()->GetClass("entRenderHighlightEvent");
+    if (!cls)
+    {
+        aError = "the game has no entRenderHighlightEvent";
+        return false;
+    }
+    auto* raw = static_cast<IScriptable*>(cls->CreateInstance(true));
+    if (!raw)
+    {
+        aError = "the game could not build an entRenderHighlightEvent";
+        return false;
+    }
+    Handle<IScriptable> evt(raw);
+    Value props;
+    props.kind = Value::Kind::Object;
+    props.fields.emplace_back("outlineIndex", NumberValue(aOn ? aOutline : 0));
+    props.fields.emplace_back("fillIndex", NumberValue(aOn ? aFill : 0));
+    props.fields.emplace_back("seeThroughWalls", BoolValue(aOn && aSeeThrough));
+    props.fields.emplace_back("opacity", NumberValue(aOn ? aOpacity : 0));
+    if (!SetProps(cls, raw, props, aError))
+        return false;
+    CBaseFunction* fn = FindNative(entity, nullptr, "QueueEvent", 1, aError);
+    if (!fn)
+        return false;
+    const uint32_t ref = RefFor(evt, true);
+    Value refValue;
+    refValue.kind = Value::Kind::Object;
+    refValue.fields.emplace_back("$ref", NumberValue(ref));
+    Value args;
+    args.kind = Value::Kind::Array;
+    args.items.push_back(std::move(refValue));
+    std::vector<std::unique_ptr<Slot>> slots;
+    std::vector<bool> wanted;
+    std::unique_ptr<Slot> ret;
+    const bool ok = Run(fn, entity, args, slots, wanted, ret, aError);
+    g_refs.erase(ref);
+    return ok;
+}
+
+// Hides an entity's visual components, or shows them again, with entIVisualComponent's own
+// TemporaryHide (Codeware's GetComponents lists them). aCount is how many it changed.
+bool EntityShow(uint64_t aHash, bool aVisible, int& aCount, std::string& aError)
+{
+    aCount = 0;
+    Handle<IScriptable> entity = FindEntity(aHash, aError);
+    if (!entity)
+        return false;
+    std::unique_ptr<Slot> ret;
+    if (!RunPlain(entity, nullptr, "GetComponents", 0, ret, aError)) // Codeware
+    {
+        aError = "reading an entity's components needs Codeware: " + aError;
+        return false;
+    }
+    const auto kind = ret->type->GetType();
+    if (kind != Kind::Array && kind != Kind::NativeArray)
+    {
+        aError = "GetComponents answered " + TypeName(ret->type);
+        return false;
+    }
+    static CClass* const visual = CRTTISystem::Get()->GetClass("entIVisualComponent");
+    const auto* arr = static_cast<const CRTTIBaseArrayType*>(ret->type);
+    const auto inner = arr->GetInnerType()->GetType();
+    const uint32_t n = arr->GetLength(ret->mem);
+    Value args;
+    args.kind = Value::Kind::Array;
+    args.items.push_back(BoolValue(!aVisible));
+    for (uint32_t k = 0; k < n; ++k)
+    {
+        void* el = arr->GetElement(ret->mem, k);
+        Handle<IScriptable> component = inner == Kind::Handle ? *static_cast<Handle<IScriptable>*>(el)
+                                        : inner == Kind::WeakHandle ? static_cast<WeakHandle<IScriptable>*>(el)->Lock()
+                                                                    : Handle<IScriptable>{};
+        if (!component || !visual || !component->GetType()->IsA(visual))
+            continue;
+        std::string why;
+        CBaseFunction* fn = FindNative(component, nullptr, "TemporaryHide", 1, why);
+        if (!fn)
+            continue;
+        std::vector<std::unique_ptr<Slot>> slots;
+        std::vector<bool> wanted;
+        std::unique_ptr<Slot> none;
+        if (Run(fn, component, args, slots, wanted, none, why))
+            aCount += 1;
+    }
+    return true;
+}
+
+// The entity id of an engine object PhysicsProxy_GetHitObject answered, or 0 when it is no entity.
+uint64_t EntityIdOf(const Handle<IScriptable>& aObject)
+{
+    static CClass* const entityClass = CRTTISystem::Get()->GetClass("entEntity");
+    if (!aObject || !entityClass || !aObject->GetType()->IsA(entityClass))
+        return 0;
+    Handle<IScriptable> self = aObject;
+    std::unique_ptr<Slot> id;
+    std::string why;
+    if (!RunPlain(self, nullptr, "GetEntityID", 0, id, why) || id->type->GetSize() < 8)
+        return 0;
+    uint64_t hash = 0;
+    std::memcpy(&hash, id->mem, 8);
+    return hash;
 }
 } // namespace rednode::overlay::detail

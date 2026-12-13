@@ -18,7 +18,14 @@
 //     camera's. With physics, the static collision is cast too and each hit says whether its box
 //     holds that point. "groups" (#60): the collision groups the line is cast over, the nearest hit
 //     across them winning (a bake's solid objects are "Dynamic"); default ["Static"].
+//     N2a (0.93.0): "exclude" leaves those classes out; "groups" defaults to ["Static","Dynamic"];
+//     physicsHit.object names what the collision line hit (PhysicsProxy_GetHitObject): a node
+//     instance the registry knows, or an entity, mapped to its entity node when it has one; that
+//     node comes first in hits ("fromHit": true).
+//   nodes.kinds {} -> {"kinds":[{"kind","count","streamed"}...]}: the node classes recorded, most first.
 //   nodes.get {"id":"0x<sector>:<instance>"} -> node | null
+//   An id may also be "entity:<entity id hash>" for nodes.highlight and nodes.visible: the whole
+//   entity is outlined (entRenderHighlightEvent) or its visual components hidden (TemporaryHide).
 //   nodes.highlight {...} -> {"done":false,"why"}: not on 2.5 yet (see below)
 //   nodes.visible {"id","visible":false} -> {"done","was","id"}: hides or shows the node for the
 //     session, through the game's own WorldNodeInstance_SetVisibility. A hidden node streamed in
@@ -90,6 +97,9 @@ constexpr uint32_t NodeAttachHash = 3515291207;     // WorldNodeInstance_Attach
 constexpr uint32_t NodeVisibilityHash = 2290487415; // WorldNodeInstance_SetVisibility (instance, bool)
 constexpr uint32_t ProxyHighlightHash = 1093803822;  // RenderProxy_SetHighlightParams (proxy, params*): bytes see-through, pattern, fill, outline
 constexpr uint32_t ProxyScanningHash = 2838044016;   // RenderProxy_SetScanningState (proxy, state): writes proxy+0x22
+// N2a: (out Handle<ISerializable>, proxy id, index 0 or 1) -> the node instance or entity a physics
+// proxy belongs to; the same arguments in 2.5 (+0x27d2d0) and 2.51 (+0x69ea90), static reading.
+constexpr uint32_t PhysicsHitObjectHash = 2394822845; // PhysicsProxy_GetHitObject
 
 constexpr size_t SetupSize = 0x90;
 constexpr size_t SetupNode = 0x50;
@@ -121,6 +131,8 @@ using ProxyHighlight_t = uint8_t (*)(void*, const HighlightParams*);
 using ProxyScanning_t = uint8_t (*)(void*, int8_t);
 ProxyHighlight_t g_proxyHighlight = nullptr;
 ProxyScanning_t g_proxyScanning = nullptr;
+using HitObject_t = void* (*)(Handle<ISerializable>&, uint32_t, uint32_t);
+HitObject_t g_hitObject = nullptr;
 
 SectorReady_t g_sectorReady = nullptr;
 SectorDtor_t g_sectorDtor = nullptr;
@@ -973,6 +985,7 @@ std::string Start(bool aInstances, std::string& aError)
     g_nodeVisibility = reinterpret_cast<NodeVisibility_t>(Resolve(NodeVisibilityHash));
     g_proxyHighlight = reinterpret_cast<ProxyHighlight_t>(Resolve(ProxyHighlightHash));
     g_proxyScanning = reinterpret_cast<ProxyScanning_t>(Resolve(ProxyScanningHash));
+    g_hitObject = reinterpret_cast<HitObject_t>(Resolve(PhysicsHitObjectHash));
     // Checked before anything is attached: the OnReady hook alone would record sectors that are
     // never taken out when the game frees them (game 2.51's address list has no destructor hash,
     // so there it is found in the sector's vtable).
@@ -1092,24 +1105,54 @@ std::string Pick(const json::Value& aParams, std::string& aError)
     const float max = static_cast<float>(NumberOr(aParams, "max", 50));
     const int limit = static_cast<int>(NumberOr(aParams, "limit", 20));
     const bool all = BoolOr(aParams, "all", false);
-    std::unordered_set<std::string> kinds;
+    std::unordered_set<std::string> kinds, exclude;
     if (const auto* k = aParams.Get("kinds"); k && k->kind == Value::Kind::Array)
         for (const auto& item : k->items)
             kinds.insert(item.text);
+    if (const auto* k = aParams.Get("exclude"); k && k->kind == Value::Kind::Array)
+        for (const auto& item : k->items)
+            exclude.insert(item.text);
+    auto wanted = [&](uint64_t aType) {
+        const std::string name = ClassName(aType);
+        return (kinds.empty() || kinds.count(name)) && !exclude.count(name);
+    };
 
     bool hit = false;
     float point[3] = {};
     std::string hitGroup;
+    RayTrace trace;
     if (BoolOr(aParams, "physics", true))
     {
-        // #60: the groups to cast over, nearest hit across them; "Static" alone by default.
+        // #60: the groups to cast over, nearest hit across them. N2a: "Static" and "Dynamic" by
+        // default, since an entity node's collision (a street lamp) is its entity's.
         std::vector<std::string> groups;
         if (!ReadGroups(aParams.Get("groups"), groups, aError))
             return {};
         if (groups.empty())
-            groups.push_back("Static");
+            groups = {"Static", "Dynamic"};
         const float to[3] = {from[0] + dir[0] * max, from[1] + dir[1] * max, from[2] + dir[2] * max};
-        RaycastGroups(from, to, groups, hit, point, hitGroup);
+        RaycastGroupsTrace(from, to, groups, trace, hitGroup);
+        hit = trace.hit;
+        std::memcpy(point, trace.point, sizeof(point));
+    }
+
+    // N2a: what the line hit, by its physics proxy: a node instance, or an entity (two tries, as
+    // RED Hot Tools: index 0 and 1). Read before the lock; mapped to a node under it.
+    Handle<ISerializable> hitObjects[2];
+    std::string objectClass;
+    uint64_t hitEntity = 0;
+    if (hit && g_hitObject && trace.proxyId)
+    {
+        for (uint32_t i = 0; i < 2; ++i)
+        {
+            g_hitObject(hitObjects[i], trace.proxyId, i);
+            if (!hitObjects[i])
+                continue;
+            if (auto* type = hitObjects[i]->GetType(); type && objectClass.empty())
+                objectClass = ClassName(type->GetName().hash);
+            if (!hitEntity)
+                hitEntity = EntityIdOf(*reinterpret_cast<Handle<IScriptable>*>(&hitObjects[i]));
+        }
     }
 
     struct Hit
@@ -1133,7 +1176,7 @@ std::string Pick(const json::Value& aParams, std::string& aError)
         const float dx = d.pos[0] - from[0], dy = d.pos[1] - from[1], dz = d.pos[2] - from[2];
         if (dx * dx + dy * dy + dz * dz > (max + 300) * (max + 300))
             continue;
-        if (!kinds.empty() && !kinds.count(ClassName(d.nodeType)))
+        if (!wanted(d.nodeType))
             continue;
         if (!helpers && kinds.empty() && IsHelper(d.nodeType))
             continue;
@@ -1165,11 +1208,44 @@ std::string Pick(const json::Value& aParams, std::string& aError)
             return a.volume < b.volume;
         return a.t < b.t;
     });
+    // N2a: the node the line hit, when the registry knows it: its own instance, or the entity
+    // node whose global id is the hit entity's id (a static entity's id is its node's).
+    const void* hitSetup = nullptr;
+    for (const auto& object : hitObjects)
+    {
+        if (!object || hitSetup)
+            continue;
+        if (const auto s = g_instanceSetup.find(object.instance); s != g_instanceSetup.end())
+            hitSetup = s->second;
+    }
+    if (!hitSetup && hitEntity)
+    {
+        for (const auto& [setup, d] : g_setups)
+        {
+            if (d.nodeId == hitEntity)
+            {
+                hitSetup = setup;
+                break;
+            }
+        }
+    }
+    if (hitSetup && !wanted(g_setups[hitSetup].nodeType))
+        hitSetup = nullptr;
+    if (hitSetup)
+    {
+        const auto at = std::find_if(hits.begin(), hits.end(), [&](const Hit& h) { return h.setup == hitSetup; });
+        Hit first = at != hits.end() ? *at : Hit{hitSetup, 0, 0, true, false};
+        if (at != hits.end())
+            hits.erase(at);
+        hits.insert(hits.begin(), first);
+    }
     std::string list = "[";
     for (int i = 0; i < static_cast<int>(hits.size()) && i < limit; ++i)
     {
         auto& d = g_setups[hits[i].setup];
         std::string extra = ",\"distance\":" + Num(hits[i].t) + ",\"volume\":" + Num(hits[i].volume);
+        if (hits[i].setup == hitSetup)
+            extra += ",\"fromHit\":true";
         if (hit)
         {
             extra += std::string(",\"holdsHit\":") + (hits[i].holds ? "true" : "false");
@@ -1177,17 +1253,53 @@ std::string Pick(const json::Value& aParams, std::string& aError)
         list += (i ? "," : "") + NodeJson(hits[i].setup, d, extra.c_str());
     }
     list += "]";
+    const std::string hitNode = hitSetup ? IdOf(g_setups[hitSetup].sector, g_setups[hitSetup].instance) : std::string();
     ReleaseSRWLockExclusive(&g_lock);
+    std::string object = "null";
+    if (hitObjects[0] || hitObjects[1])
+    {
+        object = std::string("{\"kind\":") + (hitEntity ? "\"entity\"" : hitSetup ? "\"node\"" : "\"other\"") +
+                 ",\"class\":" + JsonString(objectClass) +
+                 ",\"node\":" + (hitNode.empty() ? std::string("null") : JsonString(hitNode)) +
+                 ",\"entity\":" + (hitEntity ? JsonString(std::to_string(hitEntity)) : std::string("null")) + "}";
+    }
     const float hitDistance =
         hit ? std::sqrt((point[0] - from[0]) * (point[0] - from[0]) + (point[1] - from[1]) * (point[1] - from[1]) +
                         (point[2] - from[2]) * (point[2] - from[2]))
             : 0;
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
     return "{\"hits\":" + list + ",\"found\":" + std::to_string(hits.size()) + ",\"physicsHit\":" +
-           (hit ? "{\"point\":" + Vec(point, 3) + ",\"distance\":" + Num(hitDistance) + ",\"group\":" + JsonString(hitGroup) + "}"
+           (hit ? "{\"point\":" + Vec(point, 3) + ",\"distance\":" + Num(hitDistance) + ",\"group\":" + JsonString(hitGroup) +
+                      ",\"object\":" + object + "}"
                 : std::string("null")) +
            ",\"from\":" + Vec(from, 3) + ",\"dir\":" + Vec(dir, 3) + ",\"looked\":" + std::to_string(looked) +
            ",\"ms\":" + Num(ms) + "}";
+}
+
+// N2a: the node classes the registry has recorded, with how many and how many are streamed in.
+std::string Kinds()
+{
+    struct Count
+    {
+        size_t all = 0, streamed = 0;
+    };
+    std::unordered_map<uint64_t, Count> counts;
+    AcquireSRWLockShared(&g_lock);
+    for (const auto& [setup, d] : g_setups)
+    {
+        auto& c = counts[d.nodeType];
+        c.all += 1;
+        if (InstanceOf(setup))
+            c.streamed += 1;
+    }
+    ReleaseSRWLockShared(&g_lock);
+    std::vector<std::pair<uint64_t, Count>> list(counts.begin(), counts.end());
+    std::sort(list.begin(), list.end(), [](const auto& a, const auto& b) { return a.second.all > b.second.all; });
+    std::string out = "{\"kinds\":[";
+    for (size_t i = 0; i < list.size(); ++i)
+        out += (i ? "," : "") + std::string("{\"kind\":") + JsonString(ClassName(list[i].first)) +
+               ",\"count\":" + std::to_string(list[i].second.all) + ",\"streamed\":" + std::to_string(list[i].second.streamed) + "}";
+    return out + "]}";
 }
 
 const void* SetupFor(const std::string& aId)
@@ -1204,9 +1316,37 @@ bool ApplyVisible(void* aInstance, bool aVisible)
     return true;
 }
 
+// "entity:<hash>" -> the hash; 0 for another id.
+uint64_t EntityIdIn(const std::string& aId)
+{
+    if (aId.rfind("entity:", 0) != 0)
+        return 0;
+    try
+    {
+        return std::stoull(aId.substr(7), nullptr, 0);
+    }
+    catch (...)
+    {
+        return 0;
+    }
+}
+
+std::string OutlineEntity(uint64_t aEntity, const json::Value& aParams)
+{
+    const bool on = BoolOr(aParams, "on", true);
+    std::string why;
+    const bool ok = EntityOutline(aEntity, on, static_cast<uint8_t>(NumberOr(aParams, "outline", 1)),
+                                  static_cast<uint8_t>(NumberOr(aParams, "fill", 0)), BoolOr(aParams, "seeThrough", false),
+                                  static_cast<float>(NumberOr(aParams, "opacity", 1)), why);
+    return ok ? std::string("{\"done\":true,\"entity\":") + JsonString(std::to_string(aEntity)) + "}"
+              : "{\"done\":false,\"why\":" + JsonString("the entity: " + why) + "}";
+}
+
 std::string Highlight(const json::Value& aParams, std::string& aError)
 {
     const std::string id = StringOr(aParams, "id");
+    if (const uint64_t entity = EntityIdIn(id))
+        return OutlineEntity(entity, aParams);
     if (!g_proxyHighlight)
     {
         aError = "this game version's address list lacks the render proxy's highlight";
@@ -1230,6 +1370,9 @@ std::string Highlight(const json::Value& aParams, std::string& aError)
         return "{\"done\":false,\"why\":" + JsonString(setup ? "not streamed in" : "no such node now") + "}";
     void* proxy = ProxyOf(instance.instance);
     if (!proxy)
+        if (const uint64_t entity = EntityOf(instance.instance))
+            return OutlineEntity(entity, aParams); // an entity node: its entity's own outline
+    if (!proxy)
         return "{\"done\":false,\"why\":\"no render proxy REDnode knows for this kind on game 2.5 (meshes, decals and bent meshes only)\"}";
     g_proxyHighlight(proxy, &params);
     if (g_proxyScanning)
@@ -1246,6 +1389,15 @@ std::string Visible(const json::Value& aParams, std::string& aError)
         return {};
     }
     const bool visible = BoolOr(aParams, "visible", false);
+    if (const uint64_t entity = EntityIdIn(id))
+    {
+        int count = 0;
+        std::string why;
+        if (!EntityShow(entity, visible, count, why))
+            return "{\"done\":false,\"id\":" + JsonString(id) + ",\"why\":" + JsonString("the entity: " + why) + "}";
+        return "{\"done\":" + std::string(count ? "true" : "false") + ",\"id\":" + JsonString(id) +
+               ",\"components\":" + std::to_string(count) + (count ? "" : ",\"why\":\"the entity has no visual components\"") + "}";
+    }
     AcquireSRWLockExclusive(&g_lock);
     if (visible)
         g_hidden.erase(id);
@@ -1294,6 +1446,8 @@ std::string WorldNodes(const std::string& aMethod, const json::Value& aParams, s
         ReleaseSRWLockExclusive(&g_lock);
         return out;
     }
+    if (aMethod == "nodes.kinds")
+        return Kinds();
     if (aMethod == "nodes.highlight")
         return Highlight(aParams, aError);
     if (aMethod == "nodes.visible")

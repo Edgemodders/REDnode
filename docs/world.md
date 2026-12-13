@@ -2209,6 +2209,42 @@ Their argument layouts are RED Hot Tools' for 2.31 and unverified on 2.5 until a
 3. **Who may stream the world elsewhere** (N2d). It can leave V's own area unloaded while V stands there. World calls need no permission today. Recommended: a new `stream` permission switch, named in the Mod Manager with what it can do, one package at a time, given back when the package stops, and a line in the launcher while it is on, as for test sessions. The other way is no switch, like the rest of `world`.
 4. **The MCP tools** (N2c): reads without asking, hide and outline asking first. Recommended as written.
 
+### N2a: built (REDnode 0.93.0, 2026-12-13)
+
+Built on 2026-12-13 at the owner's word ("start the reading then begin the N2 build"), after the static reading that lets the registry start on game 2.51 (the "Game 2.51: the static reading" table, its world node registry row). Not run in the game.
+
+| Part | What it does | Where |
+|---|---|---|
+| What the line hit | `world.pick`'s collision line now names what it hit: `physicsHit.object` is `{ kind, class, node, entity }`, from the game's `PhysicsProxy_GetHitObject` (hash 2394822845, in 2.5's and 2.51's address lists; the same three arguments in both by static reading: an out handle, the hit's physics proxy id, index 0 or 1, tried as RED Hot Tools does). A node instance the registry knows names its node; an entity names its id, and its entity node when the registry has a node whose global id is the entity's (a static entity's id is its node's). That node comes first in `hits`, with `fromHit: true` | `Pick` in worldnodes.cpp; `RaycastTrace`/`RaycastGroupsTrace` in reflect.cpp read the TraceResult's `proxyID` at +0x48 (RED4ext.SDK's layout) |
+| Dynamic collision | The line is cast over `["Static", "Dynamic"]` by default (it was `["Static"]`): an entity node's collision, such as a street lamp's, is its entity's, which the static line passed through in S24's step 5 | the same |
+| `exclude` | `world.pick({ exclude: [...] })` leaves node classes out, beside `kinds` | the same, world.ts |
+| `world.nodeKinds()` | The node classes the registry has recorded, most first, with how many are streamed in (bridge method `nodes.kinds`) | `Kinds` in worldnodes.cpp, world.ts |
+| Entities outlined | `world.highlight` takes an entity id, `{ hash }` (sent as `"entity:<hash>"`), and outlines the whole entity with an `entRenderHighlightEvent` queued on it (as VATS did through the api). An entity node with no render proxy REDnode knows (a street lamp) is outlined through its entity | `EntityOutline` in reflect.cpp, `Highlight` in worldnodes.cpp |
+| Entities hidden | `world.setVisible({ hash }, false)` hides the entity's visual components with the game's own `entIVisualComponent.TemporaryHide` (Codeware's `GetComponents` lists them), and shows them again; the host shows them again when the package stops, as for nodes. An entity node still hides through the node (D1a showed it hides its entity) | `EntityShow` in reflect.cpp |
+| `"worldNodes": true` | In a manifest: the registry starts with the game (at the plugin's hello) while the package is switched on, or when it is switched on, so it knows the sectors from the first load (Q2 of the plan) | `startWorldNodesFor` in main.js; the Mod Editor's field list |
+| World nodes test 0.2.0 | Logs what the line hit, **Choose the hit entity**, **Kinds**, a **Leave out these kinds** box; asks for `worldNodes` | `packages/overlay/apps/nodes-test` |
+
+Unverified until the test: the TraceResult's `proxyID` offset on 2.51, which index of `GetHitObject` answers an entity, whether `TemporaryHide` hides a street lamp's light too, and every 2.51 read the registry makes (the sector layout, the instance state bits at +0x8C, the mesh boxes), since the registry has not run on 2.51.
+
+Checks: `REDnode_vtable_tests` (the destructor beside OnReady, both exes), a stand-in check of the package's calls (scratchpad `n2a/check.mjs`, 10) and the mock game for `"worldNodes"` (scratchpad `n2a/run.sh`, 2: on, one `nodes.start`; off, none).
+
+### N2a test
+
+Before: with the game closed, deploy REDnode 0.93.0 (Claude does it with your OK). In the game, in the Mod Manager, switch on **World nodes test** (0.2.0) and its **Allowed** (the `bridge` permission, for names). It starts the registry by itself before your first load.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Load a save outdoors in the city. In the World nodes test, press **State** | The state line names the hooks sectorReady, sectorGone and nodeInitialize, a layout, and some hundreds of sectors. The plugin log says where it found the sector's destructor ("by its vtable" on 2.51) and that hidden nodes are hidden again by a check each frame |
+| 2 | Aim the camera at a street lamp a few metres away, press F10, then **Pick** | The log's "it hit:" line names an entity with its id, and a node; hit 1 is the lamp's node (marked "what the line hit"), a `worldEntityNode` or close kin |
+| 3 | Press **Outline**. **Look:** is the lamp outlined? | Yes |
+| 4 | Press **Outline off**, then **Hide**. **Look:** did the lamp disappear? | Yes |
+| 5 | Press **Show all hidden** | The lamp is back |
+| 6 | Aim at a parked car or a person, F10, **Pick**, then **Choose the hit entity**, **Outline**, then **Hide**. **Look:** was it outlined, then hidden? Then **Show all hidden** | Outlined, then hidden; back after Show all hidden |
+| 7 | Aim at a wall with graffiti or a poster, **Pick**, and note the first hit. Type `worldStaticDecalNode` into **Leave out these kinds**, press Enter, then **Pick** again | The second pick lists no decal |
+| 8 | Press **Kinds** | A list of node classes with counts, the most common first |
+| 9 | Clear the box, aim at a small static object (a bin, a bench), **Pick**, **Hide**. Fast travel somewhere far, then back. **Look:** is it still hidden? | Yes (on 2.51 the check each frame hides it again) |
+| 10 | Switch the World nodes test off in the Mod Manager | Everything it hid shows again |
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.
