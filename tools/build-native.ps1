@@ -51,6 +51,8 @@ if ($LASTEXITCODE) { throw 'Surface unit tests failed.' }
 if ($LASTEXITCODE) { throw 'Weather node unit tests failed.' }
 & (Join-Path $build "$Config\REDnode_bones_tests.exe")
 if ($LASTEXITCODE) { throw 'Bones unit tests failed.' }
+& (Join-Path $build "$Config\REDnode_vtable_tests.exe")
+if ($LASTEXITCODE) { throw 'Vtable unit tests failed.' }
 & (Join-Path $build "$Config\REDnode_raygroups_tests.exe")
 if ($LASTEXITCODE) { throw 'Ray group unit tests failed.' }
 & (Join-Path $build "$Config\REDnode_gamepad_tests.exe")

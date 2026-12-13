@@ -58,6 +58,7 @@
 #include "jvalue.hpp"
 #include "overlay.hpp"
 #include "pins.hpp"
+#include "vtable.hpp"
 
 #include <RED4ext/Scripting/Natives/CResource.hpp>
 
@@ -198,6 +199,45 @@ uintptr_t Resolve(uint32_t aHash)
         return red4ext ? reinterpret_cast<Resolve_t>(GetProcAddress(red4ext, "RED4ext_ResolveAddress")) : nullptr;
     }();
     return resolve ? resolve(aHash) : 0;
+}
+
+// The sector's destructor: by its hash (2.31, 2.5), else (2.51, whose address list has none) the
+// deleting destructor in the sector's vtable, slot 3 beside OnReady at slot 5 (vtable.hpp). The
+// deleting destructor takes (sector, flags) and runs the destructor's work first, so the hook
+// forgets the sector at the same moment. Found once.
+uintptr_t SectorDtorPlace(const char*& aHow)
+{
+    if (const uintptr_t at = Resolve(SectorDtorHash))
+    {
+        aHow = "address list";
+        return at;
+    }
+    aHow = "vtable";
+    static const uintptr_t found = []() -> uintptr_t {
+        const uintptr_t onReady = Resolve(SectorReadyHash);
+        if (!onReady)
+            return 0;
+        const auto* image = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(image + reinterpret_cast<const IMAGE_DOS_HEADER*>(image)->e_lfanew);
+        const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
+        std::vector<vtable::Range> code, data;
+        for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++, section++)
+        {
+            const vtable::Range r{image + section->VirtualAddress, image + section->VirtualAddress + section->Misc.VirtualSize};
+            if (section->Characteristics & IMAGE_SCN_MEM_EXECUTE)
+                code.push_back(r);
+            else if (std::strncmp(reinterpret_cast<const char*>(section->Name), ".rdata", 8) == 0)
+                data.push_back(r);
+        }
+        const auto started = std::chrono::steady_clock::now();
+        int count = 0;
+        const uint64_t at = vtable::SlotBeside(data, code, onReady, 5, 3, &count);
+        Log("World nodes: the sector's deleting destructor by its vtable: %d table(s), at +0x%llx (%.1f ms)", count,
+            static_cast<unsigned long long>(at ? at - reinterpret_cast<uint64_t>(image) : 0),
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+        return static_cast<uintptr_t>(at);
+    }();
+    return found;
 }
 uint64_t Rva(const void* aAt)
 {
@@ -934,11 +974,14 @@ std::string Start(bool aInstances, std::string& aError)
     g_proxyHighlight = reinterpret_cast<ProxyHighlight_t>(Resolve(ProxyHighlightHash));
     g_proxyScanning = reinterpret_cast<ProxyScanning_t>(Resolve(ProxyScanningHash));
     // Checked before anything is attached: the OnReady hook alone would record sectors that are
-    // never taken out when the game frees them (game 2.51's address list has no destructor hash).
-    if (!g_attached[1] && !Resolve(SectorDtorHash))
+    // never taken out when the game frees them (game 2.51's address list has no destructor hash,
+    // so there it is found in the sector's vtable).
+    const char* dtorHow = "";
+    const uintptr_t dtorAt = g_attached[1] ? 0 : SectorDtorPlace(dtorHow);
+    if (!g_attached[1] && !dtorAt)
     {
-        aError = "the world node registry is not available on this game version: the sector destructor is not in "
-                 "RED4ext's address list";
+        aError = "the world node registry is not available on this game version: the sector destructor is neither in "
+                 "RED4ext's address list nor found in the sector's vtable";
         return {};
     }
     std::string attached = "[";
@@ -949,9 +992,17 @@ std::string Start(bool aInstances, std::string& aError)
             continue;
         if (!g_attached[i])
         {
-            const uintptr_t at = Resolve(hooks[i].hash);
+            const uintptr_t at = i == 1 ? dtorAt : Resolve(hooks[i].hash);
             if (!at)
             {
+                // Game 2.51 builds the node attach into the streaming jobs, so its address list has
+                // none: UpdateWorldNodes hides hidden nodes again by their state bits instead.
+                if (i == 3)
+                {
+                    Log("World nodes: nodeAttach is not in this game's address list; hidden nodes are hidden again by a "
+                        "check of their state each frame");
+                    continue;
+                }
                 missing += std::string(missing.empty() ? "" : ", ") + hooks[i].name;
                 continue;
             }
@@ -1253,9 +1304,27 @@ std::string WorldNodes(const std::string& aMethod, const json::Value& aParams, s
 
 void UpdateWorldNodes()
 {
-    if (!g_attached[3])
+    if (!g_attached[0] || g_hiddenCount.load(std::memory_order_relaxed) == 0)
         return;
     std::vector<Handle<ISerializable>> again;
+    if (!g_attached[3])
+    {
+        // No attach hook (game 2.51): a hidden node streamed in again shows as attached and visible
+        // (state bits 5 and 9); hide it again. The hidden list is the player's own, so it is short.
+        AcquireSRWLockShared(&g_lock);
+        for (const auto& id : g_hidden)
+        {
+            const void* setup = SetupFor(id);
+            if (!setup)
+                continue;
+            if (auto h = InstanceOf(setup); h && StateOf(h.instance) == 3)
+                again.push_back(h);
+        }
+        ReleaseSRWLockShared(&g_lock);
+        for (auto& h : again)
+            ApplyVisible(h.instance, false);
+        return;
+    }
     AcquireSRWLockExclusive(&g_lock);
     while (!g_attachedQueue.empty())
     {

@@ -158,6 +158,10 @@ add_executable(REDnode_bones_tests tests/bones_test.cpp)
 target_compile_definitions(REDnode_bones_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(REDnode_bones_tests PRIVATE /W4 /utf-8)
 
+add_executable(REDnode_vtable_tests tests/vtable_test.cpp)
+target_compile_definitions(REDnode_vtable_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_compile_options(REDnode_vtable_tests PRIVATE /W4 /utf-8)
+
 add_executable(REDnode_raygroups_tests tests/raygroups_test.cpp)
 target_compile_options(REDnode_raygroups_tests PRIVATE /W4 /utf-8)
 
