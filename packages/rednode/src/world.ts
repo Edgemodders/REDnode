@@ -718,6 +718,16 @@ export interface LoadResult {
   /** Objects not spawned, and why. */
   skipped: { object: string; why: string }[];
   notes: string[];
+  /**
+   * The scene's `remove` world edits (format 3) hidden now: their nodes are streamed in and the
+   * world node registry hid them. Since REDnode 0.94.0.
+   */
+  removed: number;
+  /**
+   * Removals whose node is not streamed in now (its sector is not loaded, or loaded before the
+   * registry started): each is hidden when its sector loads. Since REDnode 0.94.0.
+   */
+  pending: number;
   ms: number;
 }
 
@@ -760,6 +770,7 @@ const HOLD_SECONDS = 86400;
 // again (the host sends "world-refresh" with the ones that use a swapped file).
 const mine = new Map<string, SpawnedEntry>();
 const scenes = new Map<string, string[]>(); // scene name -> id hashes
+const sceneHidden = new Map<string, string[]>(); // scene name -> the registry's node ids its removals hid (N2b)
 const respawnHandlers = new Set<(before: EntityId, after: EntityId) => void>();
 const unsettled = new Set<string>(); // people spawned with wait: false, settled once they attach
 let listening = false;
@@ -1834,6 +1845,14 @@ export const world = {
    * package spawns itself. Objects left out are in the answer's `skipped`, as `not in kinds` or
    * `skipped by id`.
    *
+   * A format 3 scene's `remove` world edits (#51) hide the game's own objects it names, through
+   * the world node registry (started if it is not running): `removed` counts those hidden now,
+   * `pending` those whose sector is not loaded, hidden when it loads. {@link world.unload} shows
+   * them again, and so does your package stopping. The registry knows only the sectors that load
+   * after it starts, so a removal in an area already loaded waits until it loads again (a save
+   * load, a fast travel), unless a package with `"worldNodes": true` started it with the game.
+   * `edits: false` leaves the removals out. Door states are not applied yet. Since REDnode 0.94.0.
+   *
    * @example
    * ```ts
    * const r = await world.load("scenes/my_alley.scene.json");
@@ -1853,6 +1872,7 @@ export const world = {
       label?: boolean | ((object: string) => string | PinLabel | null);
       kinds?: ("mesh" | "entity" | "npc" | "light")[];
       skip?: string[];
+      edits?: boolean;
     } = {},
   ): Promise<LoadResult> {
     const started = Date.now();
@@ -1886,15 +1906,43 @@ export const world = {
         skipped.push({ object: plan.object, why: (err as Error).message });
       }
     }
-    return { name, spawned, skipped, notes: read.notes, ms: Date.now() - started };
+    // N2b (#51 step 2): the scene's removals, hidden through the world node registry.
+    const notes = [...read.notes];
+    let removed = 0;
+    let pending = 0;
+    if (read.removals.length && options.edits === false) {
+      notes.push(`${read.removals.length} removal${read.removals.length === 1 ? "" : "s"} of the game's own objects left out (edits: false)`);
+    } else if (read.removals.length) {
+      const hidden: string[] = [];
+      sceneHidden.set(name, hidden);
+      try {
+        await invoke("nodes.start", {});
+        for (const r of read.removals) {
+          for (const id of [r.node, ...r.proxies]) {
+            const res = (await invoke("nodes.visible", { id, visible: false })) as { done: boolean };
+            hidden.push(id);
+            if (id === r.node) (res.done ? removed++ : pending++);
+          }
+        }
+      } catch (err) {
+        notes.push(`removals not applied: ${(err as Error).message}`);
+      }
+    }
+    return { name, spawned, skipped, notes, removed, pending, ms: Date.now() - started };
   },
 
-  /** Removes what {@link world.load} spawned for that scene. Resolves with how many were removed. */
+  /**
+   * Removes what {@link world.load} spawned for that scene, and shows again the game's objects
+   * its removals hid. Resolves with how many spawned objects were removed.
+   */
   async unload(name: string): Promise<number> {
     const ids = scenes.get(name) ?? [];
     scenes.delete(name);
     let n = 0;
     for (const hash of ids) if (await world.remove(hash).catch(() => false)) n += 1;
+    const hidden = sceneHidden.get(name) ?? [];
+    sceneHidden.delete(name);
+    for (const id of hidden) await invoke("nodes.visible", { id, visible: true }).catch(() => null);
     return n;
   },
 

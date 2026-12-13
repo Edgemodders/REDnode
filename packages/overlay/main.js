@@ -3124,7 +3124,28 @@ async function loadSceneForAgent(file, name, filter = {}) {
       skipped.push({ object: plan.object, why: err.message });
     }
   }
-  return { name: scene, spawned, skipped, notes: read.notes };
+  // N2b (#51 step 2): the scene's removals hidden through the world node registry, shown again
+  // at world_unload (an assistant's scenes belong to no package, so they stay until then).
+  const notes = [...read.notes];
+  let removed = 0;
+  let pending = 0;
+  const hidden = [];
+  agentSceneHidden.set(scene, hidden);
+  if (read.removals?.length) {
+    try {
+      await nodesCall(null, 'nodes.start', {});
+      for (const r of read.removals) {
+        for (const node of [r.node, ...r.proxies]) {
+          const res = await nodesCall(null, 'nodes.visible', { id: node, visible: false });
+          hidden.push(node);
+          if (node === r.node) res?.done ? removed++ : pending++;
+        }
+      }
+    } catch (err) {
+      notes.push(`removals not applied: ${err.message}`);
+    }
+  }
+  return { name: scene, spawned, skipped, notes, removed, pending };
 }
 
 async function unloadSceneForAgent(name) {
@@ -3133,8 +3154,12 @@ async function unloadSceneForAgent(name) {
   agentScenes.delete(name);
   let removed = 0;
   for (const id of ids) if (await removeForAgent(id).catch(() => false)) removed += 1;
-  return { name, removed };
+  const hidden = agentSceneHidden.get(name) ?? [];
+  agentSceneHidden.delete(name);
+  for (const node of hidden) await nodesCall(null, 'nodes.visible', { id: node, visible: true }).catch(() => null);
+  return { name, removed, shown: hidden.length };
 }
+const agentSceneHidden = new Map(); // MCP scene name -> the registry's node ids its removals hid
 
 // Where an entity is now, read in the game (#27): it may have been moved since its spawn.
 async function placeForAgent(hash) {

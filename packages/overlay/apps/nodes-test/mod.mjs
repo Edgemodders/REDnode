@@ -14,6 +14,8 @@
 //   N2a (0.2.0): the pick logs what the collision line hit (physicsHit.object: an entity, a node);
 //   Choose the hit entity acts on that entity by its id even when no node is known for it;
 //   Exclude leaves node classes out; Kinds lists the classes the registry has recorded.
+//   N2b (0.3.0): Add to the scene writes the chosen node into a format 3 scene as a remove edit
+//   (#51 step 2); Load the scene and Unload the scene run world.load and world.unload on it.
 //
 // With the bridge permission, sector and resource hashes are named through REDbridge.
 
@@ -162,6 +164,40 @@ const chooseEntity = () => {
   say(`Chose the hit entity ${hitEntity.hash}`);
 };
 
+// N2b: a format 3 scene built from chosen nodes, as EDGEbuilder writes its removals (sector
+// hash and entry, from the registry's id "0x<sector>:<entry>").
+const sceneEdits = [];
+const addToScene = () => {
+  const n = chosen;
+  if (!n || n.entityOnly) return say('Add to the scene: choose a node first (an entity alone is no node)');
+  const [sectorHash, entry] = n.id.split(':');
+  if (sceneEdits.some((e) => e.node.sectorHash === sectorHash && e.node.entry === Number(entry))) return say(`${n.id} is in the scene already`);
+  sceneEdits.push({
+    id: `remove_${sceneEdits.length + 1}`,
+    action: 'remove',
+    what: 'mesh',
+    label: `${n.kind} ${n.id}`,
+    node: { sector: '', sectorHash, entry: Number(entry), node: n.index, type: n.kind },
+  });
+  say(`Added ${n.kind} ${n.id} to the scene (${sceneEdits.length} removal${sceneEdits.length === 1 ? '' : 's'})`);
+};
+const loadScene = () =>
+  step('Load the scene', async () => {
+    if (!sceneEdits.length) return 'nothing in the scene: Add to the scene first';
+    const r = await world.load({ format: 3, name: 'n2b_test', objects: [], worldEdits: sceneEdits });
+    for (const note of r.notes) say(`  note: ${note}`);
+    return `${r.removed} removed now, ${r.pending} pending (hidden when their area loads)`;
+  });
+const unloadScene = () =>
+  step('Unload the scene', async () => {
+    await world.unload('n2b_test');
+    return 'its removals shown again';
+  });
+const clearScene = () => {
+  sceneEdits.length = 0;
+  say('The scene is empty (a loaded copy stays until Unload)');
+};
+
 const listKinds = () =>
   step('Kinds', async () => {
     const kinds = await world.nodeKinds();
@@ -259,6 +295,13 @@ ui.window({
       ui.button('Hide', hide),
       ui.button('Show all hidden', showAll, { variant: 'ghost' }),
       ui.button('Again by id', again, { variant: 'ghost' }),
+    ),
+    ui.heading('A scene that removes the chosen nodes (N2b)'),
+    ui.row(
+      ui.button('Add to the scene', addToScene),
+      ui.button('Load the scene', loadScene),
+      ui.button('Unload the scene', unloadScene, { variant: 'ghost' }),
+      ui.button('Empty the scene', clearScene, { variant: 'ghost' }),
     ),
     log,
   ],

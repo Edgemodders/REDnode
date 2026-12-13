@@ -2256,6 +2256,33 @@ The world node registry's first run on game 2.51, beside the owner's 2.51 fork f
 | REDnode 0.93.2 | Step 6: the pick reached the car (`entity vehicleCarBaseObject`, hit in `Vehicle`), but its outline was refused: REDnode wrote the colour index 2 as "2.000000", which a Uint8 refuses (`NumberValue` in reflect.cpp). Fixed in 0.93.3: whole numbers written whole |
 | REDnode 0.93.3 | **Step 6 passed**: a car and a person picked as entities, outlined and hidden, shown again. **N2a passed** |
 
+### N2b: built (REDnode 0.94.0, 2026-12-13)
+
+Scene removals, #51 step 2, built on 2026-12-13 right after N2a passed. Not run in the game.
+
+| Part | What it does | Where |
+|---|---|---|
+| The reader | A format 3 scene's `remove` edits become `removals`: each edit's node as the registry's id, `0x<sector hash>:<entry>` (the hash in lowercase hex without leading zeros, as the plugin writes it; the entry is what the registry calls the instance), with the entity's proxy meshes the edit lists. An edit with no sector hash and entry is noted and left out. Door states are still noted as not applied | `readScene` in scene.ts (`removalsOf`, `nodeIdOf`) |
+| `world.load` | Starts the registry if it is not running and hides each removal and its proxies (`nodes.visible`); answers `removed` (hidden now) and `pending` (not streamed in: hidden when its sector loads, through the hidden list). `edits: false` leaves them out, with a note | world.ts |
+| `world.unload` | Shows the scene's removals again. A package stopping shows them again too (the host's per-package hidden list, as for `world.setVisible`) | world.ts; `worldNodesGone` in main.js |
+| MCP `world_load` | The same for an assistant's scenes, shown again at its unload (they belong to no package) | `loadSceneForAgent`, `unloadSceneForAgent` in main.js |
+| World nodes test 0.3.0 | **Add to the scene** writes the chosen node into a format 3 scene as a `remove` edit; **Load the scene**, **Unload the scene**, **Empty the scene** | `packages/overlay/apps/nodes-test` |
+
+The registry knows only the sectors that load after it starts, so a removal in an area already loaded is `pending` until the area loads again, unless a package with `"worldNodes": true` started it with the game. Checks: scratchpad `n2b/check.mjs` (16: the ids, proxies, notes, `removed` and `pending`, unload, `edits: false`, a scene loaded twice).
+
+### N2b test
+
+Before: with the game closed, deploy REDnode 0.94.0 (Claude does it with your OK). In the Mod Manager, switch on **World nodes test** (0.3.0) and its **Allowed** before loading a save.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Load a save outdoors. Aim at a bench or a bin, F10, **Pick** (hit 1 is its mesh), then **Add to the scene**. Aim at a second small object, **Pick**, **Add to the scene** | The log says each was added, 2 removals |
+| 2 | Press **Load the scene**. **Look:** are both gone? | The log says "2 removed now, 0 pending" |
+| 3 | Press **Unload the scene**. **Look:** are both back? | Yes |
+| 4 | Press **Load the scene** again, fast travel somewhere far, then back. **Look:** are both still gone? | Yes |
+| 5 | Press **Unload the scene**. Fast travel somewhere far, press **Load the scene** there, then fast travel back. **Look:** are both gone? | The log said "0 removed now, 2 pending"; both are gone on arrival |
+| 6 | Switch the World nodes test off in the Mod Manager. **Look:** are both back? | Yes |
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.

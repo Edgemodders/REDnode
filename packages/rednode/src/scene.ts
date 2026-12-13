@@ -3,8 +3,10 @@
  * calls, so the host uses it too (the MCP server's `world_load`).
  *
  * The format is EDGEbuilder's ([scene format](https://edgemodders.github.io/EDGEbuilder/scene.html)):
- * format 1, plus format 2's draft `npc` kind, and format 3's draft `worldEdits` (#51), which are
- * read but not applied: each kind of edit left out is said in {@link SceneRead.notes}.
+ * format 1, plus format 2's draft `npc` kind, and format 3's draft `worldEdits` (#51): its
+ * `remove` edits become {@link SceneRead.removals}, which {@link world.load} hides through the
+ * world node registry (N2b, REDnode 0.94.0); other kinds of edit are read but not applied, each
+ * said in {@link SceneRead.notes}.
  *
  * @module
  */
@@ -52,6 +54,60 @@ export interface SceneRead {
   skipped: { object: string; why: string }[];
   /** Objects spawned with less than the file asks for, such as an NPC behaviour other than idle. */
   notes: string[];
+  /**
+   * The scene's `remove` world edits (format 3), each as the world node registry's ids: the
+   * node, and the entity's proxy meshes the edit lists. Since REDnode 0.94.0.
+   */
+  removals: SceneRemoval[];
+}
+
+/** One `remove` world edit of a scene, as the world node registry names its nodes. */
+export interface SceneRemoval {
+  /** The edit's id in the scene. */
+  edit: string;
+  /** The node: `"0x<sector path hash>:<entry>"`, as {@link world.setVisible} takes it. */
+  node: string;
+  /** The entity's proxy meshes the edit names, the same way. */
+  proxies: string[];
+  /** What EDGEbuilder's Scene tab shows for it, when given. */
+  label?: string;
+}
+
+// A scene's node reference as the registry's id: the sector's path hash in lowercase hex
+// without leading zeros (the plugin's Hex), a colon, and the node data entry.
+function nodeIdOf(ref: unknown): string | null {
+  const r = ref as { sectorHash?: unknown; entry?: unknown } | null;
+  if (!r || typeof r !== "object") return null;
+  const entry = r.entry;
+  if (typeof entry !== "number" || !Number.isInteger(entry) || entry < 0) return null;
+  const hash = r.sectorHash;
+  let n: bigint;
+  try {
+    if (typeof hash === "string" && /^(0x[0-9a-f]+|[0-9]+)$/i.test(hash.trim())) n = BigInt(hash.trim());
+    else return null;
+  } catch {
+    return null;
+  }
+  if (n <= 0n || n >= 1n << 64n) return null;
+  return `0x${n.toString(16)}:${entry}`;
+}
+
+function removalsOf(edits: unknown, notes: string[]): SceneRemoval[] {
+  if (!Array.isArray(edits)) return [];
+  const out: SceneRemoval[] = [];
+  for (const e of edits) {
+    const edit = e as { id?: unknown; action?: unknown; node?: unknown; proxies?: unknown; label?: unknown };
+    if (edit?.action !== "remove") continue;
+    const id = typeof edit.id === "string" ? edit.id : "?";
+    const node = nodeIdOf(edit.node);
+    if (!node) {
+      notes.push(`world edit "${id}" not applied: its node has no sector hash and entry the registry can name`);
+      continue;
+    }
+    const proxies = Array.isArray(edit.proxies) ? edit.proxies.map(nodeIdOf).filter((p): p is string => !!p) : [];
+    out.push({ edit: id, node, proxies, ...(typeof edit.label === "string" ? { label: edit.label } : {}) });
+  }
+  return out;
 }
 
 const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
@@ -149,9 +205,10 @@ export function readScene(scene: unknown, filter: SceneFilter = {}): SceneRead {
   }
   const missing = [...skip].filter((id) => !seen.has(id));
   if (missing.length) notes.push(`skip names ${missing.map((id) => `"${id}"`).join(", ")}, which the scene has no object for`);
+  const removals = removalsOf(s.worldEdits, notes);
   const edits = worldEditsNote(s.worldEdits);
   if (edits) notes.push(edits);
-  return { name: String(s.name ?? "scene"), plans, skipped, notes };
+  return { name: String(s.name ?? "scene"), plans, skipped, notes, removals };
 }
 
 const EDIT_WORDS: Record<string, [string, string]> = {
@@ -159,20 +216,23 @@ const EDIT_WORDS: Record<string, [string, string]> = {
   door: ["door state", "door states"],
 };
 
-/** Format 3's world edits are not applied yet (#51 step 2): say how many, of which kinds. */
+/** Format 3's world edits other than removals are not applied yet: say how many, of which kinds. */
 function worldEditsNote(edits: unknown): string | null {
-  if (!Array.isArray(edits) || edits.length === 0) return null;
+  if (!Array.isArray(edits)) return null;
   const counts = new Map<string, number>();
+  let n = 0;
   for (const e of edits) {
     const action = typeof (e as { action?: unknown })?.action === "string" ? String((e as { action: string }).action) : "unknown";
+    if (action === "remove") continue;
     counts.set(action, (counts.get(action) ?? 0) + 1);
+    n += 1;
   }
+  if (n === 0) return null;
   const parts = [...counts].map(([action, n]) => {
     const words = EDIT_WORDS[action];
     const what = words ? words[n === 1 ? 0 : 1] : `"${action}" edit${n === 1 ? "" : "s"}`;
     return counts.size === 1 ? what : `${n} ${what}`;
   });
-  const n = edits.length;
   return `${n} world edit${n === 1 ? "" : "s"} not applied (${parts.join(", ")})`;
 }
 

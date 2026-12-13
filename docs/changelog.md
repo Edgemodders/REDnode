@@ -25,6 +25,7 @@ How to keep it:
 
 - **`world.pick` names what it hit** (experimental, #24: https://github.com/Edgemodders/REDnode/issues/24): `physicsHit.object` says whether the collision line hit an entity (a door, a person, a car), a node, or a sector's shared collision (a street lamp's, a bench's: the object is then the smallest box holding the hit), with the entity's id and its node when the world node registry knows one; that node comes first in `hits` (`fromHit`). `world.pick({ exclude })` leaves node classes out, and `world.nodeKinds()` lists the classes the registry has recorded.
 - **Entities outlined and hidden** (experimental, #24): `world.highlight` and `world.setVisible` take an entity id, `{ hash }`, and outline the whole entity or hide its visual components; a street lamp's node is outlined through its entity. Hidden entities show again when your package stops.
+- **Scene removals** (experimental, #51: https://github.com/Edgemodders/REDnode/issues/51): `world.load` and the MCP tool `world_load` apply a format 3 scene's `remove` edits, hiding the game's own objects through the world node registry (started if needed), and answer `removed` and `pending` (hidden when their area loads). `world.unload` shows them again, and so does your package stopping. `edits: false` leaves them out.
 - **`"worldNodes": true`** in a package's manifest starts the world node registry with the game while the package is switched on, so it knows the sectors from the first load.
 
 ### Changed

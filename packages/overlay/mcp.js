@@ -763,7 +763,8 @@ function createMcp(host) {
         description:
           'Loads an EDGEbuilder scene file (.scene.json, a full path) into the running game: its meshes, entities and npc objects (lights are not spawned yet). ' +
           'People stand where placed and stay friendly to V. Loading a scene of the same name again replaces it; unload removes it. ' +
-          'kinds loads only objects of those kinds (a baked scene\'s people: ["npc"]); skip leaves out objects by their id in the scene. The player is asked before every call.',
+          'kinds loads only objects of those kinds (a baked scene\'s people: ["npc"]); skip leaves out objects by their id in the scene. ' +
+          'A format 3 scene\'s remove edits hide the game\'s own objects through the world node registry (removed: hidden now; pending: hidden when their area loads); unload shows them again. The player is asked before every call.',
         inputSchema: {
           file: z.string().optional().describe('The scene file, a full path. Not needed for unload'),
           name: z.string().optional().describe('The scene name; default the file\'s own'),
