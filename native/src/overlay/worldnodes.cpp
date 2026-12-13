@@ -420,6 +420,13 @@ std::atomic<size_t> g_hiddenCount{0}; // g_hidden's size, read without the lock
 std::unordered_map<std::string, const void*> g_byId;
 std::unordered_set<std::string> g_hidden;
 std::deque<const void*> g_attachedQueue;
+// N2c follow-up: the boxes worked out ahead of the picks (game thread; WorkOutBoxesAhead).
+std::vector<const void*> g_boxWork;
+size_t g_boxNext = 0;
+uint32_t g_boxFrame = 0;
+uint64_t g_boxesAhead = 0;
+double g_boxAheadMs = 0;
+double g_boxWorstUs = 0;
 std::unordered_set<uint64_t> g_classesLogged;
 std::unordered_map<const void*, std::pair<const uint8_t*, const uint8_t*>> g_sectorRanges; // sector -> its setups
 
@@ -1101,6 +1108,8 @@ std::string State()
     out += ",\"hidden\":" + std::to_string(hidden) + ",\"refused\":" + std::to_string(g_refused.load());
     out += ",\"sectorMs\":" + Num(g_sectorMs10.load() / 10.0) + ",\"forgotten\":" + std::to_string(g_forgotten.load()) +
            ",\"forgetMs\":" + Num(g_forgetMs10.load() / 10.0);
+    out += ",\"boxesAhead\":" + std::to_string(g_boxesAhead) + ",\"boxAheadMs\":" + Num(g_boxAheadMs) +
+           ",\"boxWorstUs\":" + Num(g_boxWorstUs);
     out += std::string(",\"canHide\":") + (g_nodeVisibility ? "true" : "false");
     out += std::string(",\"canHighlight\":") + (g_proxyHighlight ? "true" : "false") + "}";
     return out;
@@ -1450,6 +1459,17 @@ std::string Lookup(const json::Value& aParams, std::string& aError)
     }
     std::string list = "[";
     uint64_t hash = 0;
+    // A node reference is resolved by the game first (aliases are not the hash of their text);
+    // NodeRef's own hash is the fallback when the game does not know it.
+    std::string by = "hash";
+    uint64_t resolved = 0;
+    if (text[0] == '#' || text[0] == '$')
+    {
+        std::string why;
+        resolved = ResolveNodeRefHash(text, why);
+        if (resolved)
+            by = "game";
+    }
     AcquireSRWLockShared(&g_lock);
     if (text.rfind("0x", 0) == 0 && text.find(':') != std::string::npos)
     {
@@ -1461,9 +1481,10 @@ std::string Lookup(const json::Value& aParams, std::string& aError)
         const bool digits = text.find_first_not_of("0123456789") == std::string::npos && text.size() <= 20;
         const bool hex = text.rfind("0x", 0) == 0 && text.size() > 2 && text.size() <= 18 &&
                          text.find_first_not_of("0123456789abcdefABCDEF", 2) == std::string::npos;
-        hash = digits ? std::strtoull(text.c_str(), nullptr, 10)
-               : hex  ? std::strtoull(text.c_str() + 2, nullptr, 16)
-                      : NodeRef(text.c_str()).hash;
+        hash = resolved ? resolved
+               : digits ? std::strtoull(text.c_str(), nullptr, 10)
+               : hex    ? std::strtoull(text.c_str() + 2, nullptr, 16)
+                        : NodeRef(text.c_str()).hash;
         bool first = true;
         for (auto& [setup, d] : g_setups)
         {
@@ -1474,7 +1495,8 @@ std::string Lookup(const json::Value& aParams, std::string& aError)
         }
     }
     ReleaseSRWLockShared(&g_lock);
-    return "{\"hash\":" + (hash ? JsonString(std::to_string(hash)) : std::string("null")) + ",\"nodes\":" + list + "]}";
+    return "{\"hash\":" + (hash ? JsonString(std::to_string(hash)) : std::string("null")) + ",\"by\":" + JsonString(by) +
+           ",\"nodes\":" + list + "]}";
 }
 
 // N2a: the node classes the registry has recorded, with how many and how many are streamed in.
@@ -1675,9 +1697,83 @@ std::string WorldNodes(const std::string& aMethod, const json::Value& aParams, s
     return {};
 }
 
+// N2c follow-up: node boxes worked out ahead of the picks, a little each frame, nearest the camera
+// first. N2c's test: the first pick after a load spent 2.4 s working out 17,322 boxes (the lock
+// waited 0 ms); later picks took 25 ms. A list of setups without a box, live and attached, within
+// 150 m of the camera, is made every 30 frames; each frame works through it for up to 1 ms.
+
+void WorkOutBoxesAhead()
+{
+    if (++g_boxFrame % 30 == 0 || g_boxNext >= g_boxWork.size())
+    {
+        if (g_boxFrame % 30 != 0)
+            return; // the list is done: wait for the next one
+        pins::Camera cam;
+        std::string why;
+        if (!ReadCamera(cam, why))
+            return;
+        const float at[3] = {cam.px, cam.py, cam.pz};
+        std::vector<std::pair<float, const void*>> nearby;
+        AcquireSRWLockShared(&g_lock);
+        for (auto& [setup, d] : g_setups)
+        {
+            if (d.boxDone)
+                continue;
+            const float dx = d.pos[0] - at[0], dy = d.pos[1] - at[1], dz = d.pos[2] - at[2];
+            const float d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 > 150.0f * 150.0f)
+                continue;
+            nearby.emplace_back(d2, setup);
+        }
+        ReleaseSRWLockShared(&g_lock);
+        std::sort(nearby.begin(), nearby.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        g_boxWork.clear();
+        for (const auto& n : nearby)
+            g_boxWork.push_back(n.second);
+        g_boxNext = 0;
+    }
+    if (g_boxNext >= g_boxWork.size())
+        return;
+    const auto started = std::chrono::steady_clock::now();
+    const size_t before = g_boxesAhead;
+    AcquireSRWLockShared(&g_lock);
+    while (g_boxNext < g_boxWork.size())
+    {
+        const void* setup = g_boxWork[g_boxNext++];
+        const auto it = g_setups.find(setup);
+        if (it == g_setups.end() || it->second.boxDone)
+            continue;
+        // Only once its instance is attached, so its mesh is there: otherwise a later pick does it.
+        auto instance = InstanceOf(setup);
+        if (!instance || !(StateOf(instance.instance) & 1))
+            continue;
+        const auto one = std::chrono::steady_clock::now();
+        WorkOutBox(setup, it->second);
+        const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - one).count();
+        g_boxWorstUs = std::max(g_boxWorstUs, us);
+        ++g_boxesAhead;
+        if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count() >= 1.0)
+            break;
+    }
+    ReleaseSRWLockShared(&g_lock);
+    g_boxAheadMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+    static auto lastLog = std::chrono::steady_clock::now();
+    if (g_boxNext >= g_boxWork.size() && g_boxesAhead != before &&
+        std::chrono::steady_clock::now() - lastLog > std::chrono::seconds(5))
+    {
+        lastLog = std::chrono::steady_clock::now();
+        Log("World nodes: boxes worked out ahead: %llu so far, %.1f ms in all (%.1f us each, worst %.0f us)",
+            static_cast<unsigned long long>(g_boxesAhead), g_boxAheadMs, g_boxesAhead ? g_boxAheadMs * 1000.0 / g_boxesAhead : 0.0,
+            g_boxWorstUs);
+    }
+}
+
 void UpdateWorldNodes()
 {
-    if (!g_attached[0] || g_hiddenCount.load(std::memory_order_relaxed) == 0)
+    if (!g_attached[0])
+        return;
+    WorkOutBoxesAhead();
+    if (g_hiddenCount.load(std::memory_order_relaxed) == 0)
         return;
     std::vector<Handle<ISerializable>> again;
     if (!g_attached[3])

@@ -453,6 +453,8 @@ bool RaycastGroupsTrace(const float aFrom[3], const float aTo[3], const std::vec
 bool EntityOutline(uint64_t aHash, bool aOn, uint8_t aOutline, uint8_t aFill, bool aSeeThrough, float aOpacity,
                    std::string& aError);
 bool EntityShow(uint64_t aHash, bool aVisible, int& aCount, std::string& aError);
+// N2c: a node reference ("#alias", "$/path") resolved by the game to its global node id, or 0.
+uint64_t ResolveNodeRefHash(const std::string& aText, std::string& aError);
 // The entity id of an object, or 0 when it is no entity.
 uint64_t EntityIdOf(const RED4ext::Handle<RED4ext::IScriptable>& aObject);
 // bones.cpp (#62): the live pose of a component's animated object, on the game thread. Appends the

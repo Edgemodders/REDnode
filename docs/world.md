@@ -2332,6 +2332,15 @@ Before: with the game closed, deploy REDnode 0.95.0 (Claude does it with your OK
 | 6 | MCP `world_pick`, `world_nodes`, `world_node` answered from Claude Code without asking (a pick named an `NPCPuppet` entity in `AI`; `world_node` found a spline node by its global id) |
 | 7 | MCP `world_highlight` and `world_set_visible`: Claude Code asked the owner before every call (the owner confirmed). A thin cooked mesh 2 m away was outlined and hidden (done) but not seen (likely inside a wall); then on a person (`entity:10009768`) the owner saw the outline and the person disappear (29 visual parts), and both were undone. The bench aimed at had no node of its own: likely baked into a 14 m cooked mesh holding the room's furniture (unverified) |
 
+### N2c follow-up: built (REDnode 0.95.1, 2026-12-13)
+
+| Part | What it does |
+|---|---|
+| Boxes ahead | Every 30 frames the registry lists the nodes without a box within 150 m of the camera, live and attached, nearest first, and each frame works out their boxes for up to 1 ms (`WorkOutBoxesAhead` in worldnodes.cpp). The plugin log says how many, how long and the worst one ("boxes worked out ahead", at most every 5 s); `world.nodeRegistry()` answers `boxesAhead`, `boxAheadMs`, `boxWorstUs` |
+| Aliases | `world.lookup` and MCP `world_node` resolve a `#name` or `$/...` reference through the game's own `ResolveNodeRef(ref, the world's root)`, as quests do; NodeRef's hash of the text is the fallback; the answer's `by` says which. Found through MCP on 2026-12-13: the game resolves `#q001_door_v_flat` to 6132383399567759307 (EDGEbuilder's example `globalId` for that door), and the registry finds V's door by it (`0x3c9117867951bc5a:238`, a `worldEntityNode`) |
+
+**Retest (steps 1 and 5 of the N2c test):** load a save, wait about 10 s, aim at a bench and **Pick**: the first pick should take tens of ms, not seconds (note the ms); the plugin log has the "boxes worked out ahead" lines. At V's door, **Look up** `#q001_door_v_flat`: 1 node, a `worldEntityNode`, found "by the game".
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.

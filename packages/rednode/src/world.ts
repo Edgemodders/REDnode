@@ -1554,9 +1554,10 @@ export const world = {
    * A node by what names it: a registry id (`"0x<sector>:<entry>"`), a node reference as quest
    * files and EDGEbuilder give it (`"#q001_door_v_flat"`, `"$/03_night_city/..."`), or a node's
    * global id hash in decimal or `0x` hex. Answers the nodes whose global id matches (usually one),
-   * or an empty list. Only nodes in sectors loaded since the registry started are known.
-   * Experimental (#24); since REDnode 0.95.0. That a node reference's hash is the node's global id
-   * is unverified for every kind.
+   * or an empty list. Only nodes in sectors loaded since the registry started are known. A node
+   * reference is resolved by the game itself (its `ResolveNodeRef`, as quests resolve theirs), so an
+   * alias such as `"#q001_door_v_flat"` finds its node (since REDnode 0.95.1); `by` says whether the
+   * game resolved it (`"game"`) or its text was hashed (`"hash"`). Experimental (#24); since REDnode 0.95.0.
    *
    * @example
    * ```ts
@@ -1564,8 +1565,8 @@ export const world = {
    * if (nodes[0]) await world.highlight(nodes[0].id, { outline: 2 });
    * ```
    */
-  async lookup(text: string): Promise<{ hash: string | null; nodes: WorldNode[] }> {
-    return (await invoke("nodes.lookup", { text })) as { hash: string | null; nodes: WorldNode[] };
+  async lookup(text: string): Promise<{ hash: string | null; by?: "game" | "hash"; nodes: WorldNode[] }> {
+    return (await invoke("nodes.lookup", { text })) as { hash: string | null; by?: "game" | "hash"; nodes: WorldNode[] };
   },
 
   /**

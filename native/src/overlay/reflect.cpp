@@ -2947,6 +2947,33 @@ bool EntityShow(uint64_t aHash, bool aVisible, int& aCount, std::string& aError)
     return true;
 }
 
+// N2c (#24): a node reference resolved by the game, as quests resolve theirs: ResolveNodeRef(ref,
+// the world's root). An alias such as "#q001_door_v_flat" is not the hash of its text: the game
+// gave 6132383399567759307 for it, the door's global id (2026-12-13), where NodeRef's own hash of
+// the name matched no node. 0 when the game does not know it.
+uint64_t ResolveNodeRefHash(const std::string& aText, std::string& aError)
+{
+    Value root;
+    root.kind = Value::Kind::Object;
+    root.fields.emplace_back("hash", Text(std::to_string(NodeRef::GlobalRoot)));
+    Value args;
+    args.kind = Value::Kind::Array;
+    args.items.push_back(Text(aText));
+    args.items.push_back(std::move(root));
+    Handle<IScriptable> none;
+    CBaseFunction* fn = FindNative(none, nullptr, "ResolveNodeRef", 2, aError);
+    if (!fn)
+        return 0;
+    std::vector<std::unique_ptr<Slot>> slots;
+    std::vector<bool> wanted;
+    std::unique_ptr<Slot> ret;
+    if (!Run(fn, none, args, slots, wanted, ret, aError) || !ret || ret->type->GetSize() < 8)
+        return 0;
+    uint64_t hash = 0;
+    std::memcpy(&hash, ret->mem, 8);
+    return hash;
+}
+
 // The entity id of an engine object PhysicsProxy_GetHitObject answered, or 0 when it is no entity.
 uint64_t EntityIdOf(const Handle<IScriptable>& aObject)
 {
