@@ -2345,6 +2345,8 @@ Before: with the game closed, deploy REDnode 0.95.0 (Claude does it with your OK
 
 **Retest on 0.95.2 (2026-12-13):** the first pick took 1,141 ms, the second 38 ms. The background had worked out 33,240 boxes by then (36 us each, the worst 50 ms), so boxes were no longer the cost: the plugin log has two "class world...NodeInstance: vtable ... fields" lines 0.56 s apart during the pick, S24's diagnostic of each class's fields for the render proxies' offsets, whose memory checks cost about 0.5 s per class on the game thread. **REDnode 0.95.3** leaves it out (the offsets are known; `LogInstanceClass` stays in the source for a new class).
 
+**Retest on 0.95.3 (2026-12-13): passed.** The first pick after a load took 79 ms, the second 66 ms (the owner). With the alias lookup passed on 0.95.1, the N2c follow-up is done.
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.
