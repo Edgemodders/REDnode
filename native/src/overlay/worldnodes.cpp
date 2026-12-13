@@ -24,6 +24,15 @@
 //     instance the registry knows, or an entity, mapped to its entity node when it has one; that
 //     node comes first in hits ("fromHit": true).
 //   nodes.kinds {} -> {"kinds":[{"kind","count","streamed"}...]}: the node classes recorded, most first.
+//   N2c (0.95.0): nodes.near {"at":[x,y,z]?,"radius":30,"limit":50,"kinds"?,"exclude"?,"all":false,
+//               "helpers":false} -> {"nodes":[node+"distance"...],"found","looked","ms","waitMs"}: the
+//     nodes whose box comes within radius of the point (default the camera), nearest first; a node
+//     is looked at when its centre is within radius + 50 m.
+//   nodes.lookup {"text"} -> {"hash","nodes":[node...]}: a registry id ("0x<sector>:<entry>"), a node
+//     reference ("#name", "$/..."; hashed as the SDK's NodeRef does) or its hash in decimal or 0x hex,
+//     matched against each recorded node's global id. Only sectors loaded since the registry started.
+//   Picks and lists read under the shared lock (the hooks record sectors under the exclusive one),
+//   and answer "waitMs", the time spent waiting for it (0.95.0).
 //   nodes.get {"id":"0x<sector>:<instance>"} -> node | null
 //   An id may also be "entity:<entity id hash>" for nodes.highlight and nodes.visible: the whole
 //   entity is outlined (entRenderHighlightEvent) or its visual components hidden (TemporaryHide).
@@ -68,9 +77,11 @@
 #include "pins.hpp"
 #include "vtable.hpp"
 
+#include <RED4ext/NodeRef.hpp>
 #include <RED4ext/Scripting/Natives/CResource.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -1126,9 +1137,17 @@ std::string Pick(const json::Value& aParams, std::string& aError)
     if (const auto* k = aParams.Get("exclude"); k && k->kind == Value::Kind::Array)
         for (const auto& item : k->items)
             exclude.insert(item.text);
+    std::unordered_map<uint64_t, bool> wantedCache; // N2c: a class's name is made once per pick, not per node
     auto wanted = [&](uint64_t aType) {
+        if (kinds.empty() && exclude.empty())
+            return true;
+        const auto c = wantedCache.find(aType);
+        if (c != wantedCache.end())
+            return c->second;
         const std::string name = ClassName(aType);
-        return (kinds.empty() || kinds.count(name)) && !exclude.count(name);
+        const bool ok = (kinds.empty() || kinds.count(name)) && !exclude.count(name);
+        wantedCache.emplace(aType, ok);
+        return ok;
     };
 
     bool hit = false;
@@ -1185,7 +1204,12 @@ std::string Pick(const json::Value& aParams, std::string& aError)
     const bool helpers = BoolOr(aParams, "helpers", false);
     std::vector<Hit> hits;
     size_t looked = 0;
-    AcquireSRWLockExclusive(&g_lock);
+    // Shared: the streaming threads record sectors under the exclusive lock, and right after a load
+    // a pick waited on them (and they on it) for up to 2 s (N2a's and N2b's runs). Only the game
+    // thread writes the box fields, so reading under the shared lock is enough.
+    const auto waitStarted = std::chrono::steady_clock::now();
+    AcquireSRWLockShared(&g_lock);
+    const double waitMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - waitStarted).count();
     for (auto& [setup, d] : g_setups)
     {
         const float dx = d.pos[0] - from[0], dy = d.pos[1] - from[1], dz = d.pos[2] - from[2];
@@ -1248,12 +1272,12 @@ std::string Pick(const json::Value& aParams, std::string& aError)
     // a street lamp's among them (N2a's first run, 2026-12-13): it is a helper, not what was aimed
     // at, so it is named as collision and not put first; the fit order finds the object's mesh.
     bool hitCollision = false;
-    if (hitSetup && IsHelper(g_setups[hitSetup].nodeType) && !helpers)
+    if (hitSetup && IsHelper(g_setups.at(hitSetup).nodeType) && !helpers)
     {
         hitCollision = true;
         hitSetup = nullptr;
     }
-    if (hitSetup && !wanted(g_setups[hitSetup].nodeType))
+    if (hitSetup && !wanted(g_setups.at(hitSetup).nodeType))
         hitSetup = nullptr;
     if (hitSetup)
     {
@@ -1266,7 +1290,7 @@ std::string Pick(const json::Value& aParams, std::string& aError)
     std::string list = "[";
     for (int i = 0; i < static_cast<int>(hits.size()) && i < limit; ++i)
     {
-        auto& d = g_setups[hits[i].setup];
+        auto& d = g_setups.at(hits[i].setup);
         std::string extra = ",\"distance\":" + Num(hits[i].t) + ",\"volume\":" + Num(hits[i].volume);
         if (hits[i].setup == hitSetup)
             extra += ",\"fromHit\":true";
@@ -1277,13 +1301,13 @@ std::string Pick(const json::Value& aParams, std::string& aError)
         list += (i ? "," : "") + NodeJson(hits[i].setup, d, extra.c_str());
     }
     list += "]";
-    const std::string hitNode = hitSetup ? IdOf(g_setups[hitSetup].sector, g_setups[hitSetup].instance) : std::string();
+    const std::string hitNode = hitSetup ? IdOf(g_setups.at(hitSetup).sector, g_setups.at(hitSetup).instance) : std::string();
     std::string collisionNode;
     if (hitCollision)
         for (const auto& object : hitObjects)
             if (const auto s = object ? g_instanceSetup.find(object.instance) : g_instanceSetup.end(); s != g_instanceSetup.end())
-                collisionNode = IdOf(g_setups[s->second].sector, g_setups[s->second].instance);
-    ReleaseSRWLockExclusive(&g_lock);
+                collisionNode = IdOf(g_setups.at(s->second).sector, g_setups.at(s->second).instance);
+    ReleaseSRWLockShared(&g_lock);
     std::string object = "null";
     if (hitObjects[0] || hitObjects[1])
     {
@@ -1303,7 +1327,154 @@ std::string Pick(const json::Value& aParams, std::string& aError)
                       ",\"object\":" + object + "}"
                 : std::string("null")) +
            ",\"from\":" + Vec(from, 3) + ",\"dir\":" + Vec(dir, 3) + ",\"looked\":" + std::to_string(looked) +
-           ",\"ms\":" + Num(ms) + "}";
+           ",\"ms\":" + Num(ms) + ",\"waitMs\":" + Num(waitMs) + "}";
+}
+
+// N2c: the nearest point of a box to a point, as a distance.
+float BoxDistance(const float aAt[3], const float aMin[3], const float aMax[3])
+{
+    float d2 = 0;
+    for (int i = 0; i < 3; ++i)
+    {
+        const float c = aAt[i] < aMin[i] ? aMin[i] - aAt[i] : aAt[i] > aMax[i] ? aAt[i] - aMax[i] : 0;
+        d2 += c * c;
+    }
+    return std::sqrt(d2);
+}
+
+std::unordered_set<std::string> NameSet(const json::Value& aParams, const char* aKey)
+{
+    std::unordered_set<std::string> out;
+    if (const auto* k = aParams.Get(aKey); k && k->kind == Value::Kind::Array)
+        for (const auto& item : k->items)
+            out.insert(item.text);
+    return out;
+}
+
+// N2c: the nodes around a point, nearest first (by their box).
+std::string Near(const json::Value& aParams, std::string& aError)
+{
+    const auto started = std::chrono::steady_clock::now();
+    float at[3];
+    if (!ReadVec(aParams.Get("at"), at))
+    {
+        pins::Camera cam;
+        if (!ReadCamera(cam, aError))
+            return {};
+        at[0] = cam.px;
+        at[1] = cam.py;
+        at[2] = cam.pz;
+    }
+    const float radius = static_cast<float>(std::clamp(NumberOr(aParams, "radius", 30), 0.0, 1000.0));
+    const int limit = static_cast<int>(std::clamp(NumberOr(aParams, "limit", 50), 1.0, 1000.0));
+    const bool all = BoolOr(aParams, "all", false);
+    const bool helpers = BoolOr(aParams, "helpers", false);
+    const auto kinds = NameSet(aParams, "kinds");
+    const auto exclude = NameSet(aParams, "exclude");
+    std::unordered_map<uint64_t, bool> wantedCache;
+    auto wanted = [&](uint64_t aType) {
+        const auto c = wantedCache.find(aType);
+        if (c != wantedCache.end())
+            return c->second;
+        bool ok = true;
+        if (!kinds.empty() || !exclude.empty())
+        {
+            const std::string name = ClassName(aType);
+            ok = (kinds.empty() || kinds.count(name)) && !exclude.count(name);
+        }
+        if (ok && !helpers && kinds.empty() && IsHelper(aType))
+            ok = false;
+        wantedCache.emplace(aType, ok);
+        return ok;
+    };
+    struct Found
+    {
+        const void* setup;
+        float distance;
+    };
+    std::vector<Found> found;
+    size_t looked = 0;
+    const float reach = radius + 50;
+    const auto waitStarted = std::chrono::steady_clock::now();
+    AcquireSRWLockShared(&g_lock);
+    const double waitMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - waitStarted).count();
+    for (auto& [setup, d] : g_setups)
+    {
+        const float dx = d.pos[0] - at[0], dy = d.pos[1] - at[1], dz = d.pos[2] - at[2];
+        if (dx * dx + dy * dy + dz * dz > reach * reach)
+            continue;
+        if (!wanted(d.nodeType))
+            continue;
+        if (!all)
+        {
+            auto instance = InstanceOf(setup);
+            const int state = instance ? StateOf(instance.instance) : -1;
+            if (state < 0 || !(state & 1))
+                continue;
+        }
+        ++looked;
+        if (!d.boxDone)
+            WorkOutBox(setup, d);
+        const float distance = BoxDistance(at, d.min, d.max);
+        if (distance <= radius)
+            found.push_back({setup, distance});
+    }
+    std::sort(found.begin(), found.end(), [](const Found& a, const Found& b) { return a.distance < b.distance; });
+    std::string list = "[";
+    for (int i = 0; i < static_cast<int>(found.size()) && i < limit; ++i)
+    {
+        const std::string extra = ",\"distance\":" + Num(found[i].distance);
+        list += (i ? "," : "") + NodeJson(found[i].setup, g_setups.at(found[i].setup), extra.c_str());
+    }
+    list += "]";
+    ReleaseSRWLockShared(&g_lock);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+    return "{\"nodes\":" + list + ",\"found\":" + std::to_string(found.size()) + ",\"at\":" + Vec(at, 3) +
+           ",\"looked\":" + std::to_string(looked) + ",\"ms\":" + Num(ms) + ",\"waitMs\":" + Num(waitMs) + "}";
+}
+
+const void* SetupFor(const std::string& aId);
+
+// N2c: a node by a registry id, a node reference or a global id hash.
+std::string Lookup(const json::Value& aParams, std::string& aError)
+{
+    std::string text = StringOr(aParams, "text");
+    while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back())))
+        text.pop_back();
+    while (!text.empty() && std::isspace(static_cast<unsigned char>(text.front())))
+        text.erase(0, 1);
+    if (text.empty())
+    {
+        aError = "nodes.lookup needs text: a node id (\"0x<sector>:<entry>\"), a node reference (\"#name\", \"$/...\") or a hash";
+        return {};
+    }
+    std::string list = "[";
+    uint64_t hash = 0;
+    AcquireSRWLockShared(&g_lock);
+    if (text.rfind("0x", 0) == 0 && text.find(':') != std::string::npos)
+    {
+        if (const void* setup = SetupFor(text))
+            list += NodeJson(setup, g_setups.at(setup), nullptr);
+    }
+    else
+    {
+        const bool digits = text.find_first_not_of("0123456789") == std::string::npos && text.size() <= 20;
+        const bool hex = text.rfind("0x", 0) == 0 && text.size() > 2 && text.size() <= 18 &&
+                         text.find_first_not_of("0123456789abcdefABCDEF", 2) == std::string::npos;
+        hash = digits ? std::strtoull(text.c_str(), nullptr, 10)
+               : hex  ? std::strtoull(text.c_str() + 2, nullptr, 16)
+                      : NodeRef(text.c_str()).hash;
+        bool first = true;
+        for (auto& [setup, d] : g_setups)
+        {
+            if (!hash || d.nodeId != hash)
+                continue;
+            list += (first ? "" : ",") + NodeJson(setup, d, nullptr);
+            first = false;
+        }
+    }
+    ReleaseSRWLockShared(&g_lock);
+    return "{\"hash\":" + (hash ? JsonString(std::to_string(hash)) : std::string("null")) + ",\"nodes\":" + list + "]}";
 }
 
 // N2a: the node classes the registry has recorded, with how many and how many are streamed in.
@@ -1492,6 +1663,10 @@ std::string WorldNodes(const std::string& aMethod, const json::Value& aParams, s
     }
     if (aMethod == "nodes.kinds")
         return Kinds();
+    if (aMethod == "nodes.near")
+        return Near(aParams, aError);
+    if (aMethod == "nodes.lookup")
+        return Lookup(aParams, aError);
     if (aMethod == "nodes.highlight")
         return Highlight(aParams, aError);
     if (aMethod == "nodes.visible")

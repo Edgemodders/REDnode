@@ -16,6 +16,9 @@
 //   Exclude leaves node classes out; Kinds lists the classes the registry has recorded.
 //   N2b (0.3.0): Add to the scene writes the chosen node into a format 3 scene as a remove edit
 //   (#51 step 2); Load the scene and Unload the scene run world.load and world.unload on it.
+//   N2c (0.4.0): Near lists the nodes within 10 m of the camera (world.nodes); Look up finds a node
+//   by its id, a node reference ("#q001_door_v_flat") or a hash (world.lookup); picks log their
+//   wait for the registry (waitMs).
 //
 // With the bridge permission, sector and resource hashes are named through REDbridge.
 
@@ -24,6 +27,7 @@ import { kernel, ui, world } from 'rednode';
 let max = 50;
 let kinds = '';
 let exclude = '';
+let lookupText = '';
 let hitEntity = null; // the entity the last pick's collision line hit, { hash }
 let all = false;
 let helpers = false;
@@ -155,7 +159,7 @@ const pick = () =>
     if (h) say(`  it hit: ${o ? `${o.kind} ${o.class}${o.node ? `, node ${o.node}` : ''}${o.entity ? `, entity ${o.entity}` : ''}` : 'nothing the game names'}`);
     for (const [i, n] of r.hits.entries()) say(`  ${i + 1}. ${await describe(n)}`);
     choose(r.hits[0] ?? null); // nearest fit: the smallest box that holds the hit
-    return `${r.found} crossed, ${r.hits.length} shown; ${r.looked} looked at in ${r.ms} ms in the game`;
+    return `${r.found} crossed, ${r.hits.length} shown; ${r.looked} looked at in ${r.ms} ms in the game (waited ${r.waitMs ?? '?'} ms for the registry)`;
   });
 
 const chooseEntity = () => {
@@ -197,6 +201,23 @@ const clearScene = () => {
   sceneEdits.length = 0;
   say('The scene is empty (a loaded copy stays until Unload)');
 };
+
+const near = () =>
+  step('Near (10 m)', async () => {
+    const r = await world.nodes({ radius: 10, limit: 12, ...(exclude.trim() ? { exclude: exclude.split(',').map((k) => k.trim()).filter(Boolean) } : {}) });
+    picked = r.nodes;
+    for (const [i, n] of r.nodes.entries()) say(`  ${i + 1}. ${await describe(n)}  ${n.distance?.toFixed(1)} m from the camera`);
+    return `${r.found} within 10 m, ${r.nodes.length} shown; ${r.looked} looked at in ${r.ms} ms (waited ${r.waitMs} ms)`;
+  });
+const lookUp = () =>
+  step('Look up', async () => {
+    const text = (lookupText || (chosen && !chosen.entityOnly ? chosen.nodeId ?? chosen.id : '')).trim();
+    if (!text) return 'type a node id, a node reference or a hash first (or choose a node with a global id)';
+    const r = await world.lookup(text);
+    for (const n of r.nodes) say(`  ${await describe(n)}`);
+    if (r.nodes[0]) choose(r.nodes[0]);
+    return `"${text}": ${r.nodes.length} node${r.nodes.length === 1 ? '' : 's'}${r.hash ? ` (hash ${r.hash})` : ''}`;
+  });
 
 const listKinds = () =>
   step('Kinds', async () => {
@@ -284,6 +305,11 @@ ui.window({
       ui.button('20 picks (timing)', timing, { variant: 'ghost' }),
     ),
     ui.row(...[1, 2, 3, 4, 5, 6].map((i) => ui.button(`Choose ${i}`, () => pickNth(i - 1), { variant: 'ghost' }))),
+    ui.row(
+      ui.button('Near (10 m)', near),
+      ui.input({ placeholder: 'Look up: a node id, "#node_reference" or a hash (empty: the chosen node\'s id)', onChange: (v) => (lookupText = v), onSubmit: (v) => { lookupText = v; lookUp(); } }),
+      ui.button('Look up', lookUp, { variant: 'ghost' }),
+    ),
     target,
     ui.heading('The chosen node'),
     ui.row(

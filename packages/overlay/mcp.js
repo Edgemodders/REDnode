@@ -32,7 +32,7 @@ REDnode runs overlay apps (web pages drawn on top of the game) and Node mods (No
 - game_image: the game's screen as the player sees it, with or without the overlay.
 - tweakdb: TweakDB flats and records, read from the running game.
 - archives_reload: swaps changed archives into the running game (through REDswap, installed with REDnode), for seeing an asset change without a restart. Afterwards what V wears, REDnode's spawns and the game's entities within 30 m of V that use a swapped file show the new version. Archives that change the game's sound paks are swapped with the game paused and its sound index loaded again; a sound that just played may keep its old version until the game loads it again (for a weapon, equip it again).
-- world_near, world_spawned: the entities near V (with the files they use), and what REDnode spawned. world_spawn, world_remove and world_load (EDGEbuilder scene files) place things in the world, and world_animate plays a workspot on a spawned person; they ask first. world_weather reads the weather and its states; world_weather_set sets and holds one, or gives it back to the game's cycle, and asks first. world_bones reads the live pose of an entity's animated components (bone names, parents, local and model-space transforms), read only. world_place finds a place by its node reference or a journal entry's path, even far away (the world's map pins), read only; game_teleport takes the same.
+- world_near, world_spawned: the entities near V (with the files they use), and what REDnode spawned. world_spawn, world_remove and world_load (EDGEbuilder scene files) place things in the world, and world_animate plays a workspot on a spawned person; they ask first. world_weather reads the weather and its states; world_weather_set sets and holds one, or gives it back to the game's cycle, and asks first. world_bones reads the live pose of an entity's animated components (bone names, parents, local and model-space transforms), read only. world_place finds a place by its node reference or a journal entry's path, even far away (the world's map pins), read only; game_teleport takes the same. world_pick, world_nodes and world_node read the world node registry (the game's own objects: buildings, props, decals, each with its sector and node id), read only; world_set_visible and world_highlight hide or outline one, and ask first.
 - world_pin, world_unpin, world_pins: glowing pins with a label, drawn by the overlay (they change nothing in the game, so they do not ask), at a place or following an entity, seen from far away and through walls.
 - api_read, api_call, api_get: live calls into the game. Game objects come back as {"$ref": n, "$type": "..."}; pass {"$ref": n} back as self. Most functions take the game instance first: pass {}. 64-bit numbers are strings. References die when a save loads.
 For a quest: game_facts and game_journal read facts and journal entries; game_facts_set, game_journal_set and game_teleport change the player's save or move V, and ask first.
@@ -578,6 +578,176 @@ function createMcp(host) {
       async ({ radius, files, uses }) => {
         try {
           return text(await host.call('world.near', { radius: radius ?? 15, files: !!files, ...(uses ? { hashes: uses } : {}) }));
+        } catch (err) {
+          return fail(err.message);
+        }
+      },
+    );
+
+    // ---------- N2c (#24): the world node registry's reads, and hiding and outlining, which ask first ----------
+
+    // A node trimmed for an assistant: the fields that say what and where it is.
+    const nodeBrief = (n) =>
+      n && {
+        id: n.id,
+        kind: n.kind,
+        sector: n.sector,
+        nodeId: n.nodeId,
+        resource: n.resource,
+        appearance: n.appearance,
+        position: n.position,
+        bounds: n.bounds,
+        boundsFrom: n.boundsFrom,
+        streamed: n.streamed,
+        visible: n.visible,
+        hidden: n.hidden,
+        ...(n.entity ? { entity: n.entity } : {}),
+        ...(n.distance !== undefined ? { distance: n.distance } : {}),
+        ...(n.holdsHit !== undefined ? { holdsHit: n.holdsHit } : {}),
+        ...(n.fromHit ? { fromHit: true } : {}),
+      };
+    const nodesReady = async () => host.nodes('nodes.start', {});
+    const NODE_NOTE = 'The world node registry starts at the first call and knows the sectors that load after it (a save load or a fast travel fills it).';
+
+    mcp.registerTool(
+      'world_pick',
+      {
+        title: 'Pick world nodes along the camera',
+        description:
+          'The world\'s nodes along the camera\'s view (or any ray), nearest first: buildings, props, decals, lights, each with its sector, node id ' +
+          '("0x<sector>:<entry>"), class, resource and box, and physicsHit: where the collision line hit and what (an entity with its id, a node, ' +
+          'or a sector\'s shared collision). ' + NODE_NOTE + ' Read only.',
+        inputSchema: {
+          from: z.array(z.number()).length(3).optional().describe('Where the ray starts [x,y,z]; default the camera'),
+          dir: z.array(z.number()).length(3).optional().describe('Which way it goes; default where the camera looks'),
+          max: z.number().positive().max(500).optional().describe('Metres; default 50'),
+          limit: z.number().int().positive().max(100).optional().describe('How many nodes; default 10'),
+          kinds: z.array(z.string()).optional().describe('Only these node classes'),
+          exclude: z.array(z.string()).optional().describe('Leave these node classes out, such as ["worldStaticDecalNode"]'),
+          groups: z.array(z.string()).optional().describe('Collision groups for the line; default Static, Dynamic, Vehicle, AI, Ragdoll'),
+        },
+        annotations: READ,
+      },
+      async ({ from, dir, max, limit, kinds, exclude, groups }) => {
+        try {
+          await nodesReady();
+          const r = await host.nodes('nodes.pick', {
+            ...(from ? { from } : {}),
+            ...(dir ? { dir } : {}),
+            max: max ?? 50,
+            limit: limit ?? 10,
+            ...(kinds ? { kinds } : {}),
+            ...(exclude ? { exclude } : {}),
+            ...(groups ? { groups } : {}),
+          });
+          return text({ hits: r.hits.map(nodeBrief), found: r.found, physicsHit: r.physicsHit, ms: r.ms, waitMs: r.waitMs });
+        } catch (err) {
+          return fail(err.message);
+        }
+      },
+    );
+
+    mcp.registerTool(
+      'world_nodes',
+      {
+        title: 'World nodes around a point',
+        description:
+          'The world\'s nodes whose box comes within a radius of a point (default the camera), nearest first, each with its node id, class, ' +
+          'resource, box and distance. kinds_only true answers the node classes the registry has recorded, with counts, instead. ' + NODE_NOTE + ' Read only.',
+        inputSchema: {
+          at: z.array(z.number()).length(3).optional().describe('The point [x,y,z]; default the camera'),
+          radius: z.number().positive().max(1000).optional().describe('Metres; default 30'),
+          limit: z.number().int().positive().max(200).optional().describe('How many; default 30'),
+          kinds: z.array(z.string()).optional().describe('Only these node classes'),
+          exclude: z.array(z.string()).optional().describe('Leave these node classes out'),
+          kinds_only: z.boolean().optional().describe('Answer the recorded node classes with counts instead'),
+        },
+        annotations: READ,
+      },
+      async ({ at, radius, limit, kinds, exclude, kinds_only }) => {
+        try {
+          await nodesReady();
+          if (kinds_only) return text(await host.nodes('nodes.kinds', {}));
+          const r = await host.nodes('nodes.near', {
+            ...(at ? { at } : {}),
+            radius: radius ?? 30,
+            limit: limit ?? 30,
+            ...(kinds ? { kinds } : {}),
+            ...(exclude ? { exclude } : {}),
+          });
+          return text({ nodes: r.nodes.map(nodeBrief), found: r.found, at: r.at, ms: r.ms, waitMs: r.waitMs });
+        } catch (err) {
+          return fail(err.message);
+        }
+      },
+    );
+
+    mcp.registerTool(
+      'world_node',
+      {
+        title: 'A world node by id or reference',
+        description:
+          'One world node by its node id ("0x<sector>:<entry>", from world_pick or world_nodes), by a node reference as quest files and ' +
+          'EDGEbuilder give it ("#q001_door_v_flat", "$/03_night_city/..."), or by its global id hash. Answers the matching nodes in full. ' + NODE_NOTE + ' Read only.',
+        inputSchema: { text: z.string().describe('A node id, a node reference or a hash') },
+        annotations: READ,
+      },
+      async ({ text: what }) => {
+        try {
+          await nodesReady();
+          return text(await host.nodes('nodes.lookup', { text: what }));
+        } catch (err) {
+          return fail(err.message);
+        }
+      },
+    );
+
+    mcp.registerTool(
+      'world_set_visible',
+      {
+        title: 'Hide or show a world node',
+        description:
+          'Hides one of the game\'s own world objects for the session, or shows it again: a node id ("0x<sector>:<entry>") or an entity ' +
+          '("entity:<id hash>"). A hidden node that streams out and back in is hidden again. What an assistant hides stays hidden until it is ' +
+          'shown again or the game restarts. The player is asked before every call.',
+        inputSchema: {
+          id: z.string().describe('A node id or "entity:<id hash>"'),
+          visible: z.boolean().describe('false hides it, true shows it again'),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        _meta: ASK_FIRST,
+      },
+      async ({ id, visible }) => {
+        try {
+          await nodesReady();
+          return text(await host.nodes('nodes.visible', { id, visible }));
+        } catch (err) {
+          return fail(err.message);
+        }
+      },
+    );
+
+    mcp.registerTool(
+      'world_highlight',
+      {
+        title: 'Outline a world node',
+        description:
+          'Outlines one of the game\'s own world objects with the game\'s highlight, or takes it off: a node id ("0x<sector>:<entry>") or an ' +
+          'entity ("entity:<id hash>"). outline and fill are colour indexes (1 to 7). The player is asked before every call.',
+        inputSchema: {
+          id: z.string().describe('A node id or "entity:<id hash>"'),
+          on: z.boolean().optional().describe('false takes the outline off; default true'),
+          outline: z.number().int().min(0).max(7).optional().describe('Default 1'),
+          fill: z.number().int().min(0).max(7).optional(),
+          seeThrough: z.boolean().optional().describe('Seen through walls'),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        _meta: ASK_FIRST,
+      },
+      async ({ id, on, outline, fill, seeThrough }) => {
+        try {
+          await nodesReady();
+          return text(await host.nodes('nodes.highlight', { id, on: on !== false, outline: outline ?? 1, ...(fill !== undefined ? { fill } : {}), ...(seeThrough ? { seeThrough } : {}) }));
         } catch (err) {
           return fail(err.message);
         }

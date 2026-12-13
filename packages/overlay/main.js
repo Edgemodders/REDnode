@@ -2646,7 +2646,7 @@ const nodeUsers = new Map(); // package id -> { hidden: Set, outlined: Set }
 let nodesStarted = false;
 
 async function nodesCall(id, method, params) {
-  if (!['nodes.start', 'nodes.state', 'nodes.pick', 'nodes.get', 'nodes.kinds', 'nodes.highlight', 'nodes.visible'].includes(method)) {
+  if (!['nodes.start', 'nodes.state', 'nodes.pick', 'nodes.get', 'nodes.kinds', 'nodes.near', 'nodes.lookup', 'nodes.highlight', 'nodes.visible'].includes(method)) {
     throw new Error(`Unknown world node call ${method}`);
   }
   const result = await bridgeCall(method, params ?? {});
@@ -6791,6 +6791,8 @@ function mcpHost() {
     // #46: the weather, held by no package when an assistant sets it.
     weather: (method, params) => weatherCall(null, method, params),
     worldLoad: loadSceneForAgent,
+    // N2c (#24): the world node registry for assistants; their hides belong to no package.
+    nodes: (method, params) => nodesCall(null, method, params),
     worldUnload: unloadSceneForAgent,
     // #63: places by node reference or journal path.
     findPlace,

@@ -325,6 +325,38 @@ export interface PickHitObject {
   entity: string | null;
 }
 
+/** Options for {@link world.nodes}. Since REDnode 0.95.0. */
+export interface NodesOptions {
+  /** The point to look around. Default: the camera. */
+  at?: WorldPoint;
+  /** How far from the point a node's box may be, in metres. Default 30, at most 1000. */
+  radius?: number;
+  /** How many to answer, nearest first. Default 50. */
+  limit?: number;
+  /** Only these node classes. */
+  kinds?: string[];
+  /** Leave these node classes out. */
+  exclude?: string[];
+  /** Also nodes not streamed in now. Default `false`. */
+  all?: boolean;
+  /** Also stand-ins and invisible helpers (LOD proxies, collision, occluders). Default `false`. */
+  helpers?: boolean;
+}
+
+/** What {@link world.nodes} answers. */
+export interface NodesResult {
+  /** The nodes, nearest first, each with `distance`: metres from the point to its box. */
+  nodes: WorldNode[];
+  /** How many were within the radius, before `limit`. */
+  found: number;
+  /** The point looked around. */
+  at: [number, number, number];
+  /** How many nodes near the point were looked at, how long it took in the game, and how long of that it waited for the registry. */
+  looked: number;
+  ms: number;
+  waitMs: number;
+}
+
 /** One node class the registry has recorded, for {@link world.nodeKinds}. */
 export interface NodeKind {
   /** The node class, such as `"worldInstancedMeshNode"`: what {@link PickOptions.kinds} and `exclude` take. */
@@ -407,6 +439,8 @@ export interface PickResult {
   hits: WorldNode[];
   /** How many crossed it, before `limit`. */
   found: number;
+  /** How long the pick waited for the registry, in ms (it is busy while sectors stream in). Since REDnode 0.95.0. */
+  waitMs?: number;
   /**
    * Where the collision cast hit, or null; `group` is the collision group that stopped it, and
    * `object` what it hit (since REDnode 0.93.0), or null when the game names nothing.
@@ -1490,6 +1524,48 @@ export const world = {
   /** One node again by its id, or null when its sector is not loaded. Experimental (#24). */
   async node(id: string): Promise<WorldNode | null> {
     return (await invoke("nodes.get", { id })) as WorldNode | null;
+  },
+
+  /**
+   * The world's nodes around a point, nearest first: buildings, props, decals, lights, each with
+   * its sector and id, and `distance`, metres from the point to its box. Default: around the
+   * camera, 30 m. A node is looked at when its centre is within the radius plus 50 m, so a very
+   * large one (a terrain piece) may be left out. Experimental (#24); since REDnode 0.95.0.
+   *
+   * @example
+   * ```ts
+   * const { nodes } = await world.nodes({ radius: 10, exclude: ["worldStaticDecalNode"] });
+   * for (const n of nodes) console.log(n.kind, n.id, n.distance?.toFixed(1));
+   * ```
+   */
+  async nodes(options: NodesOptions = {}): Promise<NodesResult> {
+    return (await invoke("nodes.near", {
+      ...(options.at ? { at: [options.at.x, options.at.y, options.at.z] } : {}),
+      radius: options.radius ?? 30,
+      limit: options.limit ?? 50,
+      ...(options.kinds ? { kinds: options.kinds } : {}),
+      ...(options.exclude ? { exclude: options.exclude } : {}),
+      all: !!options.all,
+      ...(options.helpers ? { helpers: true } : {}),
+    })) as NodesResult;
+  },
+
+  /**
+   * A node by what names it: a registry id (`"0x<sector>:<entry>"`), a node reference as quest
+   * files and EDGEbuilder give it (`"#q001_door_v_flat"`, `"$/03_night_city/..."`), or a node's
+   * global id hash in decimal or `0x` hex. Answers the nodes whose global id matches (usually one),
+   * or an empty list. Only nodes in sectors loaded since the registry started are known.
+   * Experimental (#24); since REDnode 0.95.0. That a node reference's hash is the node's global id
+   * is unverified for every kind.
+   *
+   * @example
+   * ```ts
+   * const { nodes } = await world.lookup("#q001_door_v_flat");
+   * if (nodes[0]) await world.highlight(nodes[0].id, { outline: 2 });
+   * ```
+   */
+  async lookup(text: string): Promise<{ hash: string | null; nodes: WorldNode[] }> {
+    return (await invoke("nodes.lookup", { text })) as { hash: string | null; nodes: WorldNode[] };
   },
 
   /**

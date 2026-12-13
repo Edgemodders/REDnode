@@ -2290,6 +2290,34 @@ Before: with the game closed, deploy REDnode 0.94.0 (Claude does it with your OK
 | REDnode 0.94.0 | Step 2: a dumpster went; a piece of cardboard in the same cooked static mesh node (`…:3390`, 0.14 m3) stayed, though the registry hid its node ("2 removed now") and its outline had drawn on it. RED Hot Tools also hides a node's render proxy: built in 0.94.1 (the proxy's visible bit at +0x23, then `RenderProxy_UpdateVisibility`, hash 2124419179, in 2.5's and 2.51's lists; `RenderProxy_SetVisibility` is built into its callers in 2.51) |
 | REDnode 0.94.1 | The cardboard still stayed, with its node reading "visible false, HIDDEN"; with the outline off it stayed too, and a pick with helpers found no stand-in for it. Likely (unverified) it is drawn twice: a pick also crossed a larger `worldCookedStaticMeshNode` from another sector (`0x2432b277ee56f109:861`, 42 m3) holding the hit, probably ground clutter that holds the same cardboard. **With two dumpsters, steps 1 to 6 passed**: both gone at Load ("2 removed now"), back at Unload, still gone after a fast travel and back, "0 removed now, 2 pending" when loaded from far away and gone on arrival, back when the app was switched off. **N2b passed** |
 
+### N2c: built (REDnode 0.95.0, 2026-12-13)
+
+Lists, lookups, speed and MCP tools, built on 2026-12-13 right after N2b passed. Not run in the game.
+
+| Part | What it does | Where |
+|---|---|---|
+| `world.nodes({ at, radius, limit, kinds, exclude, all, helpers })` | The nodes whose box comes within `radius` (default 30 m) of a point (default the camera), nearest first, each with `distance`; a node is looked at when its centre is within the radius plus 50 m. Bridge method `nodes.near` | `Near` in worldnodes.cpp, world.ts |
+| `world.lookup(text)` | A node by a registry id, a node reference (`#name`, `$/...`, hashed as the SDK's `NodeRef` does, as REDnode's NodeRef arguments are since #63) or a global id hash in decimal or `0x` hex, matched against each recorded node's global id. Unverified: that a node reference's hash is the global id the sector records, for every kind | `Lookup` in worldnodes.cpp |
+| Speed | Picks and lists read the registry under the **shared** lock (the streaming threads record sectors under the exclusive one; right after a load a pick waited on them, and they on it, for up to 2 s in N2a's and N2b's runs), and answer `waitMs`, the time spent waiting for it. The class filter makes a class's name once per pick, not once per node. The grid of nodes by place the plan named is not built: `waitMs` and `ms` in this test say whether it is still needed | `Pick`, `Near` |
+| MCP tools | `world_pick`, `world_nodes` (with `kinds_only` for the classes), `world_node` (reads, no ask); `world_set_visible`, `world_highlight` (ask first). They start the registry at the first call. What an assistant hides belongs to no package: it stays hidden until shown again or the game restarts | mcp.js; `nodes` in the MCP host (main.js) |
+| World nodes test 0.4.0 | **Near (10 m)**, a **Look up** box (empty: the chosen node's global id), each pick's wait in its log line | `packages/overlay/apps/nodes-test` |
+
+Checks: scratchpad `n2c/check.mjs` (4, the package's calls); the five tools build in REDnode's MCP tool list, the two that change the game with the ask flag; N2a's and N2b's checks pass as before.
+
+### N2c test
+
+Before: with the game closed, deploy REDnode 0.95.0 (Claude does it with your OK). In the Mod Manager, switch on **World nodes test** (0.4.0) and its **Allowed** before loading a save. Claude drives steps 6 and 7 through MCP from this chat.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Load a save outdoors. Right away, aim at a bench and press **Pick** | The log line ends "(waited N ms for the registry)"; note N and the ms |
+| 2 | Wait half a minute, then **Pick** 3 more times at the same spot | The waits near 0 and the picks well under 30 ms |
+| 3 | Press **Near (10 m)** | A list of the nodes around the camera, nearest first, each with its distance |
+| 4 | **Choose 1** from the list (any node with a global id, "nodeId" in the log), then press **Look up** with the box empty | The same node found again by its global id |
+| 5 | Go to V's apartment door in Megabuilding H10 (or any place a quest names), type `#q001_door_v_flat` into the box and press **Look up** | The door's node (`worldEntityNode`), or 0 nodes, which tells that a node reference's hash is not its global id (unverified) |
+| 6 | Claude calls MCP `world_pick`, `world_nodes` and `world_node` from this chat | They answer without asking you |
+| 7 | Claude calls `world_highlight` and `world_set_visible` on a node near V | You are asked before each; **Look:** is the node outlined, then hidden? Claude shows it again |
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.
