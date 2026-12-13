@@ -1235,9 +1235,18 @@ std::string Pick(const json::Value& aParams, std::string& aError)
             if (state < 0 || !(state & 1))
                 continue;
         }
-        ++looked;
         if (!d.boxDone)
+        {
+            // A box not worked out yet costs about 40 us (N2c's follow-up): only for a node whose
+            // centre is within 60 m of the line itself. Farther ones reach the line only if very
+            // large, and WorkOutBoxesAhead works those out (to 400 m, nearest first).
+            const float along = std::clamp(dx * dir[0] + dy * dir[1] + dz * dir[2], 0.0f, max);
+            const float px = dx - dir[0] * along, py = dy - dir[1] * along, pz = dz - dir[2] * along;
+            if (px * px + py * py + pz * pz > 60.0f * 60.0f)
+                continue;
             WorkOutBox(setup, d);
+        }
+        ++looked;
         const float t = RayBox(from, dir, d.min, d.max);
         if (t < 0 || t > max)
             continue;
@@ -1700,7 +1709,7 @@ std::string WorldNodes(const std::string& aMethod, const json::Value& aParams, s
 // N2c follow-up: node boxes worked out ahead of the picks, a little each frame, nearest the camera
 // first. N2c's test: the first pick after a load spent 2.4 s working out 17,322 boxes (the lock
 // waited 0 ms); later picks took 25 ms. A list of setups without a box, live and attached, within
-// 150 m of the camera, is made every 30 frames; each frame works through it for up to 1 ms.
+// 400 m of the camera (150 m in 0.95.1), is made every 30 frames; each frame works through it for up to 1 ms.
 
 void WorkOutBoxesAhead()
 {
@@ -1721,7 +1730,7 @@ void WorkOutBoxesAhead()
                 continue;
             const float dx = d.pos[0] - at[0], dy = d.pos[1] - at[1], dz = d.pos[2] - at[2];
             const float d2 = dx * dx + dy * dy + dz * dz;
-            if (d2 > 150.0f * 150.0f)
+            if (d2 > 400.0f * 400.0f)
                 continue;
             nearby.emplace_back(d2, setup);
         }

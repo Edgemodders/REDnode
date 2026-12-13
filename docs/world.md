@@ -2341,6 +2341,8 @@ Before: with the game closed, deploy REDnode 0.95.0 (Claude does it with your OK
 
 **Retest (steps 1 and 5 of the N2c test):** load a save, wait about 10 s, aim at a bench and **Pick**: the first pick should take tens of ms, not seconds (note the ms); the plugin log has the "boxes worked out ahead" lines. At V's door, **Look up** `#q001_door_v_flat`: 1 node, a `worldEntityNode`, found "by the game".
 
+**Retest on 0.95.1 (2026-12-13):** the lookup passed ("1 node, hash 6132383399567759307, resolved by the game"). The first pick took 1,340 ms: the background had worked out 15,000 boxes within 150 m (596 ms in all, 40 us each, the worst 39 ms), but the pick looked at 19,055 nodes out to 350 m and worked out the rest itself. **REDnode 0.95.2**: a pick works out a missing box only for a node whose centre is within 60 m of its line, and the background reaches 400 m.
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.
