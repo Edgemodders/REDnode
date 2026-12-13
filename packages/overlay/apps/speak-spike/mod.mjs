@@ -440,7 +440,8 @@ const MADE_SET = 'E:\\Modding\\Cyberpunk 2077\\Projects\\LipSyncProbe\\source\\a
 const MADE_WEM = 'E:\\Modding\\Cyberpunk 2077\\Projects\\EDGEquest_Q2\\source\\archive\\mod\\edgemodders\\eq_test\\vo\\v_eq_test_f_47d34481ec97e33c.wem';
 const speakSetup = () =>
   step('world.speakSetup', async () => {
-    const r = await world.speakSetup({ slots: 4 });
+    // 0.4.7: every slot starts with the made line, so a later line only replaces files the game had at its start.
+    const r = await world.speakSetup({ slots: 4, line: { set: MADE_SET, clip: 'f_47D34481EC97E33C', wem: MADE_WEM, seconds: 3.6 } });
     return `${r.slots.length} slots installed (${r.slots.map((s) => s.hex).join(', ')}): quit and restart the game, then load a save`;
   });
 const speakMade = () =>

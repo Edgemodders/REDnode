@@ -34,7 +34,14 @@ const ok = (cond, what, detail = "") => { console.log(`${cond ? "ok  " : "FAIL"}
 const read = async (file) => JSON.parse((await bridge.call("cr2w.fileToJson", { file })).json ?? "null");
 
 try {
-  const r = await speakSetup({ slots: 3 });
+  // A line: REDcode's made set (V's line clip, on Judy's head) and EDGEquest_Q2's .wem.
+  const line = {
+    set: "E:\\Modding\\Cyberpunk 2077\\Projects\\LipSyncProbe\\source\\archive\\lipsyncprobe\\lipsync\\en-us\\judy.anims",
+    clip: "f_47D34481EC97E33C",
+    wem: "E:\\Modding\\Cyberpunk 2077\\Projects\\EDGEquest_Q2\\source\\archive\\mod\\edgemodders\\eq_test\\vo\\v_eq_test_f_47d34481ec97e33c.wem",
+    seconds: 3.6,
+  };
+  const r = await speakSetup({ slots: 3, line });
   ok(r.slots.length === 3 && r.restart === true, "setup answers 3 slots and asks for a restart", r.slots.map((x) => x.hex).join(" "));
   ok(swaps.length === 1 && swaps[0].length === 2 && /zzz_rednode_speak\.archive$/.test(swaps[0][0]) && swaps[0][1].endsWith(".xl"), "setup installs the archive and its .xl through archives.reload");
   const xl = fs.readFileSync(swaps[0][1], "utf8");
@@ -49,14 +56,13 @@ try {
   const nodes = ph?.Data.RootChunk.graph.Data.nodes.map((n) => n.Data) ?? [];
   const facts = nodes.filter((n) => n.type?.Data?.factName).map((n) => `${n.type.Data.factName.$value ?? n.type.Data.factName}=${n.type.Data.value}`);
   ok(nodes.length === 2 + 3 * 4 && facts.join() === "rednode_speak_1=0,rednode_speak_1_done=1,rednode_speak_2=0,rednode_speak_2_done=1,rednode_speak_3=0,rednode_speak_3_done=1", "the phase: per slot wait, reset, scene, done", facts.join());
+  for (let n = 1; n <= 3; n++) {
+    const has = ["slot_" + n + ".scene", "slot_" + n + ".anims", "vo/slot_" + n + "_f.wem", "vo/slot_" + n + "_m.wem"].every((f) => fs.existsSync(path.join(tree, f)));
+    ok(has, `setup with a line fills slot ${n}: scene, set and both voices`);
+  }
+  const s0 = (await read(path.join(tree, "slot_1.scene")))?.Data.RootChunk;
+  ok(s0?.actors[0].findActorInWorldParams.actorRef.names.map((x) => x.$value).join() === "rednode_p_none", "a starting slot's scene finds nobody");
 
-  // A line: REDcode's made set (V's line clip, on Judy's head) and EDGEquest_Q2's .wem.
-  const line = {
-    set: "E:\\Modding\\Cyberpunk 2077\\Projects\\LipSyncProbe\\source\\archive\\lipsyncprobe\\lipsync\\en-us\\judy.anims",
-    clip: "f_47D34481EC97E33C",
-    wem: "E:\\Modding\\Cyberpunk 2077\\Projects\\EDGEquest_Q2\\source\\archive\\mod\\edgemodders\\eq_test\\vo\\v_eq_test_f_47d34481ec97e33c.wem",
-    seconds: 3.6,
-  };
   const s1 = await speakLine({ hash: "123", type: "EntityID" }, line, { tag: "rednode_p_check" });
   ok(s1.slot === 1 && s1.ended && swaps.length === 2 && swaps[1].length === 1, "speak fills slot 1, swaps the archive alone, answers the end", JSON.stringify(s1));
   ok(plays[0]?.fact === "rednode_speak_1" && plays[0].o.people.length === 1, "speak plays the slot's fact with the person");

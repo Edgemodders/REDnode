@@ -67,6 +67,13 @@ export interface SpeakSetupOptions {
    * cinematic sets go into every slot's scene. Default Angie in her meeting scene (Phantom Liberty), a woman.
    */
   from?: { scene: string; actor: string };
+  /**
+   * A line every slot starts with (its scene, lip sync set and voice are in the archive from the
+   * game's start, so a later line only replaces them: the case tried in game on 2026-12-12). Its
+   * scene finds nobody and plays only when asked. Without it, a slot's files first come with its
+   * first line (unverified).
+   */
+  line?: SpeakLine;
 }
 
 /** What {@link speakSetup} answers. */
@@ -389,6 +396,10 @@ export async function speakSetup(options: SpeakSetupOptions = {}): Promise<Speak
       // The subtitle is fixed per id: the game reads it at its start, like the id.
       subs.push({ $type: "localizationPersistenceSubtitleEntry", femaleVariant: "…", maleVariant: "", stringId: id.toString() });
     }
+    if (options.line) {
+      const t = await template(bridge, from);
+      for (let n = 1; n <= slots; n++) await fillSlot(bridge, t, inst, n, "rednode_p_none", options.line, 0);
+    }
     await write(`${DIR}\\speak.questphase`, await writePhase(inst, slots));
     await write(`${DIR}\\loc\\en-us\\voiceovermap.json`, jsonResource({ $type: "locVoiceoverMap", entries: vo }));
     await write(`${DIR}\\loc\\en-us\\subtitles\\speak.json`, jsonResource({ $type: "localizationPersistenceSubtitleEntries", entries: subs }));
@@ -438,27 +449,7 @@ export async function speakLine(person: EntityId | string, line: SpeakLine, opti
     await serial(async () => {
       const bridge = await kernel.bridge();
       const t = await template(bridge, state.from);
-      const inst = new Instances(bridge);
-      const hex = hexOf(slotId(n));
-      // The clip, renamed to the slot's id, alone in the slot's set.
-      const set = parse(await bridge.call("cr2w.fileToJson", { file: line.set }));
-      const clips = set.Data.RootChunk.animations as any[];
-      const want = line.clip ?? (clips.length === 1 ? clips[0].Data.animation.Data.name.$value : undefined);
-      if (!want) throw new Error(`world.speak: the set has ${clips.length} clips: name the line's clip`);
-      const clip = clips.find((a) => a.Data.animation.Data.name.$value === want);
-      if (!clip) throw new Error(`world.speak: no clip ${want} in ${line.set}`);
-      clip.Data.animation.Data.name.$value = `f_${hex}`;
-      set.Data.RootChunk.animations = [clip];
-      const file = (rel: string) => {
-        const f = path.join(treeDir(), rel);
-        fs.mkdirSync(path.dirname(f), { recursive: true });
-        return f;
-      };
-      await bridge.call("cr2w.fromJson", { outFile: file(`${DIR}\\slot_${n}.anims`), json: JSON.stringify(set) });
-      fs.copyFileSync(line.wem, file(`${DIR}\\vo\\slot_${n}_f.wem`));
-      fs.copyFileSync(line.wemMale ?? line.wem, file(`${DIR}\\vo\\slot_${n}_m.wem`));
-      const scene = await writeScene(inst, t, n, tag, Math.round(line.seconds * 1000), options.holdMs ?? 3000);
-      await bridge.call("cr2w.fromJson", { outFile: file(`${DIR}\\slot_${n}.scene`), json: JSON.stringify(cr2wJson(scene)) });
+      await fillSlot(bridge, t, new Instances(bridge), n, tag, line, options.holdMs ?? 3000);
       const archive = await pack(bridge);
       const r = await archives.reload([archive], { refresh: false });
       if (r.failed.length) throw new Error(`world.speak: the swap failed: ${r.failed.map((f) => f.why).join("; ")}`);
@@ -469,6 +460,31 @@ export async function speakLine(person: EntityId | string, line: SpeakLine, opti
   } finally {
     playing.delete(n);
   }
+}
+
+/** Writes slot `n`'s lip sync set, voice and scene into the work folder; packing is the caller's. */
+async function fillSlot(bridge: KernelBridge, t: Template, inst: Instances, n: number, tag: string, line: SpeakLine, holdMs: number): Promise<void> {
+  for (const f of [line.set, line.wem, line.wemMale].filter(Boolean) as string[]) if (!fs.existsSync(f)) throw new Error(`world.speak: no file at ${f}`);
+  const hex = hexOf(slotId(n));
+  // The clip, renamed to the slot's id, alone in the slot's set.
+  const set = parse(await bridge.call("cr2w.fileToJson", { file: line.set }));
+  const clips = set.Data.RootChunk.animations as any[];
+  const want = line.clip ?? (clips.length === 1 ? clips[0].Data.animation.Data.name.$value : undefined);
+  if (!want) throw new Error(`world.speak: the set has ${clips.length} clips: name the line's clip`);
+  const clip = clips.find((a) => a.Data.animation.Data.name.$value === want);
+  if (!clip) throw new Error(`world.speak: no clip ${want} in ${line.set}`);
+  clip.Data.animation.Data.name.$value = `f_${hex}`;
+  set.Data.RootChunk.animations = [clip];
+  const file = (rel: string) => {
+    const f = path.join(treeDir(), rel);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    return f;
+  };
+  await bridge.call("cr2w.fromJson", { outFile: file(`${DIR}\\slot_${n}.anims`), json: JSON.stringify(set) });
+  fs.copyFileSync(line.wem, file(`${DIR}\\vo\\slot_${n}_f.wem`));
+  fs.copyFileSync(line.wemMale ?? line.wem, file(`${DIR}\\vo\\slot_${n}_m.wem`));
+  const scene = await writeScene(inst, t, n, tag, Math.round(line.seconds * 1000), holdMs);
+  await bridge.call("cr2w.fromJson", { outFile: file(`${DIR}\\slot_${n}.scene`), json: JSON.stringify(cr2wJson(scene)) });
 }
 
 function pickSlot(slots: number): number {
