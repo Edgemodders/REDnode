@@ -2245,6 +2245,16 @@ Before: with the game closed, deploy REDnode 0.93.0 (Claude does it with your OK
 | 9 | Clear the box, aim at a small static object (a bin, a bench), **Pick**, **Hide**. Fast travel somewhere far, then back. **Look:** is it still hidden? | Yes (on 2.51 the check each frame hides it again) |
 | 10 | Switch the World nodes test off in the Mod Manager | Everything it hid shows again |
 
+### N2a test: results (2026-12-13, dev PC, game 2.51)
+
+The world node registry's first run on game 2.51, beside the owner's 2.51 fork frameworks (SDK ccc12ca3).
+
+| Run | Result |
+|---|---|
+| REDnode 0.93.0 | The registry runs on 2.51: 1,242 sectors and 233,716 nodes recorded, layout found (buffer +0x40, nodes +0x30, index +0x70, 19 bits), no bad sectors; the destructor found by its vtable at +0xe68110 in 1.6 ms, as the static reading said. Step 3 failed: a street lamp's collision is in its sector's `worldCookedCollisionNode` (one node holding the collision of many objects), which the pick put first and which has nothing to outline; the lamp's own mesh (a `worldCookedStaticMeshNode`, 0.37 m3) was hit 2. **Hide** on it hid that collision. The first two picks cost 1.2 s and 0.5 s in the game (the first box reads), the third 40 ms. Fixed in 0.93.1: a hit on a helper (collision) is named `"collision"` and not put first |
+| REDnode 0.93.1 | **Steps 1 to 5 passed**: the lamp's mesh came first, was outlined, hidden and shown again. **Step 6 failed**: picks at a car and a person hit nothing or the static collision behind them (the line cast over Static and Dynamic only). **Steps 7 to 10 passed**: decals left out; Kinds listed; a bench (hit by the `Dynamic` line, the game naming its `worldInstancedDestructibleMeshNode` directly) and a static mesh hidden, still hidden after a fast travel and back (the check each frame); switching the app off showed them again. Fixed in 0.93.2: the line also casts over Vehicle, AI and Ragdoll |
+| REDnode 0.93.2 | Step 6 to run again |
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.
@@ -2495,7 +2505,7 @@ Claude then reads the host's `Pins: Drop where I click` lines and the plugin's `
 
 **Passed, all 8 steps** (REDnode 0.92.1, the owner). One observation: Esc while dropping ended the drop and also closed the overlay's windows (Esc's usual switch to passive mode). Asked for by the owner the same day and built in **REDnode 0.92.2**: Esc while a pin is being placed ends only the drop (the plugin's `PinPlaceEsc`, the host hears `"cancel":"esc"`), and the next Esc does what Esc always does.
 
-**Esc retest (0.92.2):** press **Drop where I click**, then Esc. Expected: the yellow pin goes and the Pins window says it stopped, the overlay stays open; Esc again closes the overlay's windows as usual.
+**Esc retest (0.92.2):** passed 2026-12-13 on REDnode 0.93.0 (the owner: Esc ended the drop properly). Press **Drop where I click**, then Esc. Expected: the yellow pin goes and the Pins window says it stopped, the overlay stays open; Esc again closes the overlay's windows as usual.
 
 ## The WL build: scene filters, editor service calls, a pin's id and facing (0.70.0)
 
@@ -3524,6 +3534,8 @@ Offline check (real REDbridge, the host's parts stood in): scratchpad `speak-che
 | 2 | Quit and start the game again, then load a save | |
 | 3 | **Write and swap**, **A1w**, **Speak: the made line** | Look: does Angie say "Home. Something feels different." with lips, about a second after the press? The subtitle should show "…" |
 | 4 | **Speak: the made line** again (the next slot) | Look: the same again? |
+
+**`world.speak`: results (2026-12-13, dev PC, game 2.51).** **Passed** on REDnode 0.93.0 (which carries 0.92.4's `world.speak`) with Speak spike 0.4.7, the first run on the framework builds on SDK ccc12ca3: after the setup and a restart, Angie said and mouthed "Home. Something feels different." both times (the owner).
 
 **Spikes before anyone builds on it:**
 
