@@ -2377,6 +2377,21 @@ Before: with the game closed, deploy REDnode 0.96.0 (Claude does it with your OK
 
 **Retest (2026-12-13, REDnode 0.96.1): steps 1 and 3 to 6 passed** (the owner: "V came back each time"; the host log: V put back at the same spot, 3431.6, -222.2, 146.5, after Stream back, End and the app switched off; a save load gave the streaming back by itself). Step 2 passed too: "Nodes there: 57 streamed-in nodes within 60 m of the point (6.8 ms)" at 18:36:43 (first missed in the log by a search cut short); the same 57 were known a second earlier, so it shows the far area loaded, not that the streaming loaded it, which V's fall shows. **N2d passed**, with its limit: V's ground unloads while the world streams elsewhere, and V falls until it is given back. The both-points spike is next.
 
+### N2d: both places (REDnode 0.96.2, 2026-12-13)
+
+The spike's static reading (2.5 first, then 2.51), done without the game:
+
+| Found | Where |
+|---|---|
+| One streaming step calls the collect function three times, once for each of three node lists the streaming system keeps (+0x10, +0x60, +0xB0), each with its own output and its position and reach, all adding jobs to one job group, which is run at the end | 2.5's caller +0x51b8d4 (calls at +0x51b93f, +0x51b9f5, +0x51ba1e); the run +0x27316c |
+| Collect cuts a list into chunks of 16,384 nodes and adds one job per chunk; the job data is the node arrays (+0x00), the first node (+0x08), how many (+0x0C), the position (+0x10 to +0x18), the output (+0x20) and the reach (+0x28) | 2.5 +0x51bb44; 2.51 +0xfb54c0 |
+| The job's worker tests 8 nodes at a time and **stores one byte, a bit per node, into a bit array shared by every job** (a plain store, not an OR); the last nodes of a list are set bit by bit (`bts`). So a second collect for another point would overwrite the first one's bits, racing: no union | 2.5 +0x56b604; 2.51 +0xfb5740 (one caller, the job thunk) |
+| Each job owns its range of bytes (chunks start at multiples of 16,384 nodes) | |
+
+**Built:** the worker is hooked instead of the position (`WorkerDetour` in worldnodes.cpp, found by its first 43 bytes, unique in 2.51 and absent in 2.5; `REDnode_vtable_tests` checks it in the exe). While streaming is elsewhere, each job runs for V's position as the game asked, its bytes are kept, it runs again for the other point, and the kept bytes are ORed back: every node near either place streams in, race-free. `stream.state` answers `mode: "both"` and `jobs` (how many jobs ran twice). Should the pattern not be found, the position swap of 0.96.0 is the fallback (`mode: "only"`), and only then does the host put V back. Unverified until the test: that the union keeps V's ground loaded, that the extra work per job costs little, and that nothing downstream minds the extra nodes.
+
+**Test (0.96.2):** with the World nodes test as before: 1) stand V on a street, **Stream 1 km ahead**: does V stay standing? 2) walk V a few steps: is the ground there? 3) **Nodes there**: nodes near the far point; 4) **Stream back to V**: V stays where V walked to (no put-back now); 5) the plugin log's "streaming worker hook ... attached (both ...)"; and the frame rate while streaming both places (the Perf line in the overlay log).
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.

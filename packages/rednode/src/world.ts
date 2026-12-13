@@ -1576,9 +1576,11 @@ export const world = {
    * again as the point moves (a camera's place each frame is fine). One package at a time: it
    * needs the `stream` permission, the launcher shows a STREAM line with End while it lasts, and
    * it is given back to V when your package stops, and when a save loads or the game goes to the
-   * main menu (call it again after a load). **V's own ground unloads too** (N2d's test: V fell
-   * through it), so REDnode puts V back where V stood when it gives the streaming back; keep V
-   * still meanwhile. Experimental (#24); since REDnode 0.96.0.
+   * main menu (call it again after a load). Since REDnode 0.96.2 the world loads around both
+   * places, V's and the point, so V stands on loaded ground meanwhile (the answer's `mode` is
+   * `"both"`). Should the game's streaming code not be found, it is `"only"`: the point alone
+   * loads, V's ground unloads, and REDnode puts V back where V stood when it gives the streaming
+   * back. Experimental (#24); since REDnode 0.96.0.
    *
    * @example
    * ```ts
@@ -1588,9 +1590,10 @@ export const world = {
    * await world.observer(null); // back to V
    * ```
    */
-  async observer(point: WorldPoint | null): Promise<{ active: boolean; at: [number, number, number] }> {
-    if (point === null) return (await invoke("stream.clear", {})) as { active: boolean; at: [number, number, number] };
-    return (await invoke("stream.set", { at: [point.x, point.y, point.z] })) as { active: boolean; at: [number, number, number] };
+  async observer(point: WorldPoint | null): Promise<{ active: boolean; at: [number, number, number]; mode?: "both" | "only" }> {
+    type Answer = { active: boolean; at: [number, number, number]; mode?: "both" | "only" };
+    if (point === null) return (await invoke("stream.clear", {})) as Answer;
+    return (await invoke("stream.set", { at: [point.x, point.y, point.z] })) as Answer;
   },
 
   /**

@@ -80,6 +80,7 @@
 
 #include "jvalue.hpp"
 #include "overlay.hpp"
+#include "bones.hpp"
 #include "pins.hpp"
 #include "vtable.hpp"
 
@@ -1686,9 +1687,77 @@ bool g_collectHooked = false;
 std::atomic<bool> g_streamActive{false};
 std::atomic<float> g_streamAt[3] = {};
 
+// Both places (0.96.2, the spike after N2d's first run, where V's ground unloaded): the collect
+// function adds one job per 16,384 nodes; each job (the worker) tests its nodes' distance to the
+// job's position and writes one bit per node into a shared bit array, a byte per 8 nodes (a plain
+// store, so a second collect would overwrite, racing), the last nodes of a list bit by bit with bts.
+// Each job owns its range of bytes. So the worker is hooked: it runs for V's position as the game
+// asked, its bytes are kept, it runs again for the other point, and the kept bytes are ORed back:
+// every node near either point streams in. Job data (static reading, 2.5 +0x56b604 and 2.51
+// +0xfb5740 read the same): +0x00 the node arrays, +0x08 the first node, +0x0C how many, +0x10 x,
+// +0x14 y, +0x18 z, +0x20 the output (its first field the bit array), +0x28 the reach.
+// The worker has no hash: found by its first 43 bytes, unique in 2.51 (not in 2.5).
+constexpr const char* StreamWorkerPattern =
+    "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 50 44 8B 41 08 45 33 D2 48 8B 11 4C 8B C9 0F 29 7C 24 30 "
+    "F3 0F 10 79 28";
+using Worker_t = void (*)(uint8_t*);
+Worker_t g_worker = nullptr;
+void* g_workerPlace = nullptr;
+bool g_workerHooked = false;
+std::atomic<uint64_t> g_workerRuns{0};
+
+void WorkerDetour(uint8_t* aJob)
+{
+    g_worker(aJob); // V's own place, as the game asked
+    if (!aJob || !g_streamActive.load(std::memory_order_acquire))
+        return;
+    uint32_t first = 0, count = 0;
+    std::memcpy(&first, aJob + 0x08, 4);
+    std::memcpy(&count, aJob + 0x0C, 4);
+    uint8_t** output = *reinterpret_cast<uint8_t***>(aJob + 0x20);
+    if (!output || !*output || count == 0 || count > 0x4000 || (first & 7))
+        return;
+    uint8_t* bits = *output + (first >> 3);
+    const size_t bytes = ((static_cast<size_t>(first) + count + 7) >> 3) - (first >> 3);
+    uint8_t kept[0x4000 / 8 + 2];
+    std::memcpy(kept, bits, bytes);
+    float own[3];
+    std::memcpy(own, aJob + 0x10, sizeof(own));
+    const float other[3] = {g_streamAt[0].load(std::memory_order_relaxed), g_streamAt[1].load(std::memory_order_relaxed),
+                            g_streamAt[2].load(std::memory_order_relaxed)};
+    std::memcpy(aJob + 0x10, other, sizeof(other));
+    g_worker(aJob); // the other point
+    std::memcpy(aJob + 0x10, own, sizeof(own));
+    for (size_t i = 0; i < bytes; ++i)
+        bits[i] |= kept[i];
+    g_workerRuns.fetch_add(1, std::memory_order_relaxed);
+}
+
+const uint8_t* FindStreamWorker()
+{
+    const auto* image = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(image + reinterpret_cast<const IMAGE_DOS_HEADER*>(image)->e_lfanew);
+    const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
+    const uint8_t* found = nullptr;
+    int total = 0;
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++, section++)
+    {
+        if (!(section->Characteristics & IMAGE_SCN_MEM_EXECUTE))
+            continue;
+        int count = 0;
+        const uint8_t* at = bones::FindPattern(image + section->VirtualAddress,
+                                               image + section->VirtualAddress + section->Misc.VirtualSize, StreamWorkerPattern, &count);
+        total += count;
+        if (at && !found)
+            found = at;
+    }
+    return total == 1 ? found : nullptr;
+}
+
 void CollectDetour(void* a1, void* a2, float* aPosition, void* a4, uint32_t a5)
 {
-    // Runs on the streaming threads: only atomics here.
+    // Runs on the streaming threads: only atomics here. Used only when the worker was not found
+    // ("only" mode): the world then streams around the point alone, and V's ground unloads.
     if (aPosition && g_streamActive.load(std::memory_order_acquire))
     {
         aPosition[0] = g_streamAt[0].load(std::memory_order_relaxed);
@@ -1700,10 +1769,12 @@ void CollectDetour(void* a1, void* a2, float* aPosition, void* a4, uint32_t a5)
 
 std::string StreamState()
 {
-    char buf[160];
-    std::snprintf(buf, sizeof(buf), "{\"active\":%s,\"at\":[%.3f,%.3f,%.3f],\"hooked\":%s}",
+    char buf[240];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"active\":%s,\"at\":[%.3f,%.3f,%.3f],\"hooked\":%s,\"mode\":\"%s\",\"jobs\":%llu}",
                   g_streamActive.load() ? "true" : "false", g_streamAt[0].load(), g_streamAt[1].load(), g_streamAt[2].load(),
-                  g_collectHooked ? "true" : "false");
+                  g_workerHooked || g_collectHooked ? "true" : "false", g_workerHooked ? "both" : "only",
+                  static_cast<unsigned long long>(g_workerRuns.load()));
     return buf;
 }
 
@@ -1728,7 +1799,20 @@ std::string Stream(const std::string& aMethod, const json::Value& aParams, std::
         aError = "stream.set needs at: [x, y, z]";
         return {};
     }
-    if (!g_collectHooked)
+    if (!g_workerHooked && !g_collectHooked)
+    {
+        // Both places: the worker, when its pattern is found.
+        const auto* sdk = GetSdk();
+        if (const uint8_t* worker = sdk && sdk->hooking ? FindStreamWorker() : nullptr)
+        {
+            g_workerPlace = const_cast<uint8_t*>(worker);
+            g_workerHooked = sdk->hooking->Attach(GetHandle(), g_workerPlace, reinterpret_cast<void*>(&WorkerDetour),
+                                                  reinterpret_cast<void**>(&g_worker));
+            Log("World nodes: streaming worker hook at +0x%llx %s (both V's place and the point stream in)",
+                static_cast<unsigned long long>(Rva(g_workerPlace)), g_workerHooked ? "attached" : "NOT attached");
+        }
+    }
+    if (!g_workerHooked && !g_collectHooked)
     {
         const auto* sdk = GetSdk();
         const uintptr_t place = Resolve(CollectNodeParallelHash);
@@ -1740,8 +1824,9 @@ std::string Stream(const std::string& aMethod, const json::Value& aParams, std::
         g_collectPlace = reinterpret_cast<void*>(place);
         g_collectHooked = sdk->hooking->Attach(GetHandle(), g_collectPlace, reinterpret_cast<void*>(&CollectDetour),
                                                reinterpret_cast<void**>(&g_collect));
-        Log("World nodes: streaming hook at +0x%llx %s", static_cast<unsigned long long>(Rva(g_collectPlace)),
-            g_collectHooked ? "attached" : "NOT attached");
+        Log("World nodes: streaming hook at +0x%llx %s (the worker's pattern was not found: the point alone streams in, "
+            "and V's ground unloads)",
+            static_cast<unsigned long long>(Rva(g_collectPlace)), g_collectHooked ? "attached" : "NOT attached");
         if (!g_collectHooked)
         {
             aError = "the streaming hook could not be attached";
@@ -1918,6 +2003,9 @@ void StopWorldNodes()
     if (g_collectHooked && sdk && sdk->hooking)
         sdk->hooking->Detach(GetHandle(), g_collectPlace);
     g_collectHooked = false;
+    if (g_workerHooked && sdk && sdk->hooking)
+        sdk->hooking->Detach(GetHandle(), g_workerPlace);
+    g_workerHooked = false;
     for (int i = 0; i < 4; ++i)
     {
         if (g_attached[i] && sdk && sdk->hooking)

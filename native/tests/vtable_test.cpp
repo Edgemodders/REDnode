@@ -2,6 +2,7 @@
 // REDNODE_GAME_EXE set to Cyberpunk2077.exe's path, also finds the streaming sector's deleting
 // destructor beside OnReady (its address from cyberpunk2077_addresses.json beside the exe).
 
+#include "../src/overlay/bones.hpp"
 #include "../src/overlay/vtable.hpp"
 
 #include <Windows.h>
@@ -116,6 +117,23 @@ void RealExe()
         Check(dtor - preferred == 0xe68110, "2.51: the deleting destructor at +0xe68110 (static reading)");
     if (onReadyRva == 0x699b04)
         Check(dtor - preferred == 0xcbcf08, "2.5: the deleting destructor at +0xcbcf08 (static reading)");
+    // N2d: the streaming worker WorkerDetour hooks, found by its pattern (worldnodes.cpp
+    // StreamWorkerPattern; unique in 2.51 at +0xfb5740, absent in 2.5).
+    const char* worker = "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 50 44 8B 41 08 45 33 D2 48 8B 11 4C 8B C9 "
+                         "0F 29 7C 24 30 F3 0F 10 79 28";
+    int workers = 0;
+    const uint8_t* at = nullptr;
+    for (const auto& c : code)
+    {
+        int n = 0;
+        const uint8_t* f = rednode::overlay::bones::FindPattern(c.begin, c.end, worker, &n);
+        workers += n;
+        if (f && !at)
+            at = f;
+    }
+    std::printf("  streaming worker: %d match(es)%s\n", workers, at ? "" : " (none: 2.5 has none)");
+    if (onReadyRva == 0xe682d0)
+        Check(workers == 1 && at && static_cast<uint64_t>(at - image) == 0xfb5740, "2.51: the streaming worker at +0xfb5740, once");
     FreeLibrary(mapped);
 }
 } // namespace

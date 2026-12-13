@@ -2683,6 +2683,7 @@ let streamHolder = null;
 // Where V stood when the streaming went elsewhere: V is put back there when it comes back to V
 // (N2d's first run: V's ground unloaded and V fell). Not after a load, which places V itself.
 let streamFrom = null;
+let streamMode = 'both'; // "both" (0.96.2): V's place streams in too, so V is not put back; "only": the point alone
 
 async function streamCall(id, method, params) {
   if (method === 'stream.state') return { ...(await bridgeCall('stream.state', {})), holder: streamHolder };
@@ -2702,6 +2703,7 @@ async function streamCall(id, method, params) {
   if (streamHolder && streamHolder !== id) throw new Error(`${apps.get(streamHolder)?.manifest.name ?? streamHolder} has the world's streaming now`);
   if (streamHolder !== id) streamFrom = await playerPlace().catch(() => null);
   const r = await bridgeCall('stream.set', { at: params?.at });
+  streamMode = r?.mode === 'only' ? 'only' : 'both';
   if (streamHolder !== id) {
     streamHolder = id;
     log(`World streaming: around another point than V, for ${id}`);
@@ -2721,7 +2723,7 @@ async function streamGone(id, why, { putBack = true } = {}) {
     notifyLauncher();
   }
   // V back where V stood, once V's ground is loaded again: the teleport itself makes the area load.
-  if (was && from && putBack && connected && uiState.world) {
+  if (was && from && putBack && streamMode === 'only' && connected && uiState.world) {
     withGameRefs(async (call) => {
       const v = await call({ fn: 'GetPlayer', args: [{}] });
       const facility = await call({ class: 'GameInstance', fn: 'GetTeleportationFacility', args: [{}] });
