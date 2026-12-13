@@ -1575,7 +1575,10 @@ export const world = {
    * streams in at full detail as it would around V, and V's own area may unload around V. Call it
    * again as the point moves (a camera's place each frame is fine). One package at a time: it
    * needs the `stream` permission, the launcher shows a STREAM line with End while it lasts, and
-   * it is given back to V when your package stops. Experimental (#24); since REDnode 0.96.0.
+   * it is given back to V when your package stops, and when a save loads or the game goes to the
+   * main menu (call it again after a load). **V's own ground unloads too** (N2d's test: V fell
+   * through it), so REDnode puts V back where V stood when it gives the streaming back; keep V
+   * still meanwhile. Experimental (#24); since REDnode 0.96.0.
    *
    * @example
    * ```ts

@@ -2323,6 +2323,9 @@ function onGameMessage(m) {
       const changed = JSON.stringify(next) !== JSON.stringify(uiState);
       onUiStateForSound(uiState, next);
       if (next.world && !uiState.world) weatherAfterLoad();
+      // N2d: streaming elsewhere never outlives the world it was set in: a save load or the main
+      // menu gives it back to V (N2d's first run kept it across a load, and V fell again).
+      if (!next.world && uiState.world && streamHolder) streamGone(streamHolder, 'the game left the world (a load or the main menu)', { putBack: false });
       if (next.pauseMenu !== uiState.pauseMenu) onPauseMenu(next.pauseMenu);
       uiState = next;
       saves.onState(next);
@@ -2677,6 +2680,9 @@ async function nodesCall(id, method, params) {
 // One at a time, with the "stream" permission; given back when it stops, when the player ends it
 // in the launcher, or when the game says hello again (a new plugin streams around V).
 let streamHolder = null;
+// Where V stood when the streaming went elsewhere: V is put back there when it comes back to V
+// (N2d's first run: V's ground unloaded and V fell). Not after a load, which places V itself.
+let streamFrom = null;
 
 async function streamCall(id, method, params) {
   if (method === 'stream.state') return { ...(await bridgeCall('stream.state', {})), holder: streamHolder };
@@ -2694,6 +2700,7 @@ async function streamCall(id, method, params) {
     );
   }
   if (streamHolder && streamHolder !== id) throw new Error(`${apps.get(streamHolder)?.manifest.name ?? streamHolder} has the world's streaming now`);
+  if (streamHolder !== id) streamFrom = await playerPlace().catch(() => null);
   const r = await bridgeCall('stream.set', { at: params?.at });
   if (streamHolder !== id) {
     streamHolder = id;
@@ -2703,13 +2710,25 @@ async function streamCall(id, method, params) {
   return { ...r, holder: id };
 }
 
-async function streamGone(id, why) {
+async function streamGone(id, why, { putBack = true } = {}) {
   const was = streamHolder;
+  const from = streamFrom;
   streamHolder = null;
+  streamFrom = null;
   const r = connected ? await bridgeCall('stream.clear', {}).catch(() => null) : null;
   if (was) {
     log(`World streaming: around V again (${was}: ${why})`);
     notifyLauncher();
+  }
+  // V back where V stood, once V's ground is loaded again: the teleport itself makes the area load.
+  if (was && from && putBack && connected && uiState.world) {
+    withGameRefs(async (call) => {
+      const v = await call({ fn: 'GetPlayer', args: [{}] });
+      const facility = await call({ class: 'GameInstance', fn: 'GetTeleportationFacility', args: [{}] });
+      if (!v?.$ref || !facility?.$ref) return;
+      await call({ self: { $ref: facility.$ref }, fn: 'Teleport', args: [{ $ref: v.$ref }, { X: from.x, Y: from.y, Z: from.z + 0.3, W: 1 }, { Roll: 0, Pitch: 0, Yaw: from.yaw ?? 0 }] });
+      log(`World streaming: V put back where V stood (${from.x.toFixed(1)}, ${from.y.toFixed(1)}, ${from.z.toFixed(1)})`);
+    }).catch((err) => log(`World streaming: V could not be put back: ${err.message}`));
   }
   return { ...(r ?? {}), holder: null };
 }

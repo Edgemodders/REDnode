@@ -2373,6 +2373,8 @@ Before: with the game closed, deploy REDnode 0.96.0 (Claude does it with your OK
 | 5 | **Stream 1 km ahead** again, then press **End** on the launcher's STREAM line | The line goes; V's area comes back |
 | 6 | **Stream 1 km ahead** again, then switch the World nodes test off in the Mod Manager | The line goes; V's area comes back |
 
+**First run (2026-12-13, REDnode 0.96.0): failed at step 1.** The permission worked (the first press was refused until the owner allowed it); with the world streaming 1 km ahead, **V's own ground unloaded and V fell through it**, and V kept falling after a save load, since the World nodes test still held the streaming across it. **REDnode 0.96.1**: streaming elsewhere is given back to V whenever the game leaves the world (a save load, the main menu), and when it is given back otherwise (Stream back, End, the package stopping) V is put back where V stood when it began (the teleport makes V's area load again). V still falls while it lasts. Next, a spike: whether the streaming job can collect around both points, so V's ground stays loaded (static reading of the job first).
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.
