@@ -2392,7 +2392,7 @@ The spike's static reading (2.5 first, then 2.51), done without the game:
 
 **Test (0.96.2):** with the World nodes test as before: 1) stand V on a street, **Stream 1 km ahead**: does V stay standing? 2) walk V a few steps: is the ground there? 3) **Nodes there**: nodes near the far point; 4) **Stream back to V**: V stays where V walked to (no put-back now); 5) the plugin log's "streaming worker hook ... attached (both ...)"; and the frame rate while streaming both places (the Perf line in the overlay log).
 
-**Test (2026-12-13, dev PC, REDnode 0.96.2): passed.** With the world streaming 1 km ahead, V stayed standing and the ground was there as V walked (the owner); the plugin log: "streaming worker hook at +0xfb5740 attached (both V's place and the point stream in)"; **Nodes there** found 54 nodes within 60 m of the far point; Stream back to V left V where V was. No cost seen in the frame rate: 28 to 38 fps before, 30 to 37 while both places streamed, 36 to 38 after (the overlay's Perf lines). **N2d is done.**
+**Test (2026-12-13, dev PC, REDnode 0.96.2): passed.** With the world streaming 1 km ahead, V stayed standing and the ground was there as V walked (the owner); the plugin log: "streaming worker hook at +0xfb5740 attached (both V's place and the point stream in)"; **Nodes there** found 54 nodes within 60 m of the far point; Stream back to V left V where V was. No cost seen in the frame rate: 28 to 38 fps before, 30 to 37 while both places streamed, 36 to 38 after (the overlay's Perf lines; the owner ran an intensive ReShade preset on top of the game, so the numbers compare only within this session, not with earlier measures). **N2d is done.**
 
 ## World pins (#43): plan
 
