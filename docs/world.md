@@ -2258,7 +2258,7 @@ The world node registry's first run on game 2.51, beside the owner's 2.51 fork f
 
 ### N2b: built (REDnode 0.94.0, 2026-12-13)
 
-Scene removals, #51 step 2, built on 2026-12-13 right after N2a passed. Not run in the game.
+Scene removals, #51 step 2, built on 2026-12-13 right after N2a passed. **Passed in game on 2026-12-13 with REDnode 0.94.1** ("N2b test: results" below).
 
 | Part | What it does | Where |
 |---|---|---|
@@ -2282,6 +2282,13 @@ Before: with the game closed, deploy REDnode 0.94.0 (Claude does it with your OK
 | 4 | Press **Load the scene** again, fast travel somewhere far, then back. **Look:** are both still gone? | Yes |
 | 5 | Press **Unload the scene**. Fast travel somewhere far, press **Load the scene** there, then fast travel back. **Look:** are both gone? | The log said "0 removed now, 2 pending"; both are gone on arrival |
 | 6 | Switch the World nodes test off in the Mod Manager. **Look:** are both back? | Yes |
+
+### N2b test: results (2026-12-13, dev PC, game 2.51)
+
+| Run | Result |
+|---|---|
+| REDnode 0.94.0 | Step 2: a dumpster went; a piece of cardboard in the same cooked static mesh node (`…:3390`, 0.14 m3) stayed, though the registry hid its node ("2 removed now") and its outline had drawn on it. RED Hot Tools also hides a node's render proxy: built in 0.94.1 (the proxy's visible bit at +0x23, then `RenderProxy_UpdateVisibility`, hash 2124419179, in 2.5's and 2.51's lists; `RenderProxy_SetVisibility` is built into its callers in 2.51) |
+| REDnode 0.94.1 | The cardboard still stayed, with its node reading "visible false, HIDDEN"; with the outline off it stayed too, and a pick with helpers found no stand-in for it. Likely (unverified) it is drawn twice: a pick also crossed a larger `worldCookedStaticMeshNode` from another sector (`0x2432b277ee56f109:861`, 42 m3) holding the hit, probably ground clutter that holds the same cardboard. **With two dumpsters, steps 1 to 6 passed**: both gone at Load ("2 removed now"), back at Unload, still gone after a fast travel and back, "0 removed now, 2 pending" when loaded from far away and gone on arrival, back when the app was switched off. **N2b passed** |
 
 ## World pins (#43): plan
 
