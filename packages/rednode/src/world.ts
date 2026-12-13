@@ -310,11 +310,16 @@ export interface WorldNode {
 
 /** What the collision line of {@link world.pick} hit, from the game's physics. Since REDnode 0.93.0. */
 export interface PickHitObject {
-  /** `"entity"`: an entity (a street lamp, a door, a person); `"node"`: a node instance the registry knows; `"other"`: neither. */
-  kind: "entity" | "node" | "other";
+  /**
+   * `"entity"`: an entity (a door, a person, a car); `"node"`: a node instance the registry knows;
+   * `"collision"`: a sector's cooked collision, which holds the collision of many static objects (a
+   * street lamp's, a bench's), so the object itself is found by its box: the first hits are the
+   * smallest boxes holding the hit point; `"other"`: none of these.
+   */
+  kind: "entity" | "node" | "collision" | "other";
   /** The hit object's class, such as `"gameObject"` or `"worldStaticMeshNodeInstance"`. */
   class: string;
-  /** The registry's node for it, when known: the node itself, or the entity node an entity comes from. */
+  /** The registry's node for it, when known: the node itself, the entity node an entity comes from, or the collision node. */
   node: string | null;
   /** The entity's id hash, for an entity: {@link world.highlight} and {@link world.setVisible} take it as `{ hash }`. */
   entity: string | null;

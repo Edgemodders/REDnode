@@ -1012,8 +1012,11 @@ std::string Start(bool aInstances, std::string& aError)
                 // none: UpdateWorldNodes hides hidden nodes again by their state bits instead.
                 if (i == 3)
                 {
-                    Log("World nodes: nodeAttach is not in this game's address list; hidden nodes are hidden again by a "
-                        "check of their state each frame");
+                    static bool said = false;
+                    if (!said)
+                        Log("World nodes: nodeAttach is not in this game's address list; hidden nodes are hidden again by a "
+                            "check of their state each frame");
+                    said = true;
                     continue;
                 }
                 missing += std::string(missing.empty() ? "" : ", ") + hooks[i].name;
@@ -1229,6 +1232,15 @@ std::string Pick(const json::Value& aParams, std::string& aError)
             }
         }
     }
+    // A sector's cooked collision (worldCookedCollisionNode) holds the collision of many objects,
+    // a street lamp's among them (N2a's first run, 2026-12-13): it is a helper, not what was aimed
+    // at, so it is named as collision and not put first; the fit order finds the object's mesh.
+    bool hitCollision = false;
+    if (hitSetup && IsHelper(g_setups[hitSetup].nodeType) && !helpers)
+    {
+        hitCollision = true;
+        hitSetup = nullptr;
+    }
     if (hitSetup && !wanted(g_setups[hitSetup].nodeType))
         hitSetup = nullptr;
     if (hitSetup)
@@ -1254,13 +1266,19 @@ std::string Pick(const json::Value& aParams, std::string& aError)
     }
     list += "]";
     const std::string hitNode = hitSetup ? IdOf(g_setups[hitSetup].sector, g_setups[hitSetup].instance) : std::string();
+    std::string collisionNode;
+    if (hitCollision)
+        for (const auto& object : hitObjects)
+            if (const auto s = object ? g_instanceSetup.find(object.instance) : g_instanceSetup.end(); s != g_instanceSetup.end())
+                collisionNode = IdOf(g_setups[s->second].sector, g_setups[s->second].instance);
     ReleaseSRWLockExclusive(&g_lock);
     std::string object = "null";
     if (hitObjects[0] || hitObjects[1])
     {
-        object = std::string("{\"kind\":") + (hitEntity ? "\"entity\"" : hitSetup ? "\"node\"" : "\"other\"") +
+        object = std::string("{\"kind\":") +
+                 (hitEntity ? "\"entity\"" : hitSetup ? "\"node\"" : hitCollision ? "\"collision\"" : "\"other\"") +
                  ",\"class\":" + JsonString(objectClass) +
-                 ",\"node\":" + (hitNode.empty() ? std::string("null") : JsonString(hitNode)) +
+                 ",\"node\":" + (hitNode.empty() ? (collisionNode.empty() ? std::string("null") : JsonString(collisionNode)) : JsonString(hitNode)) +
                  ",\"entity\":" + (hitEntity ? JsonString(std::to_string(hitEntity)) : std::string("null")) + "}";
     }
     const float hitDistance =
