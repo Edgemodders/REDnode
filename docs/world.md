@@ -2211,7 +2211,7 @@ Their argument layouts are RED Hot Tools' for 2.31 and unverified on 2.5 until a
 
 ### N2a: built (REDnode 0.93.0, 2026-12-13)
 
-Built on 2026-12-13 at the owner's word ("start the reading then begin the N2 build"), after the static reading that lets the registry start on game 2.51 (the "Game 2.51: the static reading" table, its world node registry row). Not run in the game.
+Built on 2026-12-13 at the owner's word ("start the reading then begin the N2 build"), after the static reading that lets the registry start on game 2.51 (the "Game 2.51: the static reading" table, its world node registry row). **Passed in game on 2026-12-13 with REDnode 0.93.3** ("N2a test: results" below; 0.93.1 to 0.93.3 fixed what the runs found).
 
 | Part | What it does | Where |
 |---|---|---|
@@ -2253,7 +2253,8 @@ The world node registry's first run on game 2.51, beside the owner's 2.51 fork f
 |---|---|
 | REDnode 0.93.0 | The registry runs on 2.51: 1,242 sectors and 233,716 nodes recorded, layout found (buffer +0x40, nodes +0x30, index +0x70, 19 bits), no bad sectors; the destructor found by its vtable at +0xe68110 in 1.6 ms, as the static reading said. Step 3 failed: a street lamp's collision is in its sector's `worldCookedCollisionNode` (one node holding the collision of many objects), which the pick put first and which has nothing to outline; the lamp's own mesh (a `worldCookedStaticMeshNode`, 0.37 m3) was hit 2. **Hide** on it hid that collision. The first two picks cost 1.2 s and 0.5 s in the game (the first box reads), the third 40 ms. Fixed in 0.93.1: a hit on a helper (collision) is named `"collision"` and not put first |
 | REDnode 0.93.1 | **Steps 1 to 5 passed**: the lamp's mesh came first, was outlined, hidden and shown again. **Step 6 failed**: picks at a car and a person hit nothing or the static collision behind them (the line cast over Static and Dynamic only). **Steps 7 to 10 passed**: decals left out; Kinds listed; a bench (hit by the `Dynamic` line, the game naming its `worldInstancedDestructibleMeshNode` directly) and a static mesh hidden, still hidden after a fast travel and back (the check each frame); switching the app off showed them again. Fixed in 0.93.2: the line also casts over Vehicle, AI and Ragdoll |
-| REDnode 0.93.2 | Step 6 to run again |
+| REDnode 0.93.2 | Step 6: the pick reached the car (`entity vehicleCarBaseObject`, hit in `Vehicle`), but its outline was refused: REDnode wrote the colour index 2 as "2.000000", which a Uint8 refuses (`NumberValue` in reflect.cpp). Fixed in 0.93.3: whole numbers written whole |
+| REDnode 0.93.3 | **Step 6 passed**: a car and a person picked as entities, outlined and hidden, shown again. **N2a passed** |
 
 ## World pins (#43): plan
 
