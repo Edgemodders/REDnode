@@ -797,7 +797,7 @@ std::string ClassName(uint64_t aHash)
 // For the static check of the outline's render proxies (N2): the first live instance of each
 // class logs its vtable's slots 0xF8 (UpdateVisibility in 2.31) and its fields from 0x90 to
 // 0x1E0 that point at objects with a vtable in the exe (render proxies are not ISerializables).
-void LogInstanceClass(void* aInstance, uint64_t aClass, void* aNode)
+[[maybe_unused]] void LogInstanceClass(void* aInstance, uint64_t aClass, void* aNode)
 {
     if (!aClass || !g_classesLogged.insert(aClass).second)
         return;
@@ -936,7 +936,9 @@ std::string NodeJson(const void* aSetup, SetupData& d, const char* aExtra)
     {
         if (auto* type = instance.instance->GetType())
             instanceClass = type->GetName().hash;
-        LogInstanceClass(instance.instance, instanceClass, d.node);
+        // S24's class diagnostic (vtable slots and fields, for the render proxies' offsets on 2.5) is
+        // off: its memory checks cost about 0.5 s per class on the game thread, inside a pick (0.95.2's
+        // retest). The offsets are known; call LogInstanceClass here again to see a new class.
     }
     std::string resource, appearance;
     ResourceOf(d.node, d.nodeType, resource, appearance);
