@@ -18,7 +18,8 @@
 //     camera's. With physics, the static collision is cast too and each hit says whether its box
 //     holds that point. "groups" (#60): the collision groups the line is cast over, the nearest hit
 //     across them winning (a bake's solid objects are "Dynamic"); default ["Static"].
-//     N2a (0.93.0): "exclude" leaves those classes out; "groups" defaults to ["Static","Dynamic"];
+//     N2a (0.93.0): "exclude" leaves those classes out; "groups" defaults to ["Static","Dynamic",
+//     "Vehicle","AI","Ragdoll"] (0.93.2);
 //     physicsHit.object names what the collision line hit (PhysicsProxy_GetHitObject): a node
 //     instance the registry knows, or an entity, mapped to its entity node when it has one; that
 //     node comes first in hits ("fromHit": true).
@@ -1126,13 +1127,14 @@ std::string Pick(const json::Value& aParams, std::string& aError)
     RayTrace trace;
     if (BoolOr(aParams, "physics", true))
     {
-        // #60: the groups to cast over, nearest hit across them. N2a: "Static" and "Dynamic" by
-        // default, since an entity node's collision (a street lamp) is its entity's.
+        // #60: the groups to cast over, nearest hit across them. N2a: entities too by default:
+        // "Dynamic" (props, EDGEbuilder's bakes), "Vehicle" (cars) and "AI" and "Ragdoll" (people);
+        // the first run (0.93.1) cast over Static and Dynamic only and passed through cars and people.
         std::vector<std::string> groups;
         if (!ReadGroups(aParams.Get("groups"), groups, aError))
             return {};
         if (groups.empty())
-            groups = {"Static", "Dynamic"};
+            groups = {"Static", "Dynamic", "Vehicle", "AI", "Ragdoll"};
         const float to[3] = {from[0] + dir[0] * max, from[1] + dir[1] * max, from[2] + dir[2] * max};
         RaycastGroupsTrace(from, to, groups, trace, hitGroup);
         hit = trace.hit;

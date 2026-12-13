@@ -374,9 +374,10 @@ export interface PickOptions {
   physics?: boolean;
   /**
    * The collision groups the physics line is cast over; the nearest hit across them wins, and
-   * `physicsHit.group` names it. Default `["Static", "Dynamic"]` (`["Static"]` before REDnode
-   * 0.93.0): entities such as street lamps and objects baked by EDGEbuilder are in `"Dynamic"`,
-   * which a `"Static"` line passes through. Only the game's own group names are taken
+   * `physicsHit.group` names it. Default `["Static", "Dynamic", "Vehicle", "AI", "Ragdoll"]`
+   * (`["Static"]` before REDnode 0.93.0): props and objects baked by EDGEbuilder are in
+   * `"Dynamic"`, cars in `"Vehicle"`, people in `"AI"` and `"Ragdoll"`, which a `"Static"` line
+   * passes through. Only the game's own group names are taken
    * (`Static`, `Dynamic`, `Terrain`, `PlayerBlocker`, `Vehicle`, `Water` and the rest; another is refused
    * with the list). Each group costs one more ray cast; at most 8. Since REDnode 0.71.0.
    *
