@@ -1570,6 +1570,27 @@ export const world = {
   },
 
   /**
+   * Makes the game load the world around another point than V, such as an editor's free camera
+   * far from V, or gives it back to V with `null`. While it is on, the area around the point
+   * streams in at full detail as it would around V, and V's own area may unload around V. Call it
+   * again as the point moves (a camera's place each frame is fine). One package at a time: it
+   * needs the `stream` permission, the launcher shows a STREAM line with End while it lasts, and
+   * it is given back to V when your package stops. Experimental (#24); since REDnode 0.96.0.
+   *
+   * @example
+   * ```ts
+   * // rednode-app.json: "permissions": ["stream"]
+   * await world.observer({ x: -1200, y: 1500, z: 30 }); // the world loads there
+   * const { nodes } = await world.nodes({ at: { x: -1200, y: 1500, z: 30 }, radius: 40 });
+   * await world.observer(null); // back to V
+   * ```
+   */
+  async observer(point: WorldPoint | null): Promise<{ active: boolean; at: [number, number, number] }> {
+    if (point === null) return (await invoke("stream.clear", {})) as { active: boolean; at: [number, number, number] };
+    return (await invoke("stream.set", { at: [point.x, point.y, point.z] })) as { active: boolean; at: [number, number, number] };
+  },
+
+  /**
    * The node classes the registry has recorded, most first, with how many are streamed in: the
    * names {@link PickOptions.kinds} and `exclude` take. Experimental (#24); since REDnode 0.93.0.
    *

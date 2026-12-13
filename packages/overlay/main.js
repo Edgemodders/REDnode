@@ -192,6 +192,8 @@ const PERMISSIONS = {
   bridge: "REDbridge, WolvenKit's engine: reads the game's archives and files, and can write files where the package asks",
   front: "staying above other packages' windows, with REDnode's own tools",
   solo: "hiding every other package's windows while it asks (solo mode)",
+  // N2d (#24): world.observer, for an editor's free camera. One package at a time; given back when it stops.
+  stream: "making the game load the world around another point than V, such as an editor's camera: while it is on, V's own area may unload around V",
   archives: "swapping archives in the game's mod folder while the game runs (hot-loading)",
   saves: 'loading, making and deleting saves: a load leaves the game you are in (what you have not saved is lost), and a deleted save cannot be brought back',
   // The Admin Tools pack (Task Manager, Tools Manager) and other admin packages: the
@@ -1336,6 +1338,7 @@ function checkSolo() {
   checkSpawns();
   for (const id of [...quickhackOwners]) if (!packageRunning(id)) releaseQuickhacks(id, 'the package stopped');
   for (const id of [...nodeUsers.keys()]) if (!packageRunning(id)) worldNodesGone(id, 'the package stopped');
+  if (streamHolder && !packageRunning(streamHolder)) streamGone(streamHolder, 'the package stopped');
   if (weatherHolder && !packageRunning(weatherHolder)) weatherGone(weatherHolder, 'the package stopped');
   checkSounds();
   checkInk();
@@ -2298,6 +2301,11 @@ function onGameMessage(m) {
         sendClickAway();
         sendPlainModdedLoad();
         nodesStarted = false; // a new plugin (the game started again) has no hooks yet
+        if (streamHolder) {
+          log(`World streaming: around V again (${streamHolder}: the game started again)`);
+          streamHolder = null;
+          notifyLauncher();
+        }
         startWorldNodesFor();
       } else {
         pauseOnMode(mode);
@@ -2519,9 +2527,10 @@ function modLogFile() {
 
 function hostState() {
   const solo = soloOwner ? { id: soloOwner, name: apps.get(soloOwner)?.manifest.name ?? soloOwner } : null;
+  const streaming = streamHolder ? { id: streamHolder, name: apps.get(streamHolder)?.manifest.name ?? streamHolder } : null;
   const s = spaces();
   return {
-    connected, mode, windowed, gameWindow, version: VERSION, game: gameState(), theme: theme(), developer: !!settings.developer, solo,
+    connected, mode, windowed, gameWindow, version: VERSION, game: gameState(), theme: theme(), developer: !!settings.developer, solo, streaming,
     tooltips: settings.tooltips !== false,
     spaces: { names: [...s.names], current: s.current },
   };
@@ -2598,6 +2607,7 @@ async function packageCallNow(id, method, params) {
   // #24: the world node registry. Hidden and outlined nodes are kept per package, shown again and
   // cleared when it stops (worldNodesGone).
   if (typeof method === 'string' && method.startsWith('nodes.')) return nodesCall(id, method, params);
+  if (typeof method === 'string' && method.startsWith('stream.')) return streamCall(id, method, params);
   // #46: the weather. A package's hold is given back to the game's cycle when it stops.
   if (typeof method === 'string' && method.startsWith('weather.')) return weatherCall(id, method, params);
   // #47: V in a package's workspot, given back when the package stops (actorGone).
@@ -2661,6 +2671,47 @@ async function nodesCall(id, method, params) {
     log(`World nodes: registry started by ${id ?? 'an assistant'}`);
   }
   return result;
+}
+
+// N2d (#24): the package that has the world streaming around another point than V, or null.
+// One at a time, with the "stream" permission; given back when it stops, when the player ends it
+// in the launcher, or when the game says hello again (a new plugin streams around V).
+let streamHolder = null;
+
+async function streamCall(id, method, params) {
+  if (method === 'stream.state') return { ...(await bridgeCall('stream.state', {})), holder: streamHolder };
+  if (method !== 'stream.set' && method !== 'stream.clear') throw new Error(`Unknown stream call ${method}`);
+  if (method === 'stream.clear') {
+    if (streamHolder && id !== streamHolder) throw new Error(`${apps.get(streamHolder)?.manifest.name ?? streamHolder} has the world's streaming; only it can give it back`);
+    return streamGone(id, 'the package gave it back');
+  }
+  if (!id || !isGranted(id, 'stream')) {
+    const entry = id ? apps.get(id) : null;
+    throw new Error(
+      entry?.manifest.permissions.includes('stream')
+        ? `Allow "${entry.manifest.name}" to stream the world elsewhere in the Mod Manager first`
+        : 'This package does not ask for the "stream" permission in its rednode-app.json',
+    );
+  }
+  if (streamHolder && streamHolder !== id) throw new Error(`${apps.get(streamHolder)?.manifest.name ?? streamHolder} has the world's streaming now`);
+  const r = await bridgeCall('stream.set', { at: params?.at });
+  if (streamHolder !== id) {
+    streamHolder = id;
+    log(`World streaming: around another point than V, for ${id}`);
+    notifyLauncher();
+  }
+  return { ...r, holder: id };
+}
+
+async function streamGone(id, why) {
+  const was = streamHolder;
+  streamHolder = null;
+  const r = connected ? await bridgeCall('stream.clear', {}).catch(() => null) : null;
+  if (was) {
+    log(`World streaming: around V again (${was}: ${why})`);
+    notifyLauncher();
+  }
+  return { ...(r ?? {}), holder: null };
 }
 
 // A package stopped: the nodes it hid show again, its outlines go.
@@ -5804,6 +5855,12 @@ ipcMain.handle('rednode:host:end-solo', (event) => {
   endSolo('the player ended it');
   return true;
 });
+// The launcher's End stream button (N2d).
+ipcMain.handle('rednode:host:end-stream', async (event) => {
+  fromLauncher(event);
+  await streamGone(streamHolder, 'the player ended it');
+  return true;
+});
 ipcMain.handle('rednode:pkg:requires', (event) => requirementsOf(packageOf(event)));
 
 // The package a page belongs to: its app, or the mod that built it.
@@ -6390,6 +6447,7 @@ ipcMain.handle('rednode:apps:grant', (event, id, permission, granted) => {
     applySolo();
   }
   if (permission === 'solo' && !granted && soloOwner === id) endSolo('the player withdrew the permission');
+  if (permission === 'stream' && !granted && streamHolder === id) streamGone(id, 'the player withdrew the permission');
   return appList();
 });
 

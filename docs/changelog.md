@@ -28,6 +28,7 @@ How to keep it:
 - **Scene removals** (experimental, #51: https://github.com/Edgemodders/REDnode/issues/51): `world.load` and the MCP tool `world_load` apply a format 3 scene's `remove` edits, hiding the game's own objects through the world node registry (started if needed), and answer `removed` and `pending` (hidden when their area loads). `world.unload` shows them again, and so does your package stopping. `edits: false` leaves them out.
 - **`world.setVisible` also hides a node's render proxy** (as RED Hot Tools does): some meshes, a piece of cardboard in a cooked static mesh node for one, stayed drawn when only the node was hidden.
 - **`world.nodes()` and `world.lookup()`** (experimental, #24): the world's nodes around a point, nearest first, and a node by its id, its node reference (`#name`, `$/...`) or its global id. MCP tools `world_pick`, `world_nodes`, `world_node` (read only) and `world_set_visible`, `world_highlight` (asking first) bring the world node registry to assistants.
+- **`world.observer(point)`** (experimental, #24) makes the game load the world around another point than V, such as an editor's free camera, and `null` gives it back. It needs the new **stream** permission; one package holds it at a time, the launcher shows a STREAM line with End while it lasts, and it is given back when the package stops.
 - **`"worldNodes": true`** in a package's manifest starts the world node registry with the game while the package is switched on, so it knows the sectors from the first load.
 
 ### Changed

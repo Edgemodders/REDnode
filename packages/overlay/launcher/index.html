@@ -27,7 +27,7 @@
   .solo { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 0 0 6px; border-left: 2px solid var(--rn-accent);
     font: 700 10px var(--rn-mono); color: var(--rn-accent); white-space: nowrap; }
   /* The tab must fit the launcher's width: a long name is cut with an ellipsis. */
-  .solo #solo-name { display: inline-block; max-width: 84px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+  .solo #solo-name, .solo #stream-name { display: inline-block; max-width: 84px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
   .solo[hidden] { display: none; }
   .solo rn-button::part(button) { min-height: 22px; padding: 2px 8px; font-size: 11px; }
   .grip { width: 14px; height: 34px; cursor: move;
@@ -233,6 +233,9 @@
       <rn-button id="space-switch" variant="ghost" hidden title="Switch space (Ctrl+1 to 9 in the overlay)">&#x25BE; <span id="space-tab"></span></rn-button>
       <div class="solo" id="solo" hidden title="Solo mode: this package hid the other packages' windows">
         <span>SOLO <span id="solo-name"></span></span><rn-button id="solo-end" variant="ghost">End</rn-button>
+      </div>
+      <div class="solo" id="stream" hidden title="This package has the game load the world around another point than V (its camera, for one): V's own area may unload while it lasts">
+        <span>STREAM <span id="stream-name"></span></span><rn-button id="stream-end" variant="ghost">End</rn-button>
       </div>
     </div>
   </div>

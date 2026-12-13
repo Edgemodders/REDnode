@@ -79,6 +79,7 @@ contextBridge.exposeInMainWorld('rednode', {
     spaces: (op, a, b) => ipcRenderer.invoke('rednode:spaces', op, a, b),
     /** Ends a package's solo mode: the launcher's End solo button. */
     endSolo: () => ipcRenderer.invoke('rednode:host:end-solo'),
+    endStream: () => ipcRenderer.invoke('rednode:host:end-stream'),
     /** Gets Developer mode, or turns it on or off. On, window title bars show a debug button. */
     developer: (on) => ipcRenderer.invoke('rednode:host:developer', on),
     /** Restarts a Node mod. */

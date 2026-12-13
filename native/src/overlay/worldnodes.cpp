@@ -34,6 +34,12 @@
 //   Picks and lists read under the shared lock (the hooks record sectors under the exclusive one),
 //   and answer "waitMs", the time spent waiting for it (0.95.0).
 //   nodes.get {"id":"0x<sector>:<instance>"} -> node | null
+//   N2d (0.96.0): stream.set {"at":[x,y,z]} makes the world stream around that point instead of V,
+//     stream.clear {} gives it back, stream.state {} -> {"active","at","hooked"}. A hook before
+//     StreamingSystem_CollectNodeParallel (hash 288107567; its third argument is the position the
+//     streaming collects around, as RED Hot Tools has it, the same in 2.5 and 2.51 by static reading)
+//     replaces the position while it is on. Attached at the first stream.set. The host lets one
+//     package with the "stream" permission hold it, and gives it back when that package stops.
 //   An id may also be "entity:<entity id hash>" for nodes.highlight and nodes.visible: the whole
 //   entity is outlined (entRenderHighlightEvent) or its visual components hidden (TemporaryHide).
 //   nodes.highlight {...} -> {"done":false,"why"}: not on 2.5 yet (see below)
@@ -1667,7 +1673,86 @@ std::string Visible(const json::Value& aParams, std::string& aError)
 
 bool IsWorldNodesMethod(const std::string& aMethod)
 {
-    return aMethod.rfind("nodes.", 0) == 0;
+    return aMethod.rfind("nodes.", 0) == 0 || aMethod.rfind("stream.", 0) == 0;
+}
+
+// ---- N2d: the point the world streams around ----
+
+constexpr uint32_t CollectNodeParallelHash = 288107567; // StreamingSystem_CollectNodeParallel
+using Collect_t = void (*)(void*, void*, float*, void*, uint32_t);
+Collect_t g_collect = nullptr;
+void* g_collectPlace = nullptr;
+bool g_collectHooked = false;
+std::atomic<bool> g_streamActive{false};
+std::atomic<float> g_streamAt[3] = {};
+
+void CollectDetour(void* a1, void* a2, float* aPosition, void* a4, uint32_t a5)
+{
+    // Runs on the streaming threads: only atomics here.
+    if (aPosition && g_streamActive.load(std::memory_order_acquire))
+    {
+        aPosition[0] = g_streamAt[0].load(std::memory_order_relaxed);
+        aPosition[1] = g_streamAt[1].load(std::memory_order_relaxed);
+        aPosition[2] = g_streamAt[2].load(std::memory_order_relaxed);
+    }
+    g_collect(a1, a2, aPosition, a4, a5);
+}
+
+std::string StreamState()
+{
+    char buf[160];
+    std::snprintf(buf, sizeof(buf), "{\"active\":%s,\"at\":[%.3f,%.3f,%.3f],\"hooked\":%s}",
+                  g_streamActive.load() ? "true" : "false", g_streamAt[0].load(), g_streamAt[1].load(), g_streamAt[2].load(),
+                  g_collectHooked ? "true" : "false");
+    return buf;
+}
+
+std::string Stream(const std::string& aMethod, const json::Value& aParams, std::string& aError)
+{
+    if (aMethod == "stream.state")
+        return StreamState();
+    if (aMethod == "stream.clear")
+    {
+        if (g_streamActive.exchange(false))
+            Log("World nodes: the world streams around V again");
+        return StreamState();
+    }
+    if (aMethod != "stream.set")
+    {
+        aError = "Unknown method: " + aMethod;
+        return {};
+    }
+    float at[3];
+    if (!ReadVec(aParams.Get("at"), at) || !std::isfinite(at[0]) || !std::isfinite(at[1]) || !std::isfinite(at[2]))
+    {
+        aError = "stream.set needs at: [x, y, z]";
+        return {};
+    }
+    if (!g_collectHooked)
+    {
+        const auto* sdk = GetSdk();
+        const uintptr_t place = Resolve(CollectNodeParallelHash);
+        if (!sdk || !sdk->hooking || !place)
+        {
+            aError = "the streaming system's collect function is not in this game's address list";
+            return {};
+        }
+        g_collectPlace = reinterpret_cast<void*>(place);
+        g_collectHooked = sdk->hooking->Attach(GetHandle(), g_collectPlace, reinterpret_cast<void*>(&CollectDetour),
+                                               reinterpret_cast<void**>(&g_collect));
+        Log("World nodes: streaming hook at +0x%llx %s", static_cast<unsigned long long>(Rva(g_collectPlace)),
+            g_collectHooked ? "attached" : "NOT attached");
+        if (!g_collectHooked)
+        {
+            aError = "the streaming hook could not be attached";
+            return {};
+        }
+    }
+    for (int i = 0; i < 3; ++i)
+        g_streamAt[i].store(at[i], std::memory_order_relaxed);
+    if (!g_streamActive.exchange(true, std::memory_order_release))
+        Log("World nodes: the world streams around %.1f, %.1f, %.1f", at[0], at[1], at[2]);
+    return StreamState();
 }
 
 std::string WorldNodes(const std::string& aMethod, const json::Value& aParams, std::string& aError)
@@ -1679,6 +1764,8 @@ std::string WorldNodes(const std::string& aMethod, const json::Value& aParams, s
     }
     if (aMethod == "nodes.state")
         return State();
+    if (aMethod.rfind("stream.", 0) == 0)
+        return Stream(aMethod, aParams, aError);
     if (!g_attached[0])
     {
         aError = "the world node registry is not started: call nodes.start, then load a save";
@@ -1827,6 +1914,10 @@ void UpdateWorldNodes()
 void StopWorldNodes()
 {
     const auto* sdk = GetSdk();
+    g_streamActive = false;
+    if (g_collectHooked && sdk && sdk->hooking)
+        sdk->hooking->Detach(GetHandle(), g_collectPlace);
+    g_collectHooked = false;
     for (int i = 0; i < 4; ++i)
     {
         if (g_attached[i] && sdk && sdk->hooking)

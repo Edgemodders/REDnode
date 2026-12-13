@@ -1,14 +1,14 @@
 {
   "id": "nodes-test",
   "name": "World nodes test",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "author": "Edgemodders",
-  "description": "#24's spike: starts REDnode's world node registry (ported from RED Hot Tools), picks the world's nodes along the camera's view with the sector and node each comes from, outlines the chosen one, hides it for the session and shows it again. N2a: the entity the collision line hit (a street lamp), its outline and hiding, a filter that leaves node classes out, and the classes recorded. N2b: chosen nodes written into a scene's removals, loaded and unloaded with world.load. N2c: the nodes near the camera, a lookup by id, node reference or hash, and each pick's wait for the registry. With the bridge permission, sectors and resources are named through REDbridge. Switching it off shows again what it hid.",
+  "description": "#24's spike: starts REDnode's world node registry (ported from RED Hot Tools), picks the world's nodes along the camera's view with the sector and node each comes from, outlines the chosen one, hides it for the session and shows it again. N2a: the entity the collision line hit (a street lamp), its outline and hiding, a filter that leaves node classes out, and the classes recorded. N2b: chosen nodes written into a scene's removals, loaded and unloaded with world.load. N2c: the nodes near the camera, a lookup by id, node reference or hash, and each pick's wait for the registry. N2d: the world streamed around a point 1 km ahead of the camera, and given back. With the bridge permission, sectors and resources are named through REDbridge. Switching it off shows again what it hid.",
   "main": "mod.mjs",
   "open": false,
-  "permissions": ["bridge"],
+  "permissions": ["bridge", "stream"],
   "worldNodes": true,
   "requires": {
-    "rednode": ">=0.95.0"
+    "rednode": ">=0.96.0"
   }
 }

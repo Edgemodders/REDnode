@@ -19,6 +19,8 @@
 //   N2c (0.4.0): Near lists the nodes within 10 m of the camera (world.nodes); Look up finds a node
 //   by its id, a node reference ("#q001_door_v_flat") or a hash (world.lookup); picks log their
 //   wait for the registry (waitMs).
+//   N2d (0.5.0): Stream 1 km ahead makes the world load around a point 1 km along the camera's view
+//   (world.observer, the "stream" permission) and lists the nodes there; Stream back gives it to V.
 //
 // With the bridge permission, sector and resource hashes are named through REDbridge.
 
@@ -219,6 +221,30 @@ const lookUp = () =>
     return `"${text}": ${r.nodes.length} node${r.nodes.length === 1 ? '' : 's'}${r.hash ? ` (hash ${r.hash}${r.by === 'game' ? ', resolved by the game' : ''})` : ''}`;
   });
 
+let streamAt = null;
+const streamAhead = () =>
+  step('Stream 1 km ahead', async () => {
+    const view = await world.pick({ max: 1, limit: 1, physics: false });
+    const at = { x: view.from[0] + view.dir[0] * 1000, y: view.from[1] + view.dir[1] * 1000, z: view.from[2] };
+    await world.observer(at);
+    streamAt = at;
+    const before = await world.nodes({ at, radius: 60, limit: 1, all: true });
+    return `streaming around ${at.x.toFixed(0)}, ${at.y.toFixed(0)}, ${at.z.toFixed(0)}; ${before.found} nodes known within 60 m of it now (press Nodes there in a few seconds)`;
+  });
+const nodesThere = () =>
+  step('Nodes there', async () => {
+    if (!streamAt) return 'press Stream 1 km ahead first';
+    const r = await world.nodes({ at: streamAt, radius: 60, limit: 5 });
+    for (const n of r.nodes) say(`  ${await describe(n)}`);
+    return `${r.found} streamed-in nodes within 60 m of the point (${r.ms} ms)`;
+  });
+const streamBack = () =>
+  step('Stream back to V', async () => {
+    await world.observer(null);
+    streamAt = null;
+    return 'the world streams around V again';
+  });
+
 const listKinds = () =>
   step('Kinds', async () => {
     const kinds = await world.nodeKinds();
@@ -321,6 +347,12 @@ ui.window({
       ui.button('Hide', hide),
       ui.button('Show all hidden', showAll, { variant: 'ghost' }),
       ui.button('Again by id', again, { variant: 'ghost' }),
+    ),
+    ui.heading('The world around another point (N2d)'),
+    ui.row(
+      ui.button('Stream 1 km ahead', streamAhead),
+      ui.button('Nodes there', nodesThere, { variant: 'ghost' }),
+      ui.button('Stream back to V', streamBack, { variant: 'ghost' }),
     ),
     ui.heading('A scene that removes the chosen nodes (N2b)'),
     ui.row(

@@ -410,6 +410,8 @@ async function refresh() {
     // Solo mode: which package has the screen, and a way out.
     $('solo').hidden = !state.solo;
     $('solo-name').textContent = state.solo?.name ?? '';
+    $('stream').hidden = !state.streaming;
+    $('stream-name').textContent = state.streaming?.name ?? '';
     if (state.spaces) showSpaces(state.spaces);
     lastList = await window.rednode.apps.list();
     renderList();
@@ -558,6 +560,7 @@ document.addEventListener('click', (e) => {
 });
 
 $('solo-end').addEventListener('click', () => act('Solo mode', () => window.rednode.apps.endSolo()));
+$('stream-end').addEventListener('click', () => act('World streaming', () => window.rednode.apps.endStream()));
 
 $('more-open').addEventListener('click', () => act('Mod Manager', () => window.rednode.apps.setOpen('modmanager', true)));
 

@@ -2347,6 +2347,32 @@ Before: with the game closed, deploy REDnode 0.95.0 (Claude does it with your OK
 
 **Retest on 0.95.3 (2026-12-13): passed.** The first pick after a load took 79 ms, the second 66 ms (the owner). With the alias lookup passed on 0.95.1, the N2c follow-up is done.
 
+### N2d: built (REDnode 0.96.0, 2026-12-13)
+
+Streaming around a point, built on 2026-12-13 after N2c's follow-up passed. Not run in the game.
+
+| Part | What it does | Where |
+|---|---|---|
+| The hook | Before `StreamingSystem_CollectNodeParallel` (hash 288107567, in 2.5's and 2.51's lists), the position it collects around, its third argument, is replaced while an override is on, as RED Hot Tools does. Static reading: 2.5 (+0x51bb44) and 2.51 (+0xfb54c0) both keep the third argument and read x, y, z from it. Attached at the first `stream.set`; only atomics on the streaming threads | `Stream`, `CollectDetour` in worldnodes.cpp |
+| `world.observer(point \| null)` | The world loads around the point; `null` gives it back to V | world.ts |
+| The `stream` permission | New, named in the Mod Manager: "making the game load the world around another point than V, such as an editor's camera: while it is on, V's own area may unload around V". One package holds it at a time (another is refused with the holder's name); it is given back when that package stops, when the player withdraws the permission or presses **End** on the launcher's **STREAM** line, and when the game starts again | `streamCall`, `streamGone` in main.js; the launcher's `stream` line |
+| World nodes test 0.5.0 | Asks for `stream`; **Stream 1 km ahead** (a point 1 km along the camera's view, at its height), **Nodes there** (`world.nodes` around it), **Stream back to V** | `packages/overlay/apps/nodes-test` |
+
+Unverified until the test: whether V's own collision unloads under V while the world streams elsewhere (V might fall), and how far from V the game keeps its own area loaded anyway. Checks: the mock game (scratchpad `n2d/run.sh`, 5: refused without the grant, one holder, a second refused, given back when the holder stopped, logged).
+
+### N2d test
+
+Before: with the game closed, deploy REDnode 0.96.0 (Claude does it with your OK). In the Mod Manager, switch on **World nodes test** (0.5.0), its **Allowed** for REDbridge and its new **Allowed** for streaming the world elsewhere, before loading a save. Stand V on a street (not a roof or a bridge), and keep V still while the world streams elsewhere: V's ground may unload.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Load a save outdoors. Aim the camera along a long street, F10, **Stream 1 km ahead**. **Look:** does the launcher show a **STREAM** line naming World nodes test? | Yes; the log names the point |
+| 2 | Close the overlay and look around V for 10 s. **Look:** does V's own area lose detail or pieces? | Either is a finding; say what you see |
+| 3 | Open the overlay, press **Nodes there** | Nodes found within 60 m of the far point (more than 0) |
+| 4 | Press **Stream back to V**. **Look:** does V's area come back, and the STREAM line go? | Yes |
+| 5 | **Stream 1 km ahead** again, then press **End** on the launcher's STREAM line | The line goes; V's area comes back |
+| 6 | **Stream 1 km ahead** again, then switch the World nodes test off in the Mod Manager | The line goes; V's area comes back |
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.
