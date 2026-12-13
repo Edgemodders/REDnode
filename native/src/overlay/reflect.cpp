@@ -2483,7 +2483,10 @@ Value NumberValue(double aNumber)
     Value v;
     v.kind = Value::Kind::Number;
     v.number = aNumber;
-    v.text = std::to_string(aNumber);
+    // A whole number written whole: the conversion of whole-number types reads the text, and
+    // "2.000000" is refused (N2a's entity outline, 0.93.2; ink's driver had the same, I2c).
+    const bool whole = std::floor(aNumber) == aNumber && std::fabs(aNumber) < 9.0e15;
+    v.text = whole ? std::to_string(static_cast<long long>(aNumber)) : std::to_string(aNumber);
     return v;
 }
 } // namespace
