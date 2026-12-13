@@ -2375,6 +2375,8 @@ Before: with the game closed, deploy REDnode 0.96.0 (Claude does it with your OK
 
 **First run (2026-12-13, REDnode 0.96.0): failed at step 1.** The permission worked (the first press was refused until the owner allowed it); with the world streaming 1 km ahead, **V's own ground unloaded and V fell through it**, and V kept falling after a save load, since the World nodes test still held the streaming across it. **REDnode 0.96.1**: streaming elsewhere is given back to V whenever the game leaves the world (a save load, the main menu), and when it is given back otherwise (Stream back, End, the package stopping) V is put back where V stood when it began (the teleport makes V's area load again). V still falls while it lasts. Next, a spike: whether the streaming job can collect around both points, so V's ground stays loaded (static reading of the job first).
 
+**Retest (2026-12-13, REDnode 0.96.1): steps 1 and 3 to 6 passed** (the owner: "V came back each time"; the host log: V put back at the same spot, 3431.6, -222.2, 146.5, after Stream back, End and the app switched off; a save load gave the streaming back by itself). Step 2 (**Nodes there**) has no line in the log; each stream found 57 nodes already known within 60 m of the far point. V still falls while the world streams elsewhere: the both-points spike is next.
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.
