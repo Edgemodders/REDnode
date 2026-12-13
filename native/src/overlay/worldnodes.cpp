@@ -101,6 +101,13 @@ constexpr uint32_t ProxyScanningHash = 2838044016;   // RenderProxy_SetScanningS
 // N2a: (out Handle<ISerializable>, proxy id, index 0 or 1) -> the node instance or entity a physics
 // proxy belongs to; the same arguments in 2.5 (+0x27d2d0) and 2.51 (+0x69ea90), static reading.
 constexpr uint32_t PhysicsHitObjectHash = 2394822845; // PhysicsProxy_GetHitObject
+// N2b's run (2026-12-13): the node's SetVisibility alone left some meshes drawn (a piece of cardboard
+// in a cooked static mesh node, while a dumpster in the same node went). RED Hot Tools also hides
+// the node's render proxy. RenderProxy_SetVisibility (1790971865) is in 2.5's list but built into
+// its callers in 2.51; both versions flip the proxy's visible bit (+0x23, bit 1) and call
+// RenderProxy_UpdateVisibility (proxy) when (flags & 6) == 6 changes (2.51 +0x6070e0's inlined
+// copy, static reading). The update is in both lists: 2.5 +0x402428, 2.51 +0x607e20.
+constexpr uint32_t ProxyUpdateVisibilityHash = 2124419179; // RenderProxy_UpdateVisibility
 
 constexpr size_t SetupSize = 0x90;
 constexpr size_t SetupNode = 0x50;
@@ -134,6 +141,8 @@ ProxyHighlight_t g_proxyHighlight = nullptr;
 ProxyScanning_t g_proxyScanning = nullptr;
 using HitObject_t = void* (*)(Handle<ISerializable>&, uint32_t, uint32_t);
 HitObject_t g_hitObject = nullptr;
+using ProxyUpdate_t = void (*)(void*);
+ProxyUpdate_t g_proxyUpdate = nullptr;
 
 SectorReady_t g_sectorReady = nullptr;
 SectorDtor_t g_sectorDtor = nullptr;
@@ -987,6 +996,7 @@ std::string Start(bool aInstances, std::string& aError)
     g_proxyHighlight = reinterpret_cast<ProxyHighlight_t>(Resolve(ProxyHighlightHash));
     g_proxyScanning = reinterpret_cast<ProxyScanning_t>(Resolve(ProxyScanningHash));
     g_hitObject = reinterpret_cast<HitObject_t>(Resolve(PhysicsHitObjectHash));
+    g_proxyUpdate = reinterpret_cast<ProxyUpdate_t>(Resolve(ProxyUpdateVisibilityHash));
     // Checked before anything is attached: the OnReady hook alone would record sectors that are
     // never taken out when the game frees them (game 2.51's address list has no destructor hash,
     // so there it is found in the sector's vtable).
@@ -1328,11 +1338,25 @@ const void* SetupFor(const std::string& aId)
     return it == g_byId.end() ? nullptr : it->second;
 }
 
+// The render proxy's own visibility, as the game's RenderProxy_SetVisibility does it.
+void ProxyVisible(void* aProxy, bool aVisible)
+{
+    auto* flags = static_cast<uint8_t*>(aProxy) + 0x23;
+    const uint8_t was = *flags;
+    const uint8_t now = aVisible ? static_cast<uint8_t>(was | 2) : static_cast<uint8_t>(was & ~2);
+    *flags = now;
+    if (((was & 6) == 6) != ((now & 6) == 6))
+        g_proxyUpdate(aProxy);
+}
+
 bool ApplyVisible(void* aInstance, bool aVisible)
 {
     if (!g_nodeVisibility || !aInstance)
         return false;
     g_nodeVisibility(aInstance, aVisible);
+    if (g_proxyUpdate)
+        if (void* proxy = ProxyOf(aInstance))
+            ProxyVisible(proxy, aVisible);
     return true;
 }
 
