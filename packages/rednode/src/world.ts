@@ -302,6 +302,12 @@ export interface WorldNode {
   /** For an entity or device node: its entity's id (`world.entity` reaches it). */
   entity?: string;
   /**
+   * For an entity node (a door, a device): whether its working entity is in the world now. A node
+   * hidden across a save load could come back as its proxy alone (#52); REDnode 0.97.0 hides such a
+   * node again only once its entity has come in. Since REDnode 0.97.0.
+   */
+  entityInWorld?: boolean;
+  /**
    * For {@link world.pick}: this node is what the collision line hit (its own collision, or its
    * entity's), so it comes first. Since REDnode 0.93.0.
    */
@@ -1634,7 +1640,9 @@ export const world = {
 
   /**
    * Hides a node for the session, or shows it again. A hidden node that streams out and back in
-   * is hidden again. Everything your package hid shows again when it stops. Experimental (#24).
+   * is hidden again; an entity node (a door) once its entity has come in, so showing it later
+   * brings back the working entity, not its proxy alone (#52, since REDnode 0.97.0).
+   * Everything your package hid shows again when it stops. Experimental (#24).
    * Since REDnode 0.93.0 it also takes an entity id, `{ hash }`: the entity's visual components
    * are hidden (the game's TemporaryHide; reading them needs Codeware), and shown again when your
    * package stops. A hidden entity that streams out and back in is not hidden again.

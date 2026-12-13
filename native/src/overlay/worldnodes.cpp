@@ -902,6 +902,30 @@ uint64_t EntityOf(void* aInstance)
     return hash;
 }
 
+// N2e (#52): an entity node's entity, by its global id: a static entity's id is its node's
+// global id (EDGEbuilder's scene format records a door's globalId as its entity's id; RED Hot Tools
+// finds a static entity's node the same way). The instance's +0xA0 read (EntityOf) finds nothing
+// on 2.51 (V's door, 2026-12-13).
+bool IsEntityNodeType(uint64_t aNodeType)
+{
+    static std::unordered_map<uint64_t, bool> known;
+    const auto it = known.find(aNodeType);
+    if (it != known.end())
+        return it->second;
+    static CClass* const entityNode = CRTTISystem::Get()->GetClass("worldEntityNode");
+    CClass* cls = CRTTISystem::Get()->GetClass(CName(aNodeType));
+    const bool yes = entityNode && cls && cls->IsA(entityNode);
+    known.emplace(aNodeType, yes);
+    return yes;
+}
+
+bool EntityInWorld(uint64_t aEntity)
+{
+    float at[3];
+    std::string why;
+    return aEntity && EntityPosition(aEntity, at, why);
+}
+
 // A node instance's render proxy, where 2.5 keeps it for the kinds seen in the game (0.66.4's
 // class lines: the same render proxy vtable at RED Hot Tools' places): the mesh families and
 // instanced destructibles at +0xC8, decals at +0xB0, bent meshes at +0xE0. Null for other kinds.
@@ -968,8 +992,19 @@ std::string NodeJson(const void* aSetup, SetupData& d, const char* aExtra)
     out += ",\"visible\":" + std::string(state < 0 ? "null" : (state & 2) ? "true" : "false");
     out += std::string(",\"hidden\":") + (g_hidden.count(IdOf(d.sector, d.instance)) ? "true" : "false");
     if (instance)
+    {
         if (const uint64_t entity = EntityOf(instance.instance))
             out += ",\"entity\":" + JsonString(std::to_string(entity));
+        else if (d.nodeId && IsEntityNodeType(d.nodeType))
+        {
+            // N2e (#52): whether its working entity is in the world (after a load with the node
+            // hidden, only its proxy came back in EDGEbuilder's D1a).
+            const bool inWorld = EntityInWorld(d.nodeId);
+            if (inWorld)
+                out += ",\"entity\":" + JsonString(std::to_string(d.nodeId));
+            out += std::string(",\"entityInWorld\":") + (inWorld ? "true" : "false");
+        }
+    }
     if (aExtra)
         out += aExtra;
     return out + "}";
@@ -1667,8 +1702,15 @@ std::string Visible(const json::Value& aParams, std::string& aError)
                JsonString(visible ? "not streamed in (off the hidden list)" : "not streamed in (hidden when it streams in)") + "}";
     const int state = StateOf(instance.instance);
     const bool ok = ApplyVisible(instance.instance, visible);
+    std::string entity;
+    AcquireSRWLockShared(&g_lock);
+    const auto d = g_setups.find(setup);
+    const uint64_t nodeId = d != g_setups.end() && IsEntityNodeType(d->second.nodeType) ? d->second.nodeId : 0;
+    ReleaseSRWLockShared(&g_lock);
+    if (nodeId)
+        entity = std::string(",\"entityInWorld\":") + (EntityInWorld(nodeId) ? "true" : "false");
     return "{\"done\":" + std::string(ok ? "true" : "false") + ",\"id\":" + JsonString(id) +
-           ",\"was\":" + (state < 0 ? std::string("null") : (state & 2) ? "true" : "false") + "}";
+           ",\"was\":" + (state < 0 ? std::string("null") : (state & 2) ? "true" : "false") + entity + "}";
 }
 } // namespace
 
@@ -1963,6 +2005,16 @@ void UpdateWorldNodes()
     {
         // No attach hook (game 2.51): a hidden node streamed in again shows as attached and visible
         // (state bits 5 and 9); hide it again. The hidden list is the player's own, so it is short.
+        // N2e (#52): an entity node is hidden again only once its entity is in the world (up to
+        // 15 s): hidden before its entity spawned, as after a save load, it never spawned, and
+        // showing the node again brought back only its proxy (EDGEbuilder's D1a).
+        struct Due
+        {
+            Handle<ISerializable> h;
+            std::string id;
+            uint64_t entity;
+        };
+        std::vector<Due> due;
         AcquireSRWLockShared(&g_lock);
         for (const auto& id : g_hidden)
         {
@@ -1970,11 +2022,31 @@ void UpdateWorldNodes()
             if (!setup)
                 continue;
             if (auto h = InstanceOf(setup); h && StateOf(h.instance) == 3)
-                again.push_back(h);
+            {
+                const auto d = g_setups.find(setup);
+                const uint64_t entity = d != g_setups.end() && IsEntityNodeType(d->second.nodeType) ? d->second.nodeId : 0;
+                due.push_back({h, id, entity});
+            }
         }
         ReleaseSRWLockShared(&g_lock);
-        for (auto& h : again)
-            ApplyVisible(h.instance, false);
+        static std::unordered_map<std::string, std::chrono::steady_clock::time_point> waiting;
+        const auto now = std::chrono::steady_clock::now();
+        for (auto& x : due)
+        {
+            if (x.entity && !EntityInWorld(x.entity))
+            {
+                const auto [it, added] = waiting.emplace(x.id, now);
+                if (added)
+                    Log("World nodes: %s streamed in hidden; waiting for its entity before hiding it again", x.id.c_str());
+                if (now - it->second < std::chrono::seconds(15))
+                    continue;
+                Log("World nodes: %s: its entity did not come in 15 s; hidden anyway", x.id.c_str());
+            }
+            else if (x.entity && waiting.erase(x.id))
+                Log("World nodes: %s: its entity is in the world; hidden again", x.id.c_str());
+            waiting.erase(x.id);
+            ApplyVisible(x.h.instance, false);
+        }
         return;
     }
     AcquireSRWLockExclusive(&g_lock);

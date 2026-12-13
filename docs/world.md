@@ -2394,6 +2394,30 @@ The spike's static reading (2.5 first, then 2.51), done without the game:
 
 **Test (2026-12-13, dev PC, REDnode 0.96.2): passed.** With the world streaming 1 km ahead, V stayed standing and the ground was there as V walked (the owner); the plugin log: "streaming worker hook at +0xfb5740 attached (both V's place and the point stream in)"; **Nodes there** found 54 nodes within 60 m of the far point; Stream back to V left V where V was. No cost seen in the frame rate: 28 to 38 fps before, 30 to 37 while both places streamed, 36 to 38 after (the overlay's Perf lines; the owner ran an intensive ReShade preset on top of the game, so the numbers compare only within this session, not with earlier measures). **N2d is done.**
 
+### N2e: built (REDnode 0.97.0, 2026-12-13)
+
+#52, from what N2c and N2d found, built without a static reading of the attach first (the cheaper guess, to test before reading further):
+
+| Part | What it does |
+|---|---|
+| The guess (unverified) | After a load, a hidden entity node was hidden again at once when it attached, likely before its entity spawned, which stopped the spawn; before a load the entity already existed when it was hidden, so showing it brought it back (EDGEbuilder's D1a) |
+| Waiting for the entity | The re-hide each frame (2.51) hides an entity node again only once its entity is in the world, up to 15 s (then anyway, logged). Its entity is found by the node's global id (a static entity's id; EDGEbuilder records a door's `globalId` as its entity's id) with `FindEntityByID`. Log lines: "streamed in hidden; waiting for its entity", "its entity is in the world; hidden again" |
+| `entityInWorld` | `world.node`, picks and lists answer it for entity nodes (with `entity`, the id, when it is in), and `nodes.visible` answers it when showing one: the fallback #52 asked for |
+
+The door is seen for the moments until its entity is in (at most 15 s) after it streams in.
+
+### N2e test
+
+Before: with the game closed, deploy REDnode 0.97.0 (Claude does it with your OK). The World nodes test switched on with its switches, before a save loads.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Go to V's apartment door in Megabuilding H10. Type `#q001_door_v_flat` into the Look up box, press **Look up** | The door's `worldEntityNode`, with "entity" in its line |
+| 2 | Press **Hide** | The door goes |
+| 3 | Make a manual save there, then load it | After the load the door shows for a moment, then goes; the plugin log has "streamed in hidden; waiting for its entity" and "its entity is in the world; hidden again" |
+| 4 | Press **Show all hidden**. **Look:** is it the working door (it opens for V)? | Yes |
+| 5 | Press **Again by id** with the door chosen | Its line has "entity" (in the world) |
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.

@@ -86,7 +86,7 @@ async function describe(n) {
     n.distance !== undefined ? `  at ${short(n.distance)} m` : ''
   }  box from ${n.boundsFrom}${n.volume !== undefined ? ` ${n.volume < 10 ? n.volume.toFixed(2) : Math.round(n.volume)} m3` : ''}${n.holdsHit ? '  HOLDS THE HIT' : ''}${res ? `  ${res.split('\\').pop()}` : ''}${n.appearance ? ` (${n.appearance})` : ''}${
     n.streamed ? `  attached ${n.attached}, visible ${n.visible}` : '  not streamed'
-  }${n.hidden ? '  HIDDEN' : ''}${n.entity ? `  entity ${n.entity}` : ''}`;
+  }${n.hidden ? '  HIDDEN' : ''}${n.entity ? `  entity ${n.entity}` : ''}${n.entityInWorld === false ? '  ENTITY NOT IN THE WORLD' : ''}`;
 }
 
 // The chosen node is shown in the world with a world pin at the foot of its box's centre,
