@@ -216,7 +216,7 @@ const lookUp = () =>
     const r = await world.lookup(text);
     for (const n of r.nodes) say(`  ${await describe(n)}`);
     if (r.nodes[0]) choose(r.nodes[0]);
-    return `"${text}": ${r.nodes.length} node${r.nodes.length === 1 ? '' : 's'}${r.hash ? ` (hash ${r.hash})` : ''}`;
+    return `"${text}": ${r.nodes.length} node${r.nodes.length === 1 ? '' : 's'}${r.hash ? ` (hash ${r.hash}${r.by === 'game' ? ', resolved by the game' : ''})` : ''}`;
   });
 
 const listKinds = () =>
