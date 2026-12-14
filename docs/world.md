@@ -2418,6 +2418,18 @@ Before: with the game closed, deploy REDnode 0.97.0 (Claude does it with your OK
 | 4 | Press **Show all hidden**. **Look:** is it the working door (it opens for V)? | Yes |
 | 5 | Press **Again by id** with the door chosen | Its line has "entity" (in the world) |
 
+### N2e test: results (2026-12-14, dev PC, game 2.51)
+
+**Passed, all five steps** (REDnode 0.97.0, World nodes test 0.5.1). The door came back as the working door and opened for V, so the guess holds: the game spawns an entity node's entity after the node attaches, and hiding the node before the entity came in stopped the spawn. No static reading was needed. #52 is closed; with N2a to N2e passed, so is #24.
+
+| Step | Seen |
+|---|---|
+| 1 | `#q001_door_v_flat` resolved by the game to one node in 87 ms: `worldEntityNode 0x3c9117867951bc5a:238`, `single_door.ent`, sector `exterior_-22_19_1_0`, with `entity 6132383399567759307` |
+| 2 | Hidden in 26 ms; the door went |
+| 3 | After the load, the plugin log: "0x3c9117867951bc5a:238 streamed in hidden; waiting for its entity before hiding it again" at 05:25:28.510, then "its entity is in the world; hidden again" at 05:25:28.575: the entity came in 65 ms after the node, so the door shows for a few frames at most |
+| 4 | **Look:** yes, the working door: Show all hidden brought it back (29 ms) and it opened for V |
+| 5 | Again by id: the same line, `attached true, visible true`, `entity 6132383399567759307` (55 ms) |
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.
