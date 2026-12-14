@@ -522,8 +522,28 @@ export interface UseWorkspotOptions {
    * slowly), 3 limited gameplay, 4 a first person cinematic, 5 a cinematic. Given back to full
    * gameplay (1) when the workspot ends, at {@link world.stopWorkspot} and when the package stops.
    * Unverified until #47's test: which tier keeps V still and what each does to the camera.
+   * A raised tier takes V's first person view from the clip's camera (#70): to keep V from
+   * fighting at tier 1, use `restrictions` and `blockAim` instead.
    */
   tier?: 2 | 3 | 4 | 5;
+  /**
+   * For V only (`"player"`, #70): the game's restriction status effects kept on V while the
+   * workspot plays, such as `"GameplayRestriction.NoCombat"` (no drawing, swapping or firing a
+   * weapon, no quickhacks, no grenades) or `"GameplayRestriction.NoMovement"`. Applied as not
+   * saved, so a save made during the hold does not keep them (unverified), and lifted however the
+   * workspot ends: {@link world.stopWorkspot}, the workspot's own end, a load, the package's
+   * stop. One stack each, so a quest's own restriction of the same kind stays. A record that is
+   * not a status effect is refused.
+   */
+  restrictions?: string[];
+  /**
+   * For V only (`"player"`, #70): V cannot aim (or zoom with aiming) while the workspot plays,
+   * which no restriction blocks: aiming with an item in V's right hand, such as a phone a clip
+   * holds, would take it out of V's hand. Held through the game's own aim block
+   * (`BlockAimingTillTimeStamp` in V's state machine) and lifted as `restrictions` are.
+   * Unverified on game 2.51.
+   */
+  blockAim?: boolean;
 }
 
 /** What {@link world.useWorkspot} answers. */
@@ -536,6 +556,24 @@ export interface WorkspotResult {
   why?: string;
   /** For V: the device at V's feet that carries the workspot (V has no workspot component). */
   device?: EntityId;
+  /** For V: the restrictions held on V and whether aiming is blocked (#70). */
+  held?: { restrictions: string[]; blockAim: boolean };
+}
+
+/** What {@link world.stopWorkspot} takes. */
+export interface StopWorkspotOptions {
+  /** Leave at once (the default); `false` lets the game stop it its own way. */
+  fast?: boolean;
+  /**
+   * For V only (`"player"`, #70): let the clip V plays now finish, then let V go from its last
+   * pose. REDnode knows the clip from the last {@link world.jumpWorkspot} to a clip by name (or the
+   * workspot's first clip) and reads its length from V's animation controller; when it cannot,
+   * the call throws rather than stop early. A clip of a written workspot that loops is stopped at
+   * the end of the loop V is in; a clip jumped to by its animation name is taken to play once. A clip written with `loop: false` in a workspot
+   * written with `freeze: true` holds its last frame, so the stop cannot catch it starting again.
+   * Experimental: unverified until the EDGEanim pack's X6 test.
+   */
+  atEnd?: boolean;
 }
 
 /** A person's workspot state, as {@link world.workspotState} reads it from the game's workspot system. */
@@ -938,6 +976,9 @@ interface PlayerActing {
   workspot: string;
   tier: number | null;
   timer: ReturnType<typeof setInterval> | null;
+  // The clip V plays now, for stopWorkspot's atEnd (#70): its animation name, when known, and
+  // when it started.
+  clip: { anim: string | null; at: number; loop: boolean | null };
 }
 let acting: PlayerActing | null = null;
 
@@ -1077,6 +1118,11 @@ async function playerWorkspot(options: UseWorkspotOptions): Promise<WorkspotResu
   if (!options.workspot) throw new Error('world.useWorkspot("player") needs a workspot: pass workspot, a .workspot path');
   const tier = options.tier ?? null;
   if (tier !== null && ![2, 3, 4, 5].includes(tier)) throw new Error(`world.useWorkspot("player"): tier is 2, 3, 4 or 5, not ${tier}`);
+  const restrictions = options.restrictions ?? [];
+  if (!Array.isArray(restrictions) || restrictions.some((r) => typeof r !== "string" || !r.trim())) {
+    throw new Error('world.useWorkspot("player"): restrictions is a list of TweakDB records, such as ["GameplayRestriction.NoCombat"]');
+  }
+  const blockAim = options.blockAim === true;
   if (acting) await world.stopWorkspot(PLAYER);
   const v = await playerRef();
   const vId = (await v.GetEntityID()) as EntityId;
@@ -1092,8 +1138,20 @@ async function playerWorkspot(options: UseWorkspotOptions): Promise<WorkspotResu
     tags: ["rednode-player-workspot"],
   });
   // Noted first, so the host gives V back even if the package stops halfway.
-  acting = { device, workspot: options.workspot, tier, timer: null };
-  await invoke("actor.note", { playing: true, tier, device: device.hash });
+  const first = writtenEntries(options.workspot)?.values().next().value;
+  acting = { device, workspot: options.workspot, tier, timer: null, clip: { anim: first?.anim ?? null, at: Date.now(), loop: first?.loop ?? null } };
+  let held: WorkspotResult["held"];
+  try {
+    // The host applies the restrictions and the aim block, and lifts them however V is given back.
+    const noted = (await invoke("actor.note", { playing: true, tier, device: device.hash, restrictions, blockAim })) as {
+      restrictions?: string[];
+      blockAim?: boolean;
+    };
+    held = { restrictions: noted?.restrictions ?? [], blockAim: noted?.blockAim === true };
+  } catch (err) {
+    await endActing("its restrictions were refused");
+    throw err;
+  }
   if (tier !== null) await setSceneTier(v, tier);
   const ws = await workspotSystem();
   await ws.PlayInDeviceSimple(entity ?? (await world.entity(device)), v, options.camera !== false, WORKSPOT_COMPONENT, "", "", 0.3,
@@ -1104,6 +1162,7 @@ async function playerWorkspot(options: UseWorkspotOptions): Promise<WorkspotResu
     await new Promise((r) => setTimeout(r, 100));
     started = (await ws.IsActorInWorkspot(v)) === true;
   }
+  if (acting) acting.clip.at = Date.now();
   if (!started) {
     await endActing("V did not enter the workspot");
     return { id: vId, started, device, why: "V did not enter the workspot: check its path, and that its clips are on V's skeleton (player_woman_skeleton.rig or player_man_skeleton.rig)" };
@@ -1118,7 +1177,7 @@ async function playerWorkspot(options: UseWorkspotOptions): Promise<WorkspotResu
       .catch(() => (acting === mine ? endActing("V is gone") : undefined));
   }, ACTING_CHECK_MS);
   if (options.entry !== undefined) await world.jumpWorkspot(PLAYER, options.entry);
-  return { id: vId, started, device };
+  return { id: vId, started, device, held };
 }
 
 function planOptions(p: ScenePlan): SpawnOptions {
@@ -1754,6 +1813,7 @@ export const world = {
     if (typeof to === "number" || known) await ws.SendJumpCommandEnt(person, typeof to === "number" ? to : known!.entry, instant);
     else await ws.SendJumpToAnimEnt(person, to, instant);
     if (!you) lastJump.set(hash, to);
+    else if (acting) acting.clip = { anim: known ? known.anim : typeof to === "string" ? to : null, at: Date.now(), loop: known ? known.loop : null };
     return true;
   },
 
@@ -1854,16 +1914,37 @@ export const world = {
 
   /**
    * Ends a person's workspot. `fast` (the default) leaves it at once; `fast: false` lets the
-   * game stop it its own way.
+   * game stop it its own way. For V, `atEnd` lets the clip V plays now finish first (#70).
+   *
+   * @example
+   * ```ts
+   * await world.jumpWorkspot("player", "put_away");          // a clip written with loop: false
+   * await world.stopWorkspot("player", { atEnd: true });     // V goes from its last pose
+   * ```
    */
-  async stopWorkspot(id: EntityId | string, options: { fast?: boolean } = {}): Promise<boolean> {
+  async stopWorkspot(id: EntityId | string, options: StopWorkspotOptions = {}): Promise<boolean> {
+    if (options.atEnd && !isPlayer(id)) throw new Error('world.stopWorkspot: atEnd is for V ("player") only');
     if (isPlayer(id)) {
       // V: out of the workspot, then the tier back, the device removed (endActing).
       const v = await playerRef().catch(() => null);
+      if (v && options.atEnd && acting) {
+        const mine = acting;
+        const anim = mine.clip.anim;
+        if (!anim) throw new Error("world.stopWorkspot: atEnd needs the clip V plays: jump to it by name with world.jumpWorkspot first");
+        const controller = (await v.GetAnimationControllerComponent().catch(() => null)) as Calls | null;
+        const length = controller ? Number(await controller.GetAnimationDuration(anim).catch(() => NaN)) : NaN;
+        if (!Number.isFinite(length) || length <= 0) throw new Error(`world.stopWorkspot: atEnd could not read the length of ${anim} on V`);
+        // A clip that loops ends at the end of the loop V is in; any other at the end of its one play.
+        const since = Date.now() - mine.clip.at;
+        const left = mine.clip.loop ? length * 1000 - (since % (length * 1000)) : length * 1000 - since;
+        if (left > 0) await new Promise((r) => setTimeout(r, left));
+        // Another stop or a new workspot came while waiting: that one decides.
+        if (acting !== mine) return false;
+      }
       if (v) {
         const ws = await workspotSystem();
         if ((await ws.IsActorInWorkspot(v).catch(() => false)) === true) {
-          if (options.fast === false) await ws.StopInDevice(v).catch(() => {});
+          if (options.fast === false || options.atEnd) await ws.StopInDevice(v).catch(() => {});
           else await ws.SendFastExitSignal(v, { X: 0, Y: 0, Z: 0 }, false, true, false, false).catch(() => {});
           for (const until = Date.now() + 2000; Date.now() < until; ) {
             await new Promise((r) => setTimeout(r, 100));

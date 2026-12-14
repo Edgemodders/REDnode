@@ -504,6 +504,7 @@ export const NOTES = {
       '**Write V\'s workspot** writes `v_acting_wa` or `v_acting_ma` on V\'s own skeleton with three clips from V\'s own animation sets: an idle, a wave and a "me" gesture. Clips made on the NPC rig give V a T pose.',
       '**Play on V** calls `world.useWorkspot("player", { workspot, tier })`. REDnode spawns a bare device at V\'s feet carrying the workspot and the game plays it on V. The jumps go to the clips by the names given when writing.',
       '**Stop** gives V back: out of the workspot, the scene tier back to full gameplay, the device removed. Switching the app off while V acts does the same.',
+      'The two hold switches (#70) pass `restrictions: ["GameplayRestriction.NoCombat"]` and `blockAim: true`, so V cannot draw, fire or aim while the clip plays at tier 1. **Jump: me once** plays a clip written with `loop: false` in a workspot written with `freeze: true`, and **Stop at the clip\'s end** calls `world.stopWorkspot("player", { atEnd: true })`.',
       'The camera section is a spike: a bare entity carrying a `gameCameraComponent`, placed facing V and switched on with `Activate`, moved around V with `world.move`, with V\'s third-person body switched on by the game\'s event.',
     ],
     tryThis: ['Press Write V\'s workspot, Play on V, then Jump: wave.', 'Press Camera on, then V\'s third-person body on.'],

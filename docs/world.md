@@ -2479,6 +2479,47 @@ Before: copy the app into the game's apps folder (Claude does it with your OK). 
 
 Claude reads the log after (`rednode-mods.log`, lines starting `[workspot-spike]`), compares what the bones measured with what you saw, and proposes the call for EDGEdirector from it.
 
+## V held while acting (#70; 0.98.0)
+
+Asked for by REDcode for the EDGEanim pack and the phone scene (EDGEmobile's Chooms), built in REDnode 0.98.0 on 2026-12-14 at the owner's word.
+
+**What the owner's tries showed (2026-12-14, REDnode 0.97.0, game 2.51):** at scene tier 3 or 4 V's view no longer follows the clip's camera joints (the mouse drives it), so the pack plays V's clips at tier 1. There nothing stops V drawing a weapon or aiming, and aiming takes the phone out of V's hand. `GameplayRestriction.NoCombat`, applied by hand, blocked drawing, swapping and firing but not aiming; adding `NoZooming` did not block it either. The stop had a hitch at the exit clip's end.
+
+**Why no restriction blocks aiming** (the game's scripts, 2.31's decompiled ones; unverified on 2.51): the player state machine's `AimingStateDecisions` turns aiming on from the aim input, the scene tier (off above 3) and the high-level state; its enter condition also refuses while the permanent float parameter `BlockAimingTillTimeStamp` is ahead of the sim time (the game's own short block while a weapon is equipped, `BlockAimingForTime`). No status effect tag is read there. `NoZooming` is read only by the zoom levels, and `NoCombat` by the weapon, item wheel and gadget states.
+
+**What was built:**
+
+| Part | What it does |
+|---|---|
+| `world.useWorkspot("player", { restrictions: [...] })` | The host applies each record to V with the status effect system's `ApplyStatusEffect(V, record, …, applyCount 1, …, isSavable false)`, after checking that it is a status effect record, and removes one stack each (`RemoveStatusEffect(V, record, 1)`) however V is given back: the stop, the workspot's own end, the package's stop. A quest's own stack of the same record stays. A refused record ends the play before it starts and lifts what was applied |
+| `blockAim: true` | The host queues a `gamestateMachineeventPostponedParameterFloat` (`BlockAimingTillTimeStamp`, aspect Permanent, 1e9) on V, as the scene tier is set, and sets it back to 0 (no block) the same ways |
+| A load or the main menu | The hold went with the world (not saved), so nothing is lifted on the next world's V, whose own restrictions must stay (`actorsLeftWorld` in main.js) |
+| `world.stopWorkspot("player", { atEnd: true })` | Waits for the end of the clip V plays now, then the game's own stop (`StopInDevice`). The clip is the last one jumped to by name (or the workspot's first); its length is read with `GetAnimationDuration` on V's animation controller. A looping clip of a written workspot ends at the end of the loop V is in; a clip jumped to by its animation name is taken to play once. Throws when it cannot know the clip, rather than stop early; a stop that comes while it waits wins (`atEnd` answers false) |
+| `world.writeWorkspot(name, { freeze: true })` | Sets the workspot's `frezeAtTheLastFrame_UseWithCaution`, so a clip written with `loop: false` holds its last frame and the stop cannot catch it starting again. Written entries carry `loop` |
+| V acting test 0.2.0 | Hold switches (NoCombat, aiming), `me once` (played once, frozen), Stop at the clip's end, NoCombat read in State |
+
+Unverified: that `isSavable: false` keeps a save made during the hold clean (the record says `savable: true`), that the aim block holds on 2.51, that a restriction leaves the clip's camera alone (the owner's tries say it did for NoCombat), and the freeze flag (the Workspot spike's freeze round measures it too).
+
+Checks: scratchpad `r70/check.mjs` (17, the package against a stand-in transport) and `r70/host-check.mjs` (12, main.js's actor section against a fake bridge). No mock game is left on this PC.
+
+### V held while acting: test
+
+REDnode 0.98.0, V acting test 0.2.0, game 2.51. Before: Claude deploys both with the game closed (your OK). In the Mod Manager switch on **V acting test (#47)** with its **bridge** and **archives** switches. Load a save, stand on open ground with nothing drawn and a gun in a weapon slot.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Press **Write V's workspot** | The log names four entries (idle, wave, me, me_once) and "swapped in via redswap" |
+| 2 | Leave the scene tier at **Leave it** and both #70 switches on. Press **Play on V** | The log says "held: GameplayRestriction.NoCombat, no aiming"; V's view follows the idle |
+| 3 | Hide the overlay (F10). Try to draw the gun, fire, aim (right mouse button or left trigger) and quickhack | None of them happens; the view stays with the clip |
+| 4 | F10, press **State** | "NoCombat on V: true" |
+| 5 | Press **Stop**, hide the overlay, draw the gun and aim | Both work; **State** says "NoCombat on V: false" |
+| 6 | **Play on V**, **Jump: me once**, then at once **Stop at the clip's end**. **Look:** did V finish the gesture and go from its last pose with no hitch? | The log says "V let go after" about the gesture's length |
+| 7 | **Play on V**, **Jump: wave**, wait a few seconds, **Stop at the clip's end** | V stops at the end of the wave V is in, not mid-wave |
+| 8 | **Play on V**, then make a manual save (Esc, Save Game). **Stop**, then load that save | V can draw and aim after the load; **State** says "NoCombat on V: false". If the game refuses to save during the hold, say so |
+| 9 | **Play on V**, then switch the app off in the launcher | V is given back: V walks, draws and aims |
+
+Then the EDGEanim pack's C-R6 and X6 (REDcode `docs/testing.md`) on 0.98.0, by REDcode's session.
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.

@@ -4,6 +4,9 @@
 //              V's idle, a wave and a gesture, from V's own animation sets
 //   2 Play     world.useWorkspot("player", { workspot, tier, camera }), the jumps by name,
 //              world.workspotState("player"), world.stopWorkspot("player")
+//   2b Hold    #70 (REDnode 0.98.0): restrictions (GameplayRestriction.NoCombat) and blockAim
+//              on V while V acts, lifted however it ends; "me once" (loop: false, the workspot
+//              written with freeze: true) and world.stopWorkspot("player", { atEnd: true })
 //   3 Camera   the spike: a bare entity carrying a gameCameraComponent, placed facing V and
 //              switched on with Activate, in place of V's own first person camera, with V's
 //              third-person body (gameActivateTPPRepresentationEvent) on or off. Moved around V
@@ -42,6 +45,8 @@ let blend = 0.5;
 let highPriority = false;
 let tppOn = false;
 let busy = '';
+let noCombat = true; // #70
+let noAim = true;
 
 const status = ui.text('Load a save, stand on open ground, then press Write V\'s workspot.', { tone: 'dim' });
 const log = ui.list({ keep: 800 });
@@ -82,7 +87,10 @@ const writeIt = () =>
         IDLE,
         { set: GESTURES[body], anim: 'stand__2h_on_sides__01__rh_hi__01', name: 'wave' },
         { set: GESTURES[body], anim: 'stand__2h_on_sides__01__me__01', name: 'me' },
+        // #70: played once, holding its last frame (freeze), for Stop at the clip's end.
+        { set: GESTURES[body], anim: 'stand__2h_on_sides__01__me__01', name: 'me_once', loop: false },
       ],
+      freeze: true,
     });
     say(`  ${written.path}: ${written.entries.map((e) => `${e.name} ${e.entry}`).join(', ')}`);
     return `for a ${body} V on ${RIGS[body].split('\\').pop()}; ${written.swap ? `swapped in via ${written.swap.via}` : 'not swapped'}`;
@@ -94,10 +102,17 @@ const playIt = () =>
   step('Play on V', async () => {
     const workspot = choice === 'written' ? written?.path : choice;
     if (!workspot) throw new Error("Press Write V's workspot first");
-    const r = await world.useWorkspot('player', { workspot, camera: follows, ...(tier ? { tier } : {}) });
+    const r = await world.useWorkspot('player', {
+      workspot,
+      camera: follows,
+      ...(tier ? { tier } : {}),
+      ...(noCombat ? { restrictions: ['GameplayRestriction.NoCombat'] } : {}),
+      ...(noAim ? { blockAim: true } : {}),
+    });
     if (!r.started) return `not started: ${r.why}`;
     const s = await world.workspotState('player');
-    return `started (device ${r.device?.hash}); in workspot ${s.inWorkspot}, scene tier ${s.tier}. Press F10 and try to walk and look around`;
+    const held = r.held ? `held: ${r.held.restrictions.join(', ') || 'no restrictions'}${r.held.blockAim ? ', no aiming' : ''}` : 'nothing held';
+    return `started (device ${r.device?.hash}); in workspot ${s.inWorkspot}, scene tier ${s.tier}; ${held}. Press F10 and try to walk and look around`;
   });
 
 const jump = (name) =>
@@ -109,7 +124,10 @@ const jump = (name) =>
 const state = () =>
   step('State', async () => {
     const s = await world.workspotState('player');
-    return `in workspot ${s.inWorkspot}, scene tier ${s.tier}, workspot ${s.workspot ?? 'none'}, active ${s.isActive}, entering ${s.entering}, exiting ${s.exiting}`;
+    const v = await player();
+    const effects = await api.GameInstance.GetStatusEffectSystem(game.instance);
+    const noCombatOn = await effects.HasStatusEffect(await v.GetEntityID(), 'GameplayRestriction.NoCombat').catch((err) => `(${err.message})`);
+    return `in workspot ${s.inWorkspot}, scene tier ${s.tier}, workspot ${s.workspot ?? 'none'}, active ${s.isActive}, entering ${s.entering}, exiting ${s.exiting}; NoCombat on V: ${noCombatOn}`;
   });
 
 const watch = () =>
@@ -123,6 +141,14 @@ const watch = () =>
       say(`  ${i} s: in workspot ${s.inWorkspot}, scene tier ${s.tier}, moved ${moved.toFixed(2)} m`);
     }
     return 'say whether V could walk, turn or look around';
+  });
+
+const stopAtEnd = () =>
+  step("Stop at the clip's end", async () => {
+    const from = performance.now();
+    const had = await world.stopWorkspot('player', { atEnd: true });
+    const s = await world.workspotState('player');
+    return `${had ? 'V let go' : 'answered false (another stop came first)'} after ${(performance.now() - from).toFixed(0)} ms; now in workspot ${s.inWorkspot}. Say whether V went from the last pose with no hitch`;
   });
 
 const stopIt = (fast) =>
@@ -232,9 +258,11 @@ ui.window({
       { value: '5', label: '5: cinematic' },
     ], { value: '0', onChange: (v) => (tier = Number(v)) }),
     ui.toggle('The first person camera follows the animation', (on) => (follows = on), { checked: true }),
+    ui.toggle('Hold GameplayRestriction.NoCombat on V while it plays (#70)', (on) => (noCombat = on), { checked: true }),
+    ui.toggle('Block aiming while it plays (#70)', (on) => (noAim = on), { checked: true }),
     ui.row(ui.button('Play on V', playIt), ui.button('State', state, { variant: 'ghost' }), ui.button('Watch 10 s', watch, { variant: 'ghost' })),
-    ui.row(...['idle', 'wave', 'me'].map((n) => ui.button(`Jump: ${n}`, () => jump(n), { variant: 'ghost' }))),
-    ui.row(ui.button('Stop', () => stopIt(true)), ui.button("Stop (the game's own)", () => stopIt(false), { variant: 'ghost' })),
+    ui.row(...['idle', 'wave', 'me', 'me_once'].map((n) => ui.button(`Jump: ${n.replace('_', ' ')}`, () => jump(n), { variant: 'ghost' }))),
+    ui.row(ui.button('Stop', () => stopIt(true)), ui.button("Stop (the game's own)", () => stopIt(false), { variant: 'ghost' }), ui.button("Stop at the clip's end", stopAtEnd, { variant: 'ghost' })),
     ui.heading('3. A third-person view (spike)'),
     ui.select('Distance', ['1.5', '2', '3', '4', '6'].map((v) => ({ value: v, label: `${v} m` })), { value: String(distance), onChange: (v) => (distance = Number(v)) }),
     ui.select('Height', ['0.8', '1.2', '1.6', '2.2'].map((v) => ({ value: v, label: `${v} m above V's feet` })), { value: String(height), onChange: (v) => (height = Number(v)) }),
@@ -246,4 +274,4 @@ ui.window({
     log,
   ],
 });
-say('V acting test 0.1.0 ready');
+say('V acting test 0.2.0 ready');

@@ -2326,6 +2326,8 @@ function onGameMessage(m) {
       // N2d: streaming elsewhere never outlives the world it was set in: a save load or the main
       // menu gives it back to V (N2d's first run kept it across a load, and V fell again).
       if (!next.world && uiState.world && streamHolder) streamGone(streamHolder, 'the game left the world (a load or the main menu)', { putBack: false });
+      // #70: V's held restrictions and aim block went with the world they were set in (not saved).
+      if (!next.world && uiState.world) actorsLeftWorld();
       if (next.pauseMenu !== uiState.pauseMenu) onPauseMenu(next.pauseMenu);
       uiState = next;
       saves.onState(next);
@@ -2830,16 +2832,118 @@ async function weatherCall(id, method, params) {
 // back itself at the workspot's end and at stopWorkspot; when it stops first, the host does:
 // V out of the workspot, the scene tier back to full gameplay (when the package raised it),
 // then its spawns, the device among them, are removed as usual.
-const actors = new Map(); // package id -> { tier, device, since }
+const actors = new Map(); // package id -> { tier, device, since, restrictions, aimBlocked }
 const actorsLeaving = new Set(); // packages whose V is being given back: their spawns wait
 
-function noteActor(id, params) {
+async function noteActor(id, params) {
   if (!id) throw new Error('actor.note is for packages');
   if (params?.playing) {
-    if (!actors.has(id)) log(`V acting for ${id}${params.tier ? ` at scene tier ${params.tier}` : ''}`);
-    actors.set(id, { tier: params.tier ?? null, device: params.device ?? null, since: Date.now() });
-  } else if (actors.delete(id)) log(`V given back by ${id} (${params?.why ?? 'stopped'})`);
+    const was = actors.get(id);
+    if (!was) log(`V acting for ${id}${params.tier ? ` at scene tier ${params.tier}` : ''}`);
+    const a = { tier: params.tier ?? null, device: params.device ?? null, since: Date.now(), restrictions: was?.restrictions ?? [], aimBlocked: was?.aimBlocked ?? false };
+    actors.set(id, a);
+    const wanted = Array.isArray(params.restrictions) ? params.restrictions.map(String) : [];
+    if (wanted.length || params.blockAim) {
+      try {
+        await holdActor(a, wanted, params.blockAim === true);
+      } catch (err) {
+        await liftActor(a).catch(() => {});
+        actors.delete(id);
+        throw err;
+      }
+      log(`V held for ${id}:${a.restrictions.length ? ` ${a.restrictions.join(', ')}` : ''}${a.aimBlocked ? ' (no aiming)' : ''}`);
+    }
+    return { ok: true, restrictions: [...a.restrictions], blockAim: a.aimBlocked };
+  }
+  const a = actors.get(id);
+  if (a) {
+    actors.delete(id);
+    await liftActor(a).catch((err) => log(`V's restrictions for ${id}: lift failed: ${err.message}`));
+    log(`V given back by ${id} (${params?.why ?? 'stopped'})`);
+  }
   return { ok: true };
+}
+
+// ---- #70: restrictions and the aim block on V while V acts --------------------------------
+// A restriction is one of the game's status effects (GameplayRestriction.NoCombat and the like),
+// applied on V as not saved (ApplyStatusEffect's isSavable false), so a save made during the
+// hold never keeps it, and removed one stack at a time, so a quest's own stays. No status effect
+// blocks aiming: the player state machine's aiming state checks the scene tier (which takes the
+// camera from the clip) and the permanent parameter BlockAimingTillTimeStamp (the game's own
+// short block while a weapon is equipped), so REDnode holds that one far ahead and sets it back
+// to 0 (no block) at the end. Both go with the world: a load or the main menu (actorsLeftWorld).
+const AIM_BLOCK_UNTIL = 1e9; // sim time in seconds: never reached
+
+async function onV(fn) {
+  const refs = [];
+  const call = async (method, params) => {
+    const r = await bridgeCall(method, params);
+    if (r && typeof r === 'object' && typeof r.$ref === 'number') refs.push(r.$ref);
+    return r;
+  };
+  try {
+    const v = await call('rtti.call', { fn: 'GetPlayer', args: [{}] });
+    if (!v?.$ref) throw new Error('no player: load a save first');
+    const me = { $ref: v.$ref };
+    return await fn({ call, me });
+  } finally {
+    if (refs.length) bridgeCall('rtti.release', { refs }).catch(() => {});
+  }
+}
+
+async function aimBlock(call, me, until) {
+  const event = await call('rtti.new', { class: 'gamestateMachineeventPostponedParameterFloat', props: { id: 'BlockAimingTillTimeStamp', aspect: 'Permanent', value: until } });
+  await call('rtti.call', { self: me, fn: 'QueueEvent', args: [{ $ref: event.$ref }] });
+}
+
+async function holdActor(a, wanted, blockAim) {
+  if (!connected || !uiState.world) throw new Error('V can be held only in a loaded game');
+  await onV(async ({ call, me }) => {
+    const vid = await call('rtti.call', { self: me, fn: 'GetEntityID', args: [] });
+    const ses = await call('rtti.call', { class: 'GameInstance', fn: 'GetStatusEffectSystem', args: [{}] });
+    for (const path of wanted) {
+      if (a.restrictions.includes(path)) continue;
+      const record = await call('tweakdb.record', { path }).catch(() => null);
+      if (!record || !/StatusEffect_Record$/.test(String(record.$type ?? ''))) {
+        throw new Error(`world.useWorkspot("player"): ${path} is not a status effect record, such as GameplayRestriction.NoCombat`);
+      }
+      // objID, statusEffectID, instigatorID, instigatorEntityID, applyCount, direction, isSavable
+      const ok = await call('rtti.call', { self: { $ref: ses.$ref }, fn: 'ApplyStatusEffect', args: [vid, path, null, null, 1, null, false] });
+      if (ok !== true) throw new Error(`world.useWorkspot("player"): the game did not apply ${path} to V`);
+      a.restrictions.push(path);
+    }
+    if (blockAim && !a.aimBlocked) {
+      await aimBlock(call, me, AIM_BLOCK_UNTIL);
+      a.aimBlocked = true;
+    }
+  });
+}
+
+async function liftActor(a) {
+  if (!a.restrictions.length && !a.aimBlocked) return;
+  const restrictions = a.restrictions.splice(0);
+  const aim = a.aimBlocked;
+  a.aimBlocked = false;
+  if (!connected || !uiState.world) return;
+  await onV(async ({ call, me }) => {
+    const vid = await call('rtti.call', { self: me, fn: 'GetEntityID', args: [] });
+    const ses = await call('rtti.call', { class: 'GameInstance', fn: 'GetStatusEffectSystem', args: [{}] });
+    for (const path of restrictions) {
+      await call('rtti.call', { self: { $ref: ses.$ref }, fn: 'RemoveStatusEffect', args: [vid, path, 1] }).catch((err) => log(`V's restriction ${path}: remove failed: ${err.message}`));
+    }
+    if (aim) await aimBlock(call, me, 0);
+  });
+}
+
+// A load or the main menu: the hold went with the old world (not saved), so nothing to lift on
+// the V of the next one, whose own restrictions (a quest's) must stay.
+function actorsLeftWorld() {
+  for (const [id, a] of actors) {
+    if (!a.restrictions.length && !a.aimBlocked) continue;
+    log(`V's restrictions for ${id} went with the world (a load or the main menu)`);
+    a.restrictions = [];
+    a.aimBlocked = false;
+  }
 }
 
 // While V is being given back the package's spawns wait (checkSpawns skips it), whichever
@@ -2878,6 +2982,7 @@ async function giveActorBack(id, why) {
       }
       if ((await on('IsActorInWorkspot', [me]).catch(() => false)) === true) await on('StopInDevice', [me]).catch(() => {});
     }
+    await liftActor(a).catch((err) => log(`V's restrictions for ${id}: lift failed: ${err.message}`));
     if (a.tier) {
       const data = await call('rtti.new', { class: 'gameSceneTier1Data', props: { tier: 'Tier1_FullGameplay', emptyHands: false } });
       const holder = await call('rtti.new', { class: 'gameSceneTier', props: {} });

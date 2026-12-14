@@ -41,6 +41,13 @@ export interface WriteWorkspotOptions {
   rig?: string;
   /** Swap the package's workspots into the running game once written (the default). `false` only writes and packs. */
   swap?: boolean;
+  /**
+   * Experimental (#68, #70): a clip played once (`loop: false`) holds its last frame at its end
+   * instead of going on (the game's `frezeAtTheLastFrame_UseWithCaution`, for the whole
+   * workspot), so a scene can end on a pose and {@link world.stopWorkspot} with `atEnd` lets the
+   * person go from it. Unverified until the Workspot spike's freeze round.
+   */
+  freeze?: boolean;
 }
 
 /** One entry of a written workspot: a clip and the id to jump to it by. */
@@ -50,6 +57,8 @@ export interface WorkspotEntry {
   set: string;
   /** The entry id, for {@link world.jumpWorkspot} or the game's `SendJumpCommandEnt`. */
   entry: number;
+  /** Whether the clip loops until a jump (`loop` in its {@link WorkspotClip}). */
+  loop: boolean;
 }
 
 /** What {@link world.writeWorkspot} answers. */
@@ -117,7 +126,7 @@ export async function writeWorkspot(name: string, options: WriteWorkspotOptions)
   const sequences = clips.map((c) => {
     const seq = ++next;
     const clip = ++next;
-    entries.push({ name: c.name ?? c.anim, anim: c.anim, set: c.set, entry: seq });
+    entries.push({ name: c.name ?? c.anim, anim: c.anim, set: c.set, entry: seq, loop: c.loop !== false });
     return {
       HandleId: String(++handle),
       Data: {
@@ -131,6 +140,7 @@ export async function writeWorkspot(name: string, options: WriteWorkspotOptions)
   const root = tree.rootEntry.Data;
   root.list = [...sequences, ...root.list.filter((e: any) => e.Data.$type === "workFastExit")];
   tree.idCounter = next + 1;
+  if (options.freeze) tree.frezeAtTheLastFrame_UseWithCaution = 1;
   const rig = options.rig ?? MALE_RIG;
   const sets = [...new Set(clips.map((c) => c.set))];
   const setup = structuredClone(tree.finalAnimsets[0]);
