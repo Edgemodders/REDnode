@@ -6,7 +6,7 @@
     "primary": true,
     "modManager": true,
     "archivePrevious": true,
-    "description": "REDswap {version} for game 2.5: swaps archives into the running game. Install with Vortex or EDGEdeck, or extract into the game folder. Needs RED4ext. REDnode includes it already."
+    "description": "REDswap {version} for game 2.51: swaps archives into the running game. Install with Vortex or EDGEdeck, or extract into the game folder. Needs RED4ext. REDnode includes it already."
   },
   "mod": "14315126033740",
   "pulled": {

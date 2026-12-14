@@ -6,12 +6,12 @@
     "primary": true,
     "modManager": true,
     "archivePrevious": true,
-    "description": "Mod Editor for REDnode {version}: write, run and debug REDnode mods inside the game. Needs REDnode 0.80.0 or later, on game 2.5."
+    "description": "Mod Editor for REDnode {version}: write, run and debug REDnode mods inside the game. Needs REDnode 0.85.0 or later."
   },
   "mod": "14315126037693",
   "pulled": {
-    "sha256": "6974e146e87a5a0e8f4d9114fcbcfcea0979e91c6829c525be0f9d2123742a60",
-    "at": "2026-12-01T18:22:16.924Z",
+    "sha256": "3aa17a4092d294a4ad6ca3eca91ce334b7c744cdf9b866dbfcf0ec46fa847fb4",
+    "at": "2026-12-14T11:30:37.658Z",
     "version": "0.3.0"
   },
   "file": 8495445

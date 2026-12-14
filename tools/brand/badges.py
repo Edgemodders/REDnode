@@ -13,9 +13,9 @@ DIM = "#8a93a8"
 COLORS = {"yellow": "#fcee0a", "cyan": "#19f3ff", "green": "#5dffa1"}
 
 BADGES = [
-    ("status", "status", "0.84.0 released", "green"),
-    ("game", "game", "2.5", "cyan"),
-    ("red4ext", "red4ext", "1.31", "cyan"),
+    ("status", "status", "0.97.0 released", "green"),
+    ("game", "game", "2.51", "cyan"),
+    ("red4ext", "red4ext", "1.32", "cyan"),
     ("node", "node", "24", "green"),
     ("license", "license", "MIT", "green"),
     ("docs", "docs", "read the docs", "yellow"),

@@ -4,6 +4,13 @@ What changed in each release of REDswap, for its Nexus page (mod 36172) and the 
 
 ## Unreleased
 
+## 1.1.2 (2026-12-14)
+
+<!-- nexus
+Needs: game 2.51 and RED4ext 1.32.0 or later; for game 2.5, keep REDswap 1.0.3
+Changed: swaps archives into a running game 2.51, with the game's new depot lock held while it swaps
+-->
+
 **Changed**
 
 - Swaps archives on game 2.51. 2.51's archive loader starts differently but takes the same arguments, so REDswap now knows both forms, and it holds the game's new depot lock while it puts the loaded archives in place.

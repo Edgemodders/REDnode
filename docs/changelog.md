@@ -12,6 +12,22 @@ How to keep it:
 
 ## Unreleased
 
+## 0.97.0 (2026-12-14)
+
+<!-- nexus
+Needs: game 2.51 and RED4ext 1.32.0 or later; for game 2.5, keep REDnode 0.84.0
+New: world.speak and scenes.play: a person your mod spawns speaks a line, voice, lips and subtitle (experimental)
+New: test sessions: an assistant can run a test in your game for up to 60 minutes once you allow it
+New: a mod's window drawn on a surface in the world, such as the phone in V's hand (experimental)
+New: Drop where I click in the Pins window: a pin follows the mouse and drops where you click
+New: Get REDagent in the Mod Manager downloads and starts the in-game assistant for you
+New: Edit in Mod Editor in every app's title bar, with Mod Editor for REDnode
+New: the world node registry: pick, find, outline and hide the game's own objects, with MCP tools (experimental)
+New: world.observer streams the world round another point, behind the new stream permission
+Changed: world.move moves a person your mod spawned for good, with their AI's own teleport
+Other: on game 2.51, sound archive swaps and the weather calls are off for now and refuse with the reason
+-->
+
 ### New
 
 - **`world.speak(person, { set, clip, wem, seconds })`** and **`world.speakSetup({ slots })`** (experimental, #69: https://github.com/Edgemodders/REDnode/issues/69): a person your package spawned says a made line, with voice, lips and subtitle, while the game runs and a written workspot keeps their body. The line is files on disk: a lip sync set with its clip (REDcode's `makeLine` writes one) and the voice as a `.wem`. REDnode puts them into one of its speaking slots, swaps it in and plays it, answering when the line has been spoken. `world.speakSetup()` installs the slots once (written on your PC from the game's files through REDbridge; give it a `line` to start every slot with, so later lines only replace files the game already had); restart the game after it, since the game reads line ids only at its start. The subtitle shows "…" for now. Needs the `bridge` and `archives` permissions. Every person `world.spawn` makes now carries a tag of its own (`rednode_p_…`), which the slots' scenes find them by.
@@ -38,9 +54,9 @@ How to keep it:
 - **A hidden door stays a working door across a save load** (#52: https://github.com/Edgemodders/REDnode/issues/52): a hidden entity node that streams in again is hidden only once its entity has come in, so showing it later brings back the working door, not its proxy alone; `world.node` answers `entityInWorld` for entity nodes.
 - **`world.lookup` finds a node by its alias**: a node reference such as `#q001_door_v_flat` is resolved by the game itself (`ResolveNodeRef`), not hashed from its text, which matched no node.
 - **`world.pick` casts over `["Static", "Dynamic", "Vehicle", "AI", "Ragdoll"]` by default** (it was `["Static"]`), so its line stops at props, cars and people too.
-- **Toward game 2.51** (not yet runnable: RED4ext has no 2.51 release): `world.bones`, the sound state and the Sound Tracer find their places in 2.51's code. Sound archives cannot be swapped into a running 2.51 game yet, and REDnode refuses them with the reason; the 2.51 game opens its sound paks in a new way. The world node registry (`world.pick`, `world.node`, `world.highlight`, `world.setVisible`) starts on 2.51 too: the sector's destructor, which 2.51's address list no longer names, is found in the sector's own vtable, and hidden nodes are hidden again when they stream back in by a check each frame, since 2.51 has no attach function to hook.
+- **On game 2.51**: `world.bones`, the sound state and the Sound Tracer find their places in 2.51's code, and the world node registry (`world.pick`, `world.node`, `world.highlight`, `world.setVisible`) runs on 2.51: the sector's destructor, which 2.51's address list no longer names, is found in the sector's own vtable, and hidden nodes are hidden again when they stream back in by a check each frame, since 2.51 has no attach function to hook. Two parts are off on 2.51 for now and refuse with the reason: swapping sound archives into the running game (the 2.51 game opens its sound paks in a new way) and the weather calls (`world.weather`, `world.setWeather`, `world.resetWeather`, MCP `world_weather` and `world_weather_set`), whose place in 2.51's code is not found yet.
 - **Archive swaps on game 2.51** (REDswap 1.1.0): `archives.reload`, the MCP tool `archives_reload` and written workspots swap archives into a running 2.51 game again. Sound archive swaps stay refused on 2.51.
-- **Built for game 2.51**: REDnode and REDswap are built against RED4ext.SDK's game 2.51 work (wopss/RED4ext.SDK pull requests #241: https://github.com/WopsS/RED4ext.SDK/pull/241 and #246: https://github.com/WopsS/RED4ext.SDK/pull/246, from the Edgemodders fork until they are merged), so RED4ext loads them on 2.51 and no longer on 2.5. Every address they ask RED4ext for is in 2.51's list, apart from those of the parts above, which they look up without stopping the game. Since 0.92.3 they also take in psiberx's pull request #246 (https://github.com/WopsS/RED4ext.SDK/pull/246), which frees game objects with the game's own registry lock, as the 2.51 builds of RED4ext, Codeware, ArchiveXL and TweakXL do.
+- **Built for game 2.51**: REDnode and REDswap are built against RED4ext.SDK's game 2.51 work (wopss/RED4ext.SDK pull requests #241: https://github.com/WopsS/RED4ext.SDK/pull/241 and #246: https://github.com/WopsS/RED4ext.SDK/pull/246, from the Edgemodders fork until they are merged), so RED4ext (1.32.0 or later) loads them on 2.51 and no longer on 2.5. For a game kept on 2.5, keep REDnode 0.84.0. Every address they ask RED4ext for is in 2.51's list, apart from those of the parts above, which they look up without stopping the game. Since 0.92.3 they also take in psiberx's pull request #246 (https://github.com/WopsS/RED4ext.SDK/pull/246), which frees game objects with the game's own registry lock, as the 2.51 builds of RED4ext, Codeware, ArchiveXL and TweakXL do.
 - **`world.move` on a person** (#50: https://github.com/Edgemodders/REDnode/issues/50): a person your mod spawned is now moved by their AI's own teleport, as the game's quests move people. Before, the move answered true and the person's AI put them back where they were. A person in a workspot leaves it, is moved and plays it again at the new place, on the entry `world.jumpWorkspot` last moved them to. The call answers once the person stands there, which takes as long as leaving the workspot (about 1 to 4 s), so move a person when a drag ends; a move asked for while one runs replaces its place. Props and other entities move as before.
 
 ## 0.84.0 (2026-12-01)
