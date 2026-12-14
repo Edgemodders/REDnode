@@ -11,15 +11,20 @@
 // weather is held), and a reset node sets it again (the cycle back on).
 //
 // The plugin takes the setter's address and the flag's place from that function's own code,
-// rather than from a byte pattern over the whole exe: these instruction forms are what it looks for.
+// rather than from a byte pattern over the whole exe: these instruction forms are what it looks for,
+// with <r> the register the node keeps the weather system in (rbx on 2.5, rdi on 2.51: the same
+// code compiled again; the setter's arguments, the flag and the slot are unchanged):
 //
-//   mov rbx, [rdx + context]            48 8B 9A <disp32>               the weather system
-//   mov [rsp+28h], ecx ; mov rcx, rbx   89 4C 24 28 48 8B CB
+//   mov <r>, [rdx + context]            48 8B <82|r<<3> <disp32>        the weather system
+//   mov rcx, <r>                        48 8B <C8|r>
 //   call setter                         E8 <rel32>
 //   test al, al ; je +n                 84 C0 74 <n>
-//   mov byte [rbx + held], 0            C6 83 <disp32> 00               set: the cycle off
+//   mov byte [<r> + held], 0            C6 <80|r> <disp32> 00           set: the cycle off
 //   ...
-//   mov byte [rbx + held], 1            C6 83 <disp32> 01               reset: the cycle on
+//   mov byte [<r> + held], 1            C6 <80|r> <disp32> 01           reset: the cycle on
+//
+// On 2.5 the priority's store (mov [rsp+28h], ecx) came right before mov rcx, <r>; on 2.51 it
+// comes earlier, so it is not looked for. 2.51's call is 0xA3 bytes in: read 0x100.
 
 #include <cstddef>
 #include <cstdint>
@@ -27,9 +32,13 @@
 
 namespace rednode::overlay::weather
 {
+// How many bytes of the node's run function to read (2.51's reset is 0xD2 bytes in).
+constexpr size_t NodeCodeSize = 0x100;
+
 struct NodeCode
 {
     bool ok = false;
+    int reg = -1;                // the register the node keeps the weather system in (3 rbx, 7 rdi)
     const char* why = nullptr;   // what was not found, when not ok
     uint32_t contextOffset = 0;  // where the quest context keeps the weather system
     size_t setterCall = 0;       // the call instruction's place in the code
@@ -44,17 +53,21 @@ inline uint32_t Read32(const uint8_t* aAt)
     return v;
 }
 
-// aCode: the start of the node's run function, aSize bytes of it (0xA0 is enough on 2.5).
+// aCode: the start of the node's run function, aSize bytes of it (NodeCodeSize).
 inline NodeCode ReadNodeCode(const uint8_t* aCode, size_t aSize)
 {
     NodeCode r;
+    // mov r64, [rdx + disp32] with no REX.R: modrm mod 10, rm 010 (rdx); rsp and rbp are left out.
     for (size_t i = 0; i + 7 <= aSize && i < 0x30; ++i)
     {
-        if (aCode[i] == 0x48 && aCode[i + 1] == 0x8B && aCode[i + 2] == 0x9A)
-        {
-            r.contextOffset = Read32(aCode + i + 3);
-            break;
-        }
+        if (aCode[i] != 0x48 || aCode[i + 1] != 0x8B || (aCode[i + 2] & 0xC7) != 0x82)
+            continue;
+        const int reg = (aCode[i + 2] >> 3) & 7;
+        if (reg == 4 || reg == 5)
+            continue;
+        r.reg = reg;
+        r.contextOffset = Read32(aCode + i + 3);
+        break;
     }
     if (!r.contextOffset)
     {
@@ -62,17 +75,18 @@ inline NodeCode ReadNodeCode(const uint8_t* aCode, size_t aSize)
         return r;
     }
 
-    static const uint8_t call[] = {0x89, 0x4C, 0x24, 0x28, 0x48, 0x8B, 0xCB, 0xE8};
-    for (size_t i = 0; i + sizeof(call) + 4 + 11 <= aSize; ++i)
+    const uint8_t movRcx = static_cast<uint8_t>(0xC8 | r.reg);
+    const uint8_t flag = static_cast<uint8_t>(0x80 | r.reg);
+    for (size_t i = 0; i + 3 + 5 + 4 + 7 <= aSize; ++i)
     {
-        if (std::memcmp(aCode + i, call, sizeof(call)) != 0)
+        if (aCode[i] != 0x48 || aCode[i + 1] != 0x8B || aCode[i + 2] != movRcx || aCode[i + 3] != 0xE8)
             continue;
-        const uint8_t* after = aCode + i + sizeof(call) + 4;
-        if (after[0] != 0x84 || after[1] != 0xC0 || after[2] != 0x74 || after[4] != 0xC6 || after[5] != 0x83 ||
+        const uint8_t* after = aCode + i + 3 + 5;
+        if (after[0] != 0x84 || after[1] != 0xC0 || after[2] != 0x74 || after[4] != 0xC6 || after[5] != flag ||
             after[10] != 0x00)
             continue;
-        r.setterCall = i + sizeof(call) - 1;
-        r.setterRel = static_cast<int32_t>(Read32(aCode + i + sizeof(call)));
+        r.setterCall = i + 3;
+        r.setterRel = static_cast<int32_t>(Read32(aCode + i + 4));
         r.heldOffset = Read32(after + 6);
         break;
     }
@@ -84,7 +98,7 @@ inline NodeCode ReadNodeCode(const uint8_t* aCode, size_t aSize)
 
     for (size_t i = 0; i + 7 <= aSize; ++i)
     {
-        if (aCode[i] == 0xC6 && aCode[i + 1] == 0x83 && Read32(aCode + i + 2) == r.heldOffset && aCode[i + 6] == 0x01)
+        if (aCode[i] == 0xC6 && aCode[i + 1] == flag && Read32(aCode + i + 2) == r.heldOffset && aCode[i + 6] == 0x01)
         {
             r.ok = true;
             return r;

@@ -18,6 +18,10 @@ How to keep it:
 - `world.stopWorkspot("player", { atEnd: true })` (#70): lets the clip V plays now finish (the loop V is in, for a looping one), then lets V go from its last pose. Experimental.
 - `world.writeWorkspot(name, { freeze: true })`: a clip written with `loop: false` holds its last frame at its end. Each written entry now says whether it `loop`s. Experimental.
 
+### Fixed
+
+- The weather calls work on game 2.51 again (`world.weather`, `world.setWeather`, `world.resetWeather`, MCP `world_weather` and `world_weather_set`): 2.51 compiled the game's quest weather node again with the weather system in another register, and REDnode now follows whichever register the node uses. The setter, its arguments and the held flag are as on 2.5. Unverified in game.
+
 ## 0.97.0 (2026-12-14)
 
 <!-- nexus

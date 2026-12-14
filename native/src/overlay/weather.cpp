@@ -161,20 +161,20 @@ bool FindSetter(std::string& aError)
             if (!InImage(vtable))
                 return "the node's vtable is not in the exe";
             const auto* run = static_cast<const uint8_t*>(vtable[RunSlot / sizeof(void*)]);
-            if (!InImage(run) || !InImage(run + 0xA0))
+            if (!InImage(run) || !InImage(run + weather::NodeCodeSize))
                 return "the node's run function is not in the exe";
-            const weather::NodeCode code = weather::ReadNodeCode(run, 0xA0);
+            const weather::NodeCode code = weather::ReadNodeCode(run, weather::NodeCodeSize);
             if (!code.ok)
-                return std::string("the node's code is not as on game 2.5: ") + code.why;
+                return std::string("the node's code is not as on game 2.5 or 2.51: ") + code.why;
             const auto* setter = run + code.setterCall + 5 + code.setterRel;
             if (!InImage(setter))
                 return "the weather setter is not in the exe";
             g_found.setter = reinterpret_cast<Setter_t>(const_cast<uint8_t*>(setter));
             g_found.held = code.heldOffset;
             const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
-            Log("Weather: setter at +0x%llx, held flag at +0x%x, quest context +0x%x",
+            Log("Weather: setter at +0x%llx, held flag at +0x%x, quest context +0x%x, system in register %d",
                 static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(setter) - base), code.heldOffset,
-                code.contextOffset);
+                code.contextOffset, code.reg);
             return {};
         }();
         if (!g_found.why.empty())

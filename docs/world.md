@@ -2082,6 +2082,35 @@ REDnode 0.67.2, Director spike 0.6.1. Stand V outside.
 
 **Passed in game on 2026-11-18** (dev PC, REDnode 0.67.2, Director spike 0.6.1), every step. Host log: rain held at 03:42:41 with cloudy to come back to; Give it back at 03:42:55 blended back to `24h_weather_cloudy` and released it at 03:43:06; the app switched off at 03:43:21 did the same, released at 03:43:32. #46's weather is done.
 
+### Weather on game 2.51 (0.98.1)
+
+Found by another session in 2026-12 and known since 0.92.1: on 2.51 the weather calls refused, because the plugin's reader of the quest weather node's code (weather.hpp) did not recognise 2.51's code. The static reading on 2026-12-14 (helpers in this session's scratchpad `g251/`: `wx2.py` finds the node by its shape, `vtcmp.py` lines up the vtables, `wxread.py` runs the reader's logic on both exes):
+
+| | Game 2.5 | Game 2.51 |
+|---|---|---|
+| The node's run function | +0x97d178, vtable slot 0x108 | +0x2c67650, vtable slot 0x108 (the vtables line up slot for slot) |
+| The weather system from the quest context | `mov rbx, [rdx+1C8h]` | `mov rdi, [rdx+1C8h]` |
+| The setter call | `mov [rsp+28h], ecx ; mov rcx, rbx ; call +0x97d1fc`, 0x54 bytes in | the priority stored earlier (`mov [rsp+28h], r8d`), then `mov rcx, rdi ; call +0x17575f0`, 0xA3 bytes in |
+| The held flag | `mov byte [rbx+8Ch], 0` on success, `1` at a reset | `mov byte [rdi+8Ch], 0` and `1`: the same flag |
+| The setter | (system, state, source, blend, priority); reads +0x84, +0x88, +0x90, +0x98 | the same arguments and fields |
+| The states | system +0x60, then +0x120 | the same |
+
+So 2.51 is the same code compiled again. REDnode 0.98.1's reader follows whichever register the node loads the system into (no REX, not rsp or rbp), no longer needs the priority's store right before the call, and reads 0x100 bytes rather than 0xA0. Its unit test has a 2.51-shaped case; the reader's logic ported to Python finds the right setter and flag in both real exes. Unverified in game. The weather system in the script interface (+0x40) is checked by its class at run time, so a change there refuses rather than misreads.
+
+### Weather on game 2.51: test
+
+REDnode 0.98.1, Director spike 0.6.1 (in the player zip's apps), game 2.51. Before: switch on **Director spike (#46)** with its **bridge** and **archives** switches. Stand V outside.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Under **7. Weather**, press **Read the weather** | A state name such as `24h_weather_cloudy` and "the game's cycle" (no "not available") |
+| 2 | Press **Rain** | Within about 10 s it rains |
+| 3 | Press **Give it back** | "blending back to" step 1's weather; over about 10 s the rain stops |
+| 4 | Press **Sunny, at once** | The sky clears at once |
+| 5 | Switch the app off in the Mod Manager | The sky blends back to step 1's weather |
+
+Claude reads the plugin log for the `Weather: setter at` line (register 7 on 2.51).
+
 ## World node registry (#24)
 
 Asked for by EDGEbuilder in [#24](https://github.com/Edgemodders/REDnode/issues/24) for its world inspector: hover or click anything the game placed and see what it is and which sector and node it comes from, outline it, hide it for the session, list what is streamed in near the camera, and have the world stream around EDGEbuilder's camera. Entities are covered by `world.near` and `world.files`; static nodes (most buildings, street furniture, decals, lights, foliage) are not: nothing in the game API names the node a click hit, and on 2.5 a sector keeps a node's path only as a hash. RED Hot Tools solves it with hooks on sector loading and node-instance setup (its `WorldNodeRegistry`, MIT) but has no 2.5 build.
@@ -3824,7 +3853,7 @@ Game 2.51 came on 2026-12-08. Before RED4ext supports it, its exe was read besid
 | Sound archive swaps (`opus.reload`) | the loader loads the index once; paks open on demand in the lookup | the loader opens **every pak** of the index as it loads it, counting them in the pak table | **Refused on 2.51.** H1c-2's reload (retire the paks, run the loader again) would open a second set. `canReload` false: `opus.park` and `opus.reload` refuse, `opus.state` answers `canReload: false`, and the host refuses a sound archive's swap with the reason. A reload for 2.51 needs its own reading. The held sounds table is not found on 2.51 (optional) |
 | REDswap (archive hot swap) | archive loader under hash 3573367139 | in 2.51's list, but its start changed (`48 8B C4 48 89 48 08 55 ...`: no fourth argument saved), so REDswap's start check refuses it | **Read and ported in REDswap 1.1.0 (REDnode 0.92.1)**: see "REDswap on 2.51" below. The left paths' reload (#29) had its hash removed in 2.51 (`IssueLoadingRequestByPath`); REDswap now falls back to `IssueLoadingRequest` with the SDK's default `ResourceRequest`, which 2.5's by-path call built itself (checked in its code). The 2.51 SDK's `LoadAsync(path)` does the same |
 | World node registry (#24) | seven hashes | `StreamingSector_dtor`, `WorldNodeInstance_Attach` and `RenderProxy_SetScanningState` are not in 2.51's list; OnReady, Initialize, SetVisibility and SetHighlightParams are | **Found (REDnode 0.93.0, 2026-12-13), untested in game.** The destructor: 2.51 builds it into the sector's deleting destructor, slot 3 of the sector's vtable (+0x45654a8), at +0xe68110; OnReady is slot 5 of the same vtable on 2.5 and 2.51, so the plugin finds the vtable by OnReady's address in `.rdata` and hooks slot 3 (`native/src/overlay/vtable.hpp`; `REDnode_vtable_tests` with `REDNODE_GAME_EXE` finds +0xe68110 in 2.51 and +0xcbcf08, the deleting destructor, in 2.5). Attach: 2.51 builds it into the two streaming jobs that attach a sector's instances (+0xe9fad0 and +0xe9fbd0: `or byte [rdi+8Ch],84h`, the instance's virtual at +0x168, the state bits at +0x8C as on 2.5), so there is nothing to hook; with no attach hook, `UpdateWorldNodes` checks the hidden list each frame and hides again a node whose state reads attached and visible. Scan state: not found (its 2.5 shape and callers are gone); it was only an extra for the outline, which keeps SetHighlightParams |
-| Weather | read from code at run time | | **Off on 2.51**: the plugin logs "Weather: not available: the node's code is not as on game 2.5: the node does not read a weather system from its context" at start (2026-12-11, 0.92.1), so `world.weather`, `setWeather` and `resetWeather` refuse. Its unit test passes but does not read the exe. Needs a static reading of 2.51's `questPlayEnv_SetWeather` node |
+| Weather | read from code at run time | | Off on 2.51 until REDnode 0.98.1: the plugin logged "Weather: not available: the node's code is not as on game 2.5: the node does not read a weather system from its context" at start (2026-12-11, 0.92.1). **Found on 2026-12-14** (docs/world.md, "Weather on game 2.51"): the same node compiled again, the weather system in rdi rather than rbx; 0.98.1 reads either |
 | Fault watch | read from code at run time | | Its test passes on 2.51's exe |
 
 **Built for 2.51 (REDnode 0.92.0, 2026-12-11).** REDnode and REDswap build against RED4ext.SDK's 2.51 work: wopss/RED4ext.SDK pull request #241, in review, taken from the owner's fork (https://github.com/CyberbuildsAI/RED4ext.SDK, branch `patch-2.51`, d2317b4f, with two fixes of the fork's), which the owner's 2.51 builds of RED4ext, Codeware, ArchiveXL and TweakXL use too. They declare runtime 2.51, so RED4ext loads them on 2.51 only; RED4ext 1.31's check loads a plugin only when its runtime equals the game's, so the 2.5 builds are skipped on 2.51 with a warning in RED4ext's log, and their scripts (added by the plugin) are not compiled, so they cannot stop the game. The SDK's changes REDnode needed: a native function's last parameter is `const rtti::IType*`, and the resource loader's field at +0x48 is `bank`. Every address hash in the two DLLs was checked against 2.51's list (the method of the owner's `Frameworks\check-dll-hashes.py`; scratchpad `g251/dllhashes.py`): the only ones missing are the world node registry's three and REDswap's by-path load, all looked up through `RED4ext_ResolveAddress`, which answers 0 for a missing hash instead of closing the game. Move the pin back to WopsS's repository once #241 is merged.
