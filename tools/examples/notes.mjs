@@ -559,6 +559,20 @@ export const NOTES = {
     tryThis: ['Press Write the workspots, Set the target here, walk away, then Spawn the walker and Walk to the target.', 'Press Spawn the copy, Dress the copy, then Direct the copy.'],
     preview: 'The preview\'s game has no player, AI or workspots, so the buttons log a failure here: the app is meant for the game.',
   },
+  'workspot-spike': {
+    group: 'tests',
+    summary: 'Measure, from a person\'s own bones, when a T pose shows as a written workspot starts or changes clip, how long a jump\'s blend takes, whether the game\'s time dilation holds one person still and lets them go on, and whether a workspot can hold its last pose (the spike of #46c and #68, for EDGEdirector).',
+    teaches: ['world.writeWorkspot', 'world.spawn', 'world.useWorkspot', 'world.jumpWorkspot', 'world.stopWorkspot', 'world.bones', 'world.entity', 'kernel.bridge', 'archives.reload', 'GameObject.SetIndividualTimeDilation'],
+    how: [
+      '**Write the variants** writes seven workspots with `world.writeWorkspot` (`swap: false`), changes their settings through REDbridge (`cr2w.fileToJson`, `cr2w.fromJson`): the enter blend, an entry animation, clip blends of 0, a clip that does not loop, the tree\'s freeze at the last frame; then packs them once and swaps them in.',
+      'The meter reads the hands, head and spine with `world.bones` as fast as it can: hands more than 1.1 m apart are a T pose; how far the bones move between reads is the speed.',
+      '**T pose round** spawns a new person for each variant, starts the workspot, jumps between clips, stops and starts it again, and logs each step\'s T pose and when the hands settled.',
+      '**Hold round** measures the person\'s speed, then tries five holds through `SetIndividualTimeDilation` (EDGEdirector\'s own among them): when the person is still, what `GetTimeDilationValue` reads, and whether they move again after `UnsetIndividualTimeDilation`.',
+      '**Freeze round** plays one clip that does not loop, with and without `frezeAtTheLastFrame_UseWithCaution`, and compares how much the person moves after its end.',
+    ],
+    tryThis: ['Press Write the variants, then T pose round, and watch the person in front of V.', 'Press Hold round and watch whether the person freezes and starts again.'],
+    preview: 'The preview\'s game has no player, workspots or bones, so the buttons log a failure here: the app is meant for the game.',
+  },
   'speak-spike': {
     group: 'tests',
     summary: 'Make a person REDnode spawned say one of the game\'s own lines while her body plays a written workspot: the voice, the lips, a clip change, a walk, a stop and a start part way (the spike of #69, for EDGEdirector).',

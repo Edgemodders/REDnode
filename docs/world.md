@@ -2430,6 +2430,55 @@ Before: with the game closed, deploy REDnode 0.97.0 (Claude does it with your OK
 | 4 | **Look:** yes, the working door: Show all hidden brought it back (29 ms) and it opened for V |
 | 5 | Again by id: the same line, `attached true, visible true`, `entity 6132383399567759307` (55 ms) |
 
+## Workspots: the T pose, the blend and a hold (#46c, #68)
+
+Item 8 in the order agreed on 2026-11-23, started on 2026-12-14 at the owner's word. Two needs from EDGEdirector: no brief T pose when a person starts a workspot or changes clip (#46c, seen in SC1 and the move tests), and a way to hold a spawned person mid-clip and let them go on in place (#68: Pause and Resume, and the last pose at a scene's end).
+
+### What the files and the type dump say (2026-12-14)
+
+| Asked | Found (static, unverified in game) |
+|---|---|
+| A hold for one person's animation | None in the workspot system. Its calls (2.5 dump) start, stop, jump, reset to the start (`ResetPlaybackToStart`, `HardResetPlaybackToStart`), signal (`SendPlaySignal`, `SendForwardSignal`) and fast-exit; none pauses. The animation controller (`entAnimationControllerComponent`) has inputs, events, `PreloadAnimations` and `GetAnimationDuration`, no pause |
+| Time dilation on one person | `SetIndividualTimeDilation(reason, dilation, duration?, easeInCurve?, easeOutCurve?, ignoreGlobalDilation?, useRealTime?)` on any `gameTimeDilatable`. The game's own scripts use it with values from 0.05 to 1.6 and durations of 0.5 to 2.5 s (hits, knockdowns), and once with -1 (a follower's catch-up). None uses 0. EDGEdirector called it with 0 and -1 |
+| Holding the last pose | The workspot tree has **`frezeAtTheLastFrame_UseWithCaution`** ("freeze at the last frame"), off in every file read so far. With a clip that does not loop, it may hold its last frame: #68's end of a scene |
+| A jump to a moment in a clip | No call takes a time: the jumps take the entry, `instant` and nothing else. A `workPauseClip` entry holds the sequence's idle for `timeMin` to `timeMax` seconds; it is no seek |
+| The T pose at a start | The template REDnode writes from (`generic__stand_ground_arms_crossed__stand_around__02.workspot`) enters through **entry animations** (`workEntryAnim`, walk or stand to the idle) and blends in with `inertializationDurationEnter` 0.5. A written workspot keeps neither entry animation, only its clips and the fast exit, so a person enters straight into a clip; the lead is that the T pose is the frames before the clip's set is ready on that person, which an entry animation or a longer enter blend may hide (unverified) |
+| The blend at a jump | The tree's `autoTransitionBlendTime` is 1 s in the template, each clip's `blendOutTime` 0.5 s (REDnode writes 0.5). Which of them an instant jump uses is what the spike measures |
+
+### The spike: Workspot spike 0.1.0 (2026-12-14)
+
+`packages/overlay/apps/workspot-spike` (not in the player zip; runs on REDnode 0.97.0, no REDnode change). It writes seven variants with `world.writeWorkspot` (`swap: false`), changes them through REDbridge, packs them once and swaps them in:
+
+| Variant | Changed |
+|---|---|
+| base | Nothing: as REDnode writes it (enter blend 0.5 s) |
+| enter0, enter15 | `inertializationDurationEnter` 0 and 1.5 s |
+| entryanim | The template's standing entry animation (`stand__2h_on_sides__01__to__stand__arms_crossed_front__01__turn0__01`) put back before the clips |
+| blend0 | Every clip's `blendOutTime` and the tree's `autoTransitionBlendTime` 0: does a jump cut? |
+| once, freeze | One clip, arms crossed, not looping; freeze with `frezeAtTheLastFrame_UseWithCaution` on |
+
+It measures from the person's own bones (`world.bones`, the hands, head and spine read as fast as the bridge answers, about every 15 to 30 ms): the hands more than 1.1 m apart are a T pose (standing they are about 0.5 m apart); how far the bones move between reads is the speed. So each step logs when a T pose showed, for how long, and when a jump's blend settled, with no stopwatch.
+
+- **T pose round:** for each of base, enter0, enter15, entryanim and blend0, a new person 3 m in front of V: start (first entry), jump to crossed, worried (the quest set) and stand, stop with the fast exit, start again (second entry).
+- **Hold round:** one person standing; the speed measured first; then five holds: EDGEdirector's call (0, duration -1), 0.001 with -1, 0.001 with 9999 s, the same ignoring the global dilation, and 0.05 (slow motion, the control). For each: when the person is still (under 2% of the speed before), what `GetTimeDilationValue` reads at 0, 100 and 500 ms, and whether they move again after `UnsetIndividualTimeDilation` (if not, a jump puts them back before the next).
+- **Freeze round:** once, then freeze: how much the person moves after the clip's end (its length from `GetAnimationDuration`), and whether they are still in the workspot.
+
+Stand-in check: scratchpad `ws46/stand/check.mjs` (22: the seven variants and their changes, one pack and one swap, the meter's T pose, settle and stillness, the holds' values, slow motion told apart from a hold, the freeze compared with its control).
+
+### Workspot spike: test
+
+Before: copy the app into the game's apps folder (Claude does it with your OK). In the Mod Manager switch on **Workspot spike (#46c, #68)** with its **bridge** and **archives** switches. Load a save and stand in an open, flat space with room in front of V.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Press **Write the variants** | "7 variants swapped in via redswap" (about 10 to 30 s) |
+| 2 | Press **T pose round** and watch the person 3 m in front of V: five people, one after another, about 20 s each. **Look:** did you see a T pose at any start or clip change? | The log has one block per variant, each line saying "no T pose" or "T POSE from … to … ms" |
+| 3 | Press **Hold round** and watch the person: five holds, about 45 s. **Look:** did the person freeze and then move again each time? | Each line says when the person was still, the dilation read back, and when they moved again |
+| 4 | Press **Freeze round**: two people, one after another. **Look:** did the second keep the arms crossed at the end, while the first did not? | Two lines comparing the speed after the clip's end |
+| 5 | Press **Remove the people** | Any person left is removed |
+
+Claude reads the log after (`rednode-mods.log`, lines starting `[workspot-spike]`), compares what the bones measured with what you saw, and proposes the call for EDGEdirector from it.
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.
