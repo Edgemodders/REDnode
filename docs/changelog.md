@@ -12,15 +12,29 @@ How to keep it:
 
 ## Unreleased
 
+## 0.98.1 (2026-12-15)
+
+<!-- nexus
+Needs: game 2.51 and RED4ext 1.32.0 or later; for game 2.5, keep REDnode 0.84.0
+Fixed: the weather calls work on game 2.51 again: read, set, hold and give back the weather
+New: for mods that animate V: no drawing a weapon or aiming while the animation plays (experimental)
+New: for mods that animate V: stop at the end of the current animation, with no cut (experimental)
+Other: on game 2.51, swapping sound archives into the running game is still off and says why
+-->
+
 ### New
 
-- `world.useWorkspot("player", { restrictions, blockAim })` (#70): the game's restriction status effects, such as `GameplayRestriction.NoCombat`, kept on V while V acts, and aiming blocked, so a clip with an item in V's hand (a phone) stays whole at scene tier 1, where the clip's camera keeps V's view. Applied as not saved and lifted however the workspot ends: the stop, the workspot's end, a load, the package's stop. Experimental, unverified in game.
+- `world.useWorkspot("player", { restrictions, blockAim })` (#70): the game's restriction status effects, such as `GameplayRestriction.NoCombat`, kept on V while V acts, and aiming blocked, so a clip with an item in V's hand (a phone) stays whole at scene tier 1, where the clip's camera keeps V's view. Applied as not saved and lifted however the workspot ends: the stop, the workspot's end, a load, the package's stop. Experimental.
 - `world.stopWorkspot("player", { atEnd: true })` (#70): lets the clip V plays now finish (the loop V is in, for a looping one), then lets V go from its last pose. Experimental.
 - `world.writeWorkspot(name, { freeze: true })` sets the game's freeze-at-the-last-frame flag on a written workspot (experimental; in REDnode's check on game 2.51 it did not keep a spawned person on the clip's last pose, so don't count on it yet). Each written entry now says whether it `loop`s.
 
 ### Fixed
 
-- The weather calls work on game 2.51 again (`world.weather`, `world.setWeather`, `world.resetWeather`, MCP `world_weather` and `world_weather_set`): 2.51 compiled the game's quest weather node again with the weather system in another register, and REDnode now follows whichever register the node uses. The setter, its arguments and the held flag are as on 2.5. Unverified in game.
+- The weather calls work on game 2.51 again (`world.weather`, `world.setWeather`, `world.resetWeather`, MCP `world_weather` and `world_weather_set`): 2.51 compiled the game's quest weather node again with the weather system in another register, and REDnode now follows whichever register the node uses. The setter, its arguments and the held flag are as on 2.5.
+
+### Other
+
+- On game 2.51, swapping archives that change the game's sounds into the running game is still off, and refuses with the reason. Other archives swap as before.
 
 ## 0.97.0 (2026-12-14)
 

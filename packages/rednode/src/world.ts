@@ -530,7 +530,7 @@ export interface UseWorkspotOptions {
    * For V only (`"player"`, #70): the game's restriction status effects kept on V while the
    * workspot plays, such as `"GameplayRestriction.NoCombat"` (no drawing, swapping or firing a
    * weapon, no quickhacks, no grenades) or `"GameplayRestriction.NoMovement"`. Applied as not
-   * saved, so a save made during the hold does not keep them (unverified), and lifted however the
+   * saved, so a save made during the hold does not keep them, and lifted however the
    * workspot ends: {@link world.stopWorkspot}, the workspot's own end, a load, the package's
    * stop. One stack each, so a quest's own restriction of the same kind stays. A record that is
    * not a status effect is refused.
@@ -541,7 +541,7 @@ export interface UseWorkspotOptions {
    * which no restriction blocks: aiming with an item in V's right hand, such as a phone a clip
    * holds, would take it out of V's hand. Held through the game's own aim block
    * (`BlockAimingTillTimeStamp` in V's state machine) and lifted as `restrictions` are.
-   * Unverified on game 2.51.
+   * Experimental.
    */
   blockAim?: boolean;
 }
@@ -569,9 +569,8 @@ export interface StopWorkspotOptions {
    * pose. REDnode knows the clip from the last {@link world.jumpWorkspot} to a clip by name (or the
    * workspot's first clip) and reads its length from V's animation controller; when it cannot,
    * the call throws rather than stop early. A clip of a written workspot that loops is stopped at
-   * the end of the loop V is in; a clip jumped to by its animation name is taken to play once. It passed in
-   * game on 2.51 (2026-12-15) for a clip written with `loop: false` and for a looping one.
-   * Experimental: unverified until the EDGEanim pack's X6 test.
+   * the end of the loop V is in; a clip jumped to by its animation name is taken to play once.
+   * Experimental.
    */
   atEnd?: boolean;
 }
