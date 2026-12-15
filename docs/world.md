@@ -2111,6 +2111,12 @@ REDnode 0.98.1, Director spike 0.6.1 (in the player zip's apps), game 2.51. Befo
 
 Claude reads the plugin log for the `Weather: setter at` line (register 7 on 2.51).
 
+### Weather on game 2.51: results (2026-12-15)
+
+**Passed in game, all 5 steps** at the owner's eye (dev PC, REDnode 0.98.1 through EDGEdeck, Director spike 0.6.1). The plugin found the node on 2.51 (`Weather: setter at +0x17575f0, held flag at +0x8c, quest context +0x1c8, system in register 7`); Rain set and held `24h_weather_rain` (blend 10 s), Sunny at once set `24h_weather_sunny` (blend 0), and switching the app off blended back to the weather before it and gave it to the game's cycle 11 s later.
+
+**Seen in the log, not a fault of the test:** step 1 read the weather as already *held by REDnode* (priority 7), so Give it back at step 3 only released the hold, as designed for REDnode's own hold, rather than blending back to the cloudy sky of step 1. The hold came in with the save: a REDnode hold from an earlier run stays in the save's weather state, and the host's check at each load (`weatherAfterLoad`, which gives such a hold back) logged nothing at this load, so its read likely came before the plugin counted V as in the world (on 2.5 the same check passed). Weather calls refused on 2.51 until 0.98.1, so saves made since may carry the old hold. Follow-up, not built: retry the after-load check for a few seconds and log a failed read. Unverified: the priority field (+0xA0) on 2.51, read for the answer only.
+
 ## World node registry (#24)
 
 Asked for by EDGEbuilder in [#24](https://github.com/Edgemodders/REDnode/issues/24) for its world inspector: hover or click anything the game placed and see what it is and which sector and node it comes from, outline it, hide it for the session, list what is streamed in near the camera, and have the world stream around EDGEbuilder's camera. Entities are covered by `world.near` and `world.files`; static nodes (most buildings, street furniture, decals, lights, foliage) are not: nothing in the game API names the node a click hit, and on 2.5 a sector keeps a node's path only as a hash. RED Hot Tools solves it with hooks on sector loading and node-instance setup (its `WorldNodeRegistry`, MIT) but has no 2.5 build.
