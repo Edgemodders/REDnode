@@ -2549,6 +2549,10 @@ REDnode 0.98.0, V acting test 0.2.0, game 2.51. Before: Claude deploys both with
 
 Then the EDGEanim pack's C-R6 and X6 (REDcode `docs/testing.md`) on 0.98.0, by REDcode's session.
 
+### V held while acting: results (2026-12-15)
+
+**Passed in game, all 9 steps** (dev PC, REDnode 0.98.1 installed through EDGEdeck, V acting test 0.2.0, game 2.51, the owner). The host held `GameplayRestriction.NoCombat` and the aim block at each Play on V and gave both back at each stop and when the app was switched off (host log 13:56 to 13:59: "V held for v-acting-test ... (no aiming)", "V given back"). During the hold V could not draw, fire, aim or quickhack at tier 1, with the view on the clip; State read "NoCombat on V: true". Stop at the clip's end let V go after 5,042 ms (me once) and 2,323 ms (the wave V was in), with no hitch at the owner's Look. A save made during the hold loaded with V free to draw and aim. So `restrictions`, `blockAim`, `stopWorkspot({ atEnd })` and `writeWorkspot({ freeze })` work on 2.51; the save staying clean also confirms `isSavable: false`. Next: the EDGEanim pack's C-R6 and X6 by REDcode on 0.98.1.
+
 ## World pins (#43): plan
 
 Drafted on 2026-11-10 from EDGEfab's request #43 and **agreed with the owner the same day**, every recommendation below. Then, in the order agreed the same day: #42, #39, #22, #24.
