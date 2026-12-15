@@ -2115,7 +2115,24 @@ Claude reads the plugin log for the `Weather: setter at` line (register 7 on 2.5
 
 **Passed in game, all 5 steps** at the owner's eye (dev PC, REDnode 0.98.1 through EDGEdeck, Director spike 0.6.1). The plugin found the node on 2.51 (`Weather: setter at +0x17575f0, held flag at +0x8c, quest context +0x1c8, system in register 7`); Rain set and held `24h_weather_rain` (blend 10 s), Sunny at once set `24h_weather_sunny` (blend 0), and switching the app off blended back to the weather before it and gave it to the game's cycle 11 s later.
 
-**Seen in the log, not a fault of the test:** step 1 read the weather as already *held by REDnode* (priority 7), so Give it back at step 3 only released the hold, as designed for REDnode's own hold, rather than blending back to the cloudy sky of step 1. The hold came in with the save: a REDnode hold from an earlier run stays in the save's weather state, and the host's check at each load (`weatherAfterLoad`, which gives such a hold back) logged nothing at this load, so its read likely came before the plugin counted V as in the world (on 2.5 the same check passed). Weather calls refused on 2.51 until 0.98.1, so saves made since may carry the old hold. Follow-up, not built: retry the after-load check for a few seconds and log a failed read. Unverified: the priority field (+0xA0) on 2.51, read for the answer only.
+**Seen in the log, not a fault of the test:** step 1 read the weather as already *held by REDnode* (priority 7), so Give it back at step 3 only released the hold, as designed for REDnode's own hold, rather than blending back to the cloudy sky of step 1. The hold came in with the save: a REDnode hold from an earlier run stays in the save's weather state, and the host's check at each load (`weatherAfterLoad`, which gives such a hold back) logged nothing at this load, so its read likely came before the plugin counted V as in the world (on 2.5 the same check passed). Weather calls refused on 2.51 until 0.98.1, so saves made since may carry the old hold. The follow-up is built in REDnode 0.99.0 (below). Unverified: the priority field (+0xA0) on 2.51, read for the answer only.
+
+### A weather hold carried in a save (0.99.0)
+
+RN45's log showed a weather held by REDnode in a freshly loaded save, and the host's check at V's arrival had found nothing to give back. The check read the weather once, the moment V entered the world; the save's weather likely comes a little later (the moment is unverified). Two changes in main.js, no change in the plugin:
+
+- `weatherAfterLoad` looks at 0, 1, 2, 4, 8, 15 and 30 s after V arrives, gives back a REDnode hold whenever it finds one, and stops when a package sets the weather, at the next load, or when V leaves the world. The log line says how long after V arrived it was found, which answers when the game brings it.
+- A set made while such a leftover holds the weather now keeps that weather as the one to come back to, as the game's cycle's. Before, giving it back only let go.
+
+### A weather hold carried in a save: test (0.99.0)
+
+Claude drives it over MCP in the same test session as `game_input`'s test (docs/game-tests.md, "Step 3 test"), V outside.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | `world_weather_set` to rain, wait for it, then make a manual save with the game's own menu | It rains; a new save |
+| 2 | `game_load` that save | Within 30 s the host log says "from a save held by REDnode, given back to the game's cycle", with the seconds after V arrived |
+| 3 | `world_weather` 35 s after V arrived | `held: false` |
 
 ## World node registry (#24)
 

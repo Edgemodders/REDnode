@@ -37,7 +37,8 @@ REDnode runs overlay apps (web pages drawn on top of the game) and Node mods (No
 - api_read, api_call, api_get: live calls into the game. Game objects come back as {"$ref": n, "$type": "..."}; pass {"$ref": n} back as self. Most functions take the game instance first: pass {}. 64-bit numbers are strings. References die when a save loads.
 For a quest: game_facts and game_journal read facts and journal entries; game_facts_set, game_journal_set and game_teleport change the player's save or move V, and ask first.
 For tests: game_saves lists the player's saves (read only, from the main menu too); game_load loads one by name or index, or the last save, waits until V is in the world, and asks first.
-For a test of many steps: test_session_start asks the player, in the game, for a test session of up to 60 minutes; while it runs, test_call runs the tools that ask first (game_load, game_teleport, api_call, the world_* changes and the rest) by name without asking. test_session_end ends it when the test is done.
+game_input plays keys, mouse moves and clicks into the game, in front or not, and asks first; look with game_image afterwards.
+For a test of many steps: test_session_start asks the player, in the game, for a test session of up to 60 minutes; while it runs, test_call runs the tools that ask first (game_load, game_input, game_teleport, api_call, the world_* changes and the rest) by name without asking. test_session_end ends it when the test is done.
 Use api_read for reads: it runs functions named like reads (Get, Is, Has, Can, Find) and a TweakDB record's methods, and refuses the rest. api_call runs any function and can change the player's game, such as their money or health; archives_reload replaces files in the game's mod folder. Both ask the player before every call.
 Installed mods offer tools of their own, named <package>__<function>, described by the mod's author: those marked read-only run without asking, the rest ask the player first. mod_services lists every mod's tools, including ones started after this list was read; mod_read and mod_call call them by package and function.
 For in-game assistants, REDnode also runs EDGEmat's tools, named edgemat__mat_*: find a garment's materials by its in-game name, describe and recolor its layers, and make new materials, saving into the player's WolvenKit project. Its searches and descriptions run without asking; edits, new materials and library builds ask the player first.
@@ -1402,6 +1403,62 @@ function createMcp(host) {
         },
       );
     }
+
+    // ---------- input to the game (#57 step 3, docs/game-tests.md) ----------
+
+    mcp.registerTool(
+      'game_input',
+      {
+        title: 'Press keys and move the mouse in the game',
+        description:
+          "Plays keys, mouse moves, clicks and the wheel into the game, as the player's own keyboard and mouse would, whether the game is in front or not. " +
+          'Steps run one after another, at most 60 seconds in all: { key: "W", hold: 2000 } holds a key for 2 s; { key: "Space" } presses it; ' +
+          '{ wait: 500 }; { mouse: { dx: 400, dy: 0, over: 300 } } turns the view (or moves a menu\'s cursor) by that much over 300 ms; { click: "left" }; { wheel: -1 }. ' +
+          'For two at once, put one down and later up: [{ key: "Shift", down: true }, { key: "W", hold: 2000 }, { key: "Shift", up: true }]. ' +
+          "Keys left down are let up at the end. The keys do what the player's own bindings say: W, A, S, D walk, Space jumps, M opens the map and Esc the pause menu unless they changed them. " +
+          'Answers when the play has ended: whether all of it was played, and why not. It says nothing about what happened in the game: look with game_image, game_state or api_read. ' +
+          'The player stops a play by opening F10. The player is asked before every call.',
+        inputSchema: {
+          steps: z
+            .array(
+              z
+                .object({
+                  key: z.string().optional().describe('A key: a letter, a digit, F1 to F24, Space, Enter, Esc, Tab, Backspace, Shift, Ctrl, Alt, Up, Down, Left, Right, Insert, Delete, Home, End, PageUp, PageDown, CapsLock'),
+                  click: z.enum(['left', 'right', 'middle']).optional().describe('A mouse button'),
+                  hold: z.number().min(0).max(60000).optional().describe('With key or click: how long it stays down, in ms. Default 60'),
+                  down: z.boolean().optional().describe('With key or click: press it and leave it down'),
+                  up: z.boolean().optional().describe('With key or click: let it up'),
+                  wait: z.number().min(0).max(60000).optional().describe('Nothing for this many ms'),
+                  mouse: z
+                    .object({
+                      dx: z.number().min(-20000).max(20000).optional().describe('To the right, in mouse counts'),
+                      dy: z.number().min(-20000).max(20000).optional().describe('Down'),
+                      over: z.number().min(0).max(60000).optional().describe('Spread over this many ms'),
+                    })
+                    .strict()
+                    .optional(),
+                  wheel: z.number().int().min(-20).max(20).optional().describe('Notches; positive is away from the player'),
+                })
+                .strict(),
+            )
+            .min(1)
+            .max(500)
+            .describe('What to do, in order. Each step has one of key, click, wait, mouse and wheel'),
+          closeOverlay: z.boolean().optional().describe("When F10's windows are open, close them for the play and open them again after it. Without it the call is refused then"),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+        _meta: ASK_FIRST,
+      },
+      async ({ steps, closeOverlay }) => {
+        const wrong = steps.findIndex((s) => ['key', 'click', 'wait', 'mouse', 'wheel'].filter((k) => s[k] !== undefined).length !== 1);
+        if (wrong >= 0) return fail(`step ${wrong + 1}: give one of key, click, wait, mouse and wheel`);
+        try {
+          return text(await host.playInput(ctx, who, { steps, closeOverlay }));
+        } catch (err) {
+          return fail(err.message);
+        }
+      },
+    );
 
     // ---------- test sessions (#57 step 2, docs/game-tests.md) ----------
 

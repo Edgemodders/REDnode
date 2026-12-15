@@ -1,25 +1,20 @@
-// Input to the game, the #57 step 3 spike (docs/game-tests.md, "Step 3: input spike"). REDcode's
-// docked game often has no focus, so input sent to Windows' focus misses it. The plugin is inside
-// the game and owns its window procedure (input.cpp), so it tries three routes and counts what the
-// game reads:
+// Input to the game, for tests run by an assistant (#57 step 3, docs/game-tests.md, "Step 3"):
+// keys, mouse moves, clicks and the wheel played into the game, in front or not. The spike
+// (2026-12-11, game 2.51) found that the game reads every WM_INPUT with GetRawInputData and takes
+// neither GetRawInputBuffer nor the legacy key messages, so there is one route: a WM_INPUT posted
+// to the game's window with a made-up handle, and the game's own GetRawInputData call for that
+// handle answered with the record made here.
 //
-//   raw      a WM_INPUT posted to the game's window with a made-up handle; the game's own
-//            GetRawInputData call for that handle is answered with the record made here
-//   buffer   the record added to what the game's next GetRawInputBuffer call reads
-//   message  the legacy WM_KEYDOWN, WM_KEYUP, WM_MOUSEMOVE and button messages, posted
+// GetRawInputData (user32) is hooked through RED4ext's hooking at the first play.
 //
-// GetRawInputData and GetRawInputBuffer (user32) are hooked through RED4ext's hooking at the first
-// input.inject or input.state, and counted by caller (the game's own code or anything else), so the
-// spike says where the game takes its input whichever route moves V.
-//
-// Bridge methods, on the game thread:
-//   input.devices   the raw input devices the game's window registered (flags such as NOLEGACY,
-//                   INPUTSINK), and whether the game is in front
-//   input.inject    { route, steps, sink? }: plays the steps (inject.hpp) on a thread of its own;
-//                   refused while F10's interactive mode takes the keys or another play runs
-//   input.state     the counts, the play under way, and the callers of the hooked reads
-//   input.stop      ends a play, letting up every key and button still down
-// Experimental and unguarded: a later step puts it behind the ask or a test session.
+// Bridge methods, on the game thread. Only the host calls them, for the MCP tool game_input, which
+// asks the player first or runs in a test session; the host refuses them from packages.
+//   input.play   { steps }: plays the steps (inject.hpp) on a thread of its own. Refused while
+//                F10's interactive mode takes the keys, or another play runs. Answers
+//                { play, events, ms, inFront }
+//   input.state  { playing: id | null, last: { play, events, done, ms, why, readByGame, ... } }
+//   input.stop   ends the play, letting up every key and button still down
+// F10 going interactive during a play ends it too: the player takes over.
 
 #include "inject.hpp"
 #include "overlay.hpp"
@@ -29,8 +24,6 @@
 #include <array>
 #include <atomic>
 #include <cstdio>
-#include <cwchar>
-#include <deque>
 #include <mutex>
 #include <thread>
 
@@ -41,15 +34,14 @@ namespace
 using inject::Event;
 
 using GetRawInputDataFn = UINT(WINAPI*)(HRAWINPUT, UINT, LPVOID, PUINT, UINT);
-using GetRawInputBufferFn = UINT(WINAPI*)(PRAWINPUT, PUINT, UINT);
 
 constexpr uintptr_t FakeBase = 0x7ED00000;
 constexpr size_t FakeCount = 256;
+constexpr int MaxWaiting = 64;         // records posted and not read yet: more would overrun the ring
+constexpr ULONGLONG NotReadingMs = 10000; // the game reading nothing for this long ends the play
 
 GetRawInputDataFn g_dataOriginal = nullptr;
-GetRawInputBufferFn g_bufferOriginal = nullptr;
 void* g_dataAt = nullptr;
-void* g_bufferAt = nullptr;
 bool g_attachTried = false;
 
 // The records behind the made-up handles, in a ring: a handle is good until 256 more are made.
@@ -57,34 +49,31 @@ std::mutex g_lock;
 std::array<RAWINPUT, FakeCount> g_fakes{};
 std::array<UINT, FakeCount> g_fakeSizes{};
 size_t g_nextFake = 0;
-std::deque<std::pair<RAWINPUT, UINT>> g_pending; // the buffer route's records, oldest first
-
-struct Counts
-{
-    std::atomic<uint32_t> fakeReadsGame{0};  // GetRawInputData for a made-up handle, from the game's code
-    std::atomic<uint32_t> fakeReadsOther{0}; // ... from anything else
-    std::atomic<uint32_t> realReadsGame{0};  // GetRawInputData for a real handle, from the game's code
-    std::atomic<uint32_t> bufferCallsGame{0}; // GetRawInputBuffer from the game's code
-    std::atomic<uint32_t> bufferCallsOther{0};
-    std::atomic<uint32_t> bufferAdded{0};     // records the buffer route added to a game read
-    std::atomic<uint32_t> posted{0};          // messages posted to the game's window
-    std::atomic<uint32_t> played{0};          // events played
-};
-Counts g_counts;
-std::atomic<uintptr_t> g_firstFakeCaller{0}; // where the game's code first read a made-up handle
-std::atomic<uintptr_t> g_firstRealCaller{0};
-std::atomic<uintptr_t> g_firstBufferCaller{0};
+std::array<std::atomic<bool>, FakeCount> g_unread{}; // posted, and not read by the game yet
+std::atomic<int> g_waiting{0};                       // how many of them
+std::atomic<uint32_t> g_readByGame{0};               // this play's records the game read
 
 std::atomic<bool> g_playing{false};
 std::atomic<bool> g_stop{false};
-std::string g_playRoute; // the play under way, for input.state (game thread only)
+uint32_t g_playId = 0; // game thread only
+
+// How the last play ended, for input.state.
+struct Ended
+{
+    uint32_t play = 0;
+    size_t events = 0, done = 0;
+    ULONGLONG ms = 0;
+    const char* why = "";
+    uint32_t posted = 0, readByGame = 0;
+    bool frontAtStart = false, frontAtEnd = false;
+};
+std::mutex g_endedLock;
+Ended g_ended;
 
 uintptr_t g_imageStart = 0, g_imageEnd = 0;
 
 void FindImage()
 {
-    if (g_imageStart)
-        return;
     const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
@@ -97,26 +86,6 @@ bool FromGame(uintptr_t aAt)
     return aAt >= g_imageStart && aAt < g_imageEnd;
 }
 
-std::string Rel(uintptr_t aAt)
-{
-    if (!aAt)
-        return "null";
-    char text[48];
-    if (FromGame(aAt))
-        std::snprintf(text, sizeof(text), "\"+0x%llx\"", static_cast<unsigned long long>(aAt - g_imageStart));
-    else
-    {
-        HMODULE module = nullptr;
-        wchar_t name[MAX_PATH] = L"?";
-        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                               reinterpret_cast<LPCWSTR>(aAt), &module))
-            GetModuleFileNameW(module, name, MAX_PATH);
-        const wchar_t* base = wcsrchr(name, L'\\');
-        std::snprintf(text, sizeof(text), "\"%ls\"", base ? base + 1 : name);
-    }
-    return text;
-}
-
 bool IsFake(HRAWINPUT aHandle)
 {
     const auto h = reinterpret_cast<uintptr_t>(aHandle);
@@ -125,25 +94,9 @@ bool IsFake(HRAWINPUT aHandle)
 
 UINT WINAPI DataDetour(HRAWINPUT aHandle, UINT aCommand, LPVOID aData, PUINT aSize, UINT aHeaderSize)
 {
-    const auto caller = reinterpret_cast<uintptr_t>(_ReturnAddress());
     if (!IsFake(aHandle))
-    {
-        if (FromGame(caller))
-        {
-            g_counts.realReadsGame += 1;
-            uintptr_t none = 0;
-            g_firstRealCaller.compare_exchange_strong(none, caller);
-        }
         return g_dataOriginal(aHandle, aCommand, aData, aSize, aHeaderSize);
-    }
-    if (FromGame(caller))
-    {
-        g_counts.fakeReadsGame += 1;
-        uintptr_t none = 0;
-        g_firstFakeCaller.compare_exchange_strong(none, caller);
-    }
-    else
-        g_counts.fakeReadsOther += 1;
+    const bool game = FromGame(reinterpret_cast<uintptr_t>(_ReturnAddress()));
     if (!aSize || aHeaderSize != sizeof(RAWINPUTHEADER))
     {
         SetLastError(ERROR_INVALID_PARAMETER);
@@ -169,82 +122,35 @@ UINT WINAPI DataDetour(HRAWINPUT aHandle, UINT aCommand, LPVOID aData, PUINT aSi
         return UINT(-1);
     }
     std::memcpy(aData, &record, want);
+    if (game && aCommand == RID_INPUT && g_unread[i].exchange(false))
+    {
+        g_waiting -= 1;
+        g_readByGame += 1;
+    }
     return want;
-}
-
-UINT WINAPI BufferDetour(PRAWINPUT aData, PUINT aSize, UINT aHeaderSize)
-{
-    const auto caller = reinterpret_cast<uintptr_t>(_ReturnAddress());
-    if (FromGame(caller))
-    {
-        g_counts.bufferCallsGame += 1;
-        uintptr_t none = 0;
-        g_firstBufferCaller.compare_exchange_strong(none, caller);
-    }
-    else
-        g_counts.bufferCallsOther += 1;
-    const UINT capacity = aSize ? *aSize : 0;
-    const UINT count = g_bufferOriginal(aData, aSize, aHeaderSize);
-    if (!FromGame(caller) || !aSize || count == UINT(-1) || aHeaderSize != sizeof(RAWINPUTHEADER))
-        return count;
-    std::scoped_lock lock(g_lock);
-    if (g_pending.empty())
-        return count;
-    if (!aData)
-    {
-        // A size query: say there is at least the next record waiting.
-        if (*aSize == 0)
-            *aSize = g_pending.front().second;
-        return count;
-    }
-    auto* bytes = reinterpret_cast<uint8_t*>(aData);
-    size_t used = inject::UsedBytes(bytes, count);
-    UINT added = 0;
-    while (!g_pending.empty())
-    {
-        const size_t next = inject::AppendRecord(bytes, used, capacity, g_pending.front().first);
-        if (!next)
-            break;
-        used = next;
-        g_pending.pop_front();
-        ++added;
-    }
-    g_counts.bufferAdded += added;
-    return count + added;
 }
 
 bool Attach(std::string& aError)
 {
-    if (g_dataOriginal && g_bufferOriginal)
+    if (g_dataOriginal)
         return true;
     if (g_attachTried)
     {
-        aError = "the input hooks did not attach (see the plugin log)";
+        aError = "the input hook did not attach (see the plugin log)";
         return false;
     }
     g_attachTried = true;
     FindImage();
     const auto* sdk = GetSdk();
     HMODULE user32 = GetModuleHandleW(L"user32.dll");
-    if (!sdk || !sdk->hooking || !user32)
-    {
-        aError = "RED4ext's hooking or user32 is not available";
-        return false;
-    }
-    g_dataAt = reinterpret_cast<void*>(GetProcAddress(user32, "GetRawInputData"));
-    g_bufferAt = reinterpret_cast<void*>(GetProcAddress(user32, "GetRawInputBuffer"));
+    if (sdk && sdk->hooking && user32)
+        g_dataAt = reinterpret_cast<void*>(GetProcAddress(user32, "GetRawInputData"));
     const bool data = g_dataAt && sdk->hooking->Attach(GetHandle(), g_dataAt, reinterpret_cast<void*>(&DataDetour),
-                                                        reinterpret_cast<void**>(&g_dataOriginal));
-    const bool buffer = g_bufferAt && sdk->hooking->Attach(GetHandle(), g_bufferAt, reinterpret_cast<void*>(&BufferDetour),
-                                                            reinterpret_cast<void**>(&g_bufferOriginal));
-    Log("Input spike: GetRawInputData %s, GetRawInputBuffer %s", data ? "hooked" : "NOT hooked",
-        buffer ? "hooked" : "NOT hooked");
-    if (!data || !buffer)
-    {
-        aError = "RED4ext could not hook GetRawInputData and GetRawInputBuffer (see the plugin log)";
-        return false;
-    }
-    return true;
+                                                       reinterpret_cast<void**>(&g_dataOriginal));
+    Log("Input: GetRawInputData %s", data ? "hooked" : "NOT hooked");
+    if (!data)
+        aError = "RED4ext could not hook GetRawInputData (see the plugin log)";
+    return data;
 }
 
 HANDLE FirstDevice(DWORD aType)
@@ -253,7 +159,8 @@ HANDLE FirstDevice(DWORD aType)
     if (GetRawInputDeviceList(nullptr, &count, sizeof(RAWINPUTDEVICELIST)) != 0 || !count)
         return nullptr;
     std::vector<RAWINPUTDEVICELIST> list(count);
-    if (GetRawInputDeviceList(list.data(), &count, sizeof(RAWINPUTDEVICELIST)) == UINT(-1))
+    count = GetRawInputDeviceList(list.data(), &count, sizeof(RAWINPUTDEVICELIST));
+    if (count == UINT(-1))
         return nullptr;
     for (UINT i = 0; i < count; ++i)
     {
@@ -268,67 +175,11 @@ bool InFront(HWND aWindow)
     return aWindow && GetForegroundWindow() == aWindow;
 }
 
-// The legacy message for an event. Mouse messages name a place in the window's client area: the
-// centre, moved by the play's moves so far.
-void PostMessageFor(HWND aWindow, const Event& aE, POINT& aAt)
+// One event to the game's window. Answers whether it was posted.
+bool Deliver(HWND aWindow, const Event& aE, HANDLE aDevice)
 {
-    const WPARAM held = 0;
-    auto post = [&](UINT aMsg, WPARAM aW, LPARAM aL) {
-        if (PostMessageW(aWindow, aMsg, aW, aL))
-            g_counts.posted += 1;
-    };
-    switch (aE.kind)
-    {
-    case Event::Kind::Key:
-    {
-        const bool sys = aE.vk == VK_LMENU || aE.vk == VK_RMENU || aE.vk == VK_F10;
-        post(aE.down ? (sys ? WM_SYSKEYDOWN : WM_KEYDOWN) : (sys ? WM_SYSKEYUP : WM_KEYUP), aE.vk,
-             inject::KeyLParam(aE.vk, aE.down));
-        break;
-    }
-    case Event::Kind::Move:
-        aAt.x += aE.dx;
-        aAt.y += aE.dy;
-        post(WM_MOUSEMOVE, held, MAKELPARAM(aAt.x, aAt.y));
-        break;
-    case Event::Kind::Button:
-    {
-        static constexpr UINT downs[] = {WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN};
-        static constexpr UINT ups[] = {WM_LBUTTONUP, WM_RBUTTONUP, WM_MBUTTONUP};
-        static constexpr WPARAM keys[] = {MK_LBUTTON, MK_RBUTTON, MK_MBUTTON};
-        post(aE.down ? downs[aE.button] : ups[aE.button], aE.down ? keys[aE.button] : 0, MAKELPARAM(aAt.x, aAt.y));
-        break;
-    }
-    case Event::Kind::Wheel:
-    {
-        POINT screen = aAt;
-        ClientToScreen(aWindow, &screen);
-        post(WM_MOUSEWHEEL, MAKEWPARAM(0, static_cast<SHORT>(aE.wheel)), MAKELPARAM(screen.x, screen.y));
-        break;
-    }
-    }
-}
-
-void Deliver(HWND aWindow, const std::string& aRoute, bool aSink, const Event& aE, HANDLE aKeyboard, HANDLE aMouse,
-             POINT& aAt)
-{
-    g_counts.played += 1;
-    if (aRoute == "message")
-    {
-        PostMessageFor(aWindow, aE, aAt);
-        return;
-    }
     UINT size = 0;
-    RAWINPUT record = inject::MakeRaw(aE, aE.kind == Event::Kind::Key ? aKeyboard : aMouse, size);
-    if (aSink)
-        record.header.wParam = RIM_INPUTSINK;
-    if (aRoute == "buffer")
-    {
-        std::scoped_lock lock(g_lock);
-        if (g_pending.size() < 1024)
-            g_pending.emplace_back(record, size);
-        return;
-    }
+    const RAWINPUT record = inject::MakeRaw(aE, aDevice, size);
     size_t i;
     {
         std::scoped_lock lock(g_lock);
@@ -337,103 +188,119 @@ void Deliver(HWND aWindow, const std::string& aRoute, bool aSink, const Event& a
         g_fakes[i] = record;
         g_fakeSizes[i] = size;
     }
-    if (PostMessageW(aWindow, WM_INPUT, aSink ? RIM_INPUTSINK : RIM_INPUT, static_cast<LPARAM>(FakeBase + i)))
-        g_counts.posted += 1;
+    if (!g_unread[i].exchange(true))
+        g_waiting += 1;
+    if (PostMessageW(aWindow, WM_INPUT, RIM_INPUT, static_cast<LPARAM>(FakeBase + i)))
+        return true;
+    if (g_unread[i].exchange(false))
+        g_waiting -= 1;
+    return false;
 }
 
-std::string CountsJson()
-{
-    char text[700];
-    std::snprintf(text, sizeof(text),
-                  "{\"played\":%u,\"posted\":%u,\"rawFakeReadsByGame\":%u,\"rawFakeReadsByOthers\":%u,"
-                  "\"rawRealReadsByGame\":%u,\"bufferCallsByGame\":%u,\"bufferCallsByOthers\":%u,\"bufferAdded\":%u}",
-                  g_counts.played.load(), g_counts.posted.load(), g_counts.fakeReadsGame.load(),
-                  g_counts.fakeReadsOther.load(), g_counts.realReadsGame.load(), g_counts.bufferCallsGame.load(),
-                  g_counts.bufferCallsOther.load(), g_counts.bufferAdded.load());
-    return text;
-}
-
-void Play(HWND aWindow, std::string aRoute, bool aSink, std::vector<Event> aEvents)
+void Play(HWND aWindow, uint32_t aId, std::vector<Event> aEvents)
 {
     const HANDLE keyboard = FirstDevice(RIM_TYPEKEYBOARD);
     const HANDLE mouse = FirstDevice(RIM_TYPEMOUSE);
-    RECT client{};
-    GetClientRect(aWindow, &client);
-    POINT at{(client.right - client.left) / 2, (client.bottom - client.top) / 2};
-    const bool frontAtStart = InFront(aWindow);
-    const ULONGLONG start = GetTickCount64();
+    Ended end;
+    end.play = aId;
+    end.events = aEvents.size();
+    end.frontAtStart = InFront(aWindow);
+    end.why = "done";
+    const ULONGLONG began = GetTickCount64();
+    ULONGLONG start = began; // moved on by the time spent waiting for the game to read
     std::vector<UINT> down;
     std::vector<int> buttons;
-    size_t done = 0;
+    auto send = [&](const Event& aE) {
+        if (Deliver(aWindow, aE, aE.kind == Event::Kind::Key ? keyboard : mouse))
+            end.posted += 1;
+    };
+    // Whether the play goes on; says why not.
+    auto goesOn = [&] {
+        if (g_stop.load())
+            end.why = "stopped";
+        else if (GetMode() == Mode::Interactive)
+            end.why = "the player opened F10";
+        else
+            return true;
+        return false;
+    };
+    bool going = true;
     for (const auto& e : aEvents)
     {
-        while (!g_stop.load())
+        while ((going = goesOn()))
         {
             const auto now = static_cast<int>(GetTickCount64() - start);
             if (now >= e.at)
                 break;
             Sleep(static_cast<DWORD>(std::min(e.at - now, 10)));
         }
-        if (g_stop.load())
+        // A game that reads nothing (it hangs, or loads) would lose what comes next: wait for it.
+        const ULONGLONG from = GetTickCount64();
+        while (going && g_waiting.load() >= MaxWaiting && (going = goesOn()))
+        {
+            if (GetTickCount64() - from > NotReadingMs)
+            {
+                end.why = "the game did not read the input for 10 s";
+                going = false;
+                break;
+            }
+            Sleep(5);
+        }
+        start += GetTickCount64() - from;
+        if (!going)
             break;
-        Deliver(aWindow, aRoute, aSink, e, keyboard, mouse, at);
+        send(e);
         if (e.kind == Event::Kind::Key)
-            e.down ? down.push_back(e.vk) : (void)down.erase(std::remove(down.begin(), down.end(), e.vk), down.end());
+        {
+            down.erase(std::remove(down.begin(), down.end(), e.vk), down.end());
+            if (e.down)
+                down.push_back(e.vk);
+        }
         if (e.kind == Event::Kind::Button)
-            e.down ? buttons.push_back(e.button)
-                   : (void)buttons.erase(std::remove(buttons.begin(), buttons.end(), e.button), buttons.end());
-        ++done;
+        {
+            buttons.erase(std::remove(buttons.begin(), buttons.end(), e.button), buttons.end());
+            if (e.down)
+                buttons.push_back(e.button);
+        }
+        ++end.done;
     }
-    // Stopped part way: let up what is still down.
+    // Ended part way: let up what is still down.
     for (UINT vk : down)
-        Deliver(aWindow, aRoute, aSink, Event{Event::Kind::Key, 0, vk, false}, keyboard, mouse, at);
+        send(Event{Event::Kind::Key, 0, vk, false});
     for (int b : buttons)
     {
         Event e{Event::Kind::Button};
         e.button = b;
-        Deliver(aWindow, aRoute, aSink, e, keyboard, mouse, at);
+        send(e);
     }
-    Log("Input spike: %s play %s after %llu ms, %zu of %zu events; the game was %s at the start and %s at the end; %s",
-        aRoute.c_str(), g_stop.load() ? "stopped" : "done", static_cast<unsigned long long>(GetTickCount64() - start),
-        done, aEvents.size(), frontAtStart ? "in front" : "NOT in front", InFront(aWindow) ? "in front" : "NOT in front",
-        CountsJson().c_str());
+    // The game's next frames read the last of it, so the count below is whole.
+    for (int i = 0; i < 100 && g_waiting.load() > 0; ++i)
+        Sleep(10);
+    end.ms = GetTickCount64() - began;
+    end.readByGame = g_readByGame.load();
+    end.frontAtEnd = InFront(aWindow);
+    Log("Input: play %u: %s after %llu ms, %zu of %zu events, %u of %u read by the game; the game was %s", aId, end.why,
+        static_cast<unsigned long long>(end.ms), end.done, end.events, end.readByGame, end.posted,
+        end.frontAtStart && end.frontAtEnd ? "in front" : end.frontAtStart || end.frontAtEnd ? "in front part of it" : "not in front");
+    {
+        std::scoped_lock lock(g_endedLock);
+        g_ended = end;
+    }
     g_playing = false;
 }
 
-std::string DevicesJson(HWND aWindow)
+std::string EndedJson()
 {
-    UINT count = 0;
-    GetRegisteredRawInputDevices(nullptr, &count, sizeof(RAWINPUTDEVICE));
-    std::vector<RAWINPUTDEVICE> list(count);
-    if (count && GetRegisteredRawInputDevices(list.data(), &count, sizeof(RAWINPUTDEVICE)) == UINT(-1))
-        count = 0;
-    std::string out = "{\"inFront\":" + std::string(InFront(aWindow) ? "true" : "false") + ",\"registered\":[";
-    for (UINT i = 0; i < count; ++i)
-    {
-        const auto& d = list[i];
-        std::string flags;
-        auto flag = [&](DWORD aBit, const char* aName) {
-            if (d.dwFlags & aBit)
-                flags += std::string(flags.empty() ? "" : ",") + "\"" + aName + "\"";
-        };
-        flag(RIDEV_NOLEGACY, "NOLEGACY");
-        flag(RIDEV_INPUTSINK, "INPUTSINK");
-        flag(RIDEV_EXINPUTSINK, "EXINPUTSINK");
-        flag(RIDEV_CAPTUREMOUSE, "CAPTUREMOUSE");
-        flag(RIDEV_NOHOTKEYS, "NOHOTKEYS");
-        flag(RIDEV_APPKEYS, "APPKEYS");
-        flag(RIDEV_DEVNOTIFY, "DEVNOTIFY");
-        const char* what = d.usUsagePage == 1 && d.usUsage == 6   ? "keyboard"
-                           : d.usUsagePage == 1 && d.usUsage == 2 ? "mouse"
-                           : d.usUsagePage == 1 && d.usUsage == 5 ? "gamepad"
-                           : d.usUsagePage == 1 && d.usUsage == 4 ? "joystick"
-                                                                  : "other";
-        char item[200];
-        std::snprintf(item, sizeof(item), "%s{\"what\":\"%s\",\"page\":%u,\"usage\":%u,\"toGameWindow\":%s,\"flags\":[",
-                      i ? "," : "", what, d.usUsagePage, d.usUsage, d.hwndTarget == aWindow ? "true" : "false");
-        out += item + flags + "]}";
-    }
-    return out + "]}";
+    std::scoped_lock lock(g_endedLock);
+    if (!g_ended.play)
+        return "null";
+    char text[320];
+    std::snprintf(text, sizeof(text),
+                  "{\"play\":%u,\"events\":%zu,\"done\":%zu,\"ms\":%llu,\"why\":\"%s\",\"posted\":%u,\"readByGame\":%u,"
+                  "\"inFront\":%s}",
+                  g_ended.play, g_ended.events, g_ended.done, static_cast<unsigned long long>(g_ended.ms), g_ended.why,
+                  g_ended.posted, g_ended.readByGame, g_ended.frontAtStart && g_ended.frontAtEnd ? "true" : "false");
+    return text;
 }
 } // namespace
 
@@ -444,43 +311,28 @@ bool IsInjectedRaw(LPARAM aHandle)
 
 bool IsInjectMethod(const std::string& aMethod)
 {
-    return aMethod == "input.devices" || aMethod == "input.inject" || aMethod == "input.state" ||
-           aMethod == "input.stop";
+    return aMethod == "input.play" || aMethod == "input.state" || aMethod == "input.stop";
 }
 
 std::string Inject(const std::string& aMethod, const json::Value& aParams, std::string& aError)
 {
-    const HWND window = InputWindow();
-    if (!window)
-    {
-        aError = "the game's window is not hooked yet";
-        return {};
-    }
-    if (aMethod == "input.devices")
-        return DevicesJson(window);
     if (aMethod == "input.stop")
     {
         const bool was = g_playing.load();
         g_stop = true;
         return std::string("{\"stopped\":") + (was ? "true" : "false") + "}";
     }
-    if (!Attach(aError))
-        return {};
     if (aMethod == "input.state")
     {
-        return "{\"playing\":" + std::string(g_playing.load() ? JsonString(g_playRoute) : "null") +
-               ",\"inFront\":" + (InFront(window) ? "true" : "false") + ",\"counts\":" + CountsJson() +
-               ",\"firstCallers\":{\"rawFake\":" + Rel(g_firstFakeCaller.load()) + ",\"rawReal\":" +
-               Rel(g_firstRealCaller.load()) + ",\"buffer\":" + Rel(g_firstBufferCaller.load()) + "}}";
+        const bool playing = g_playing.load();
+        return "{\"playing\":" + (playing ? std::to_string(g_playId) : std::string("null")) + ",\"last\":" + EndedJson() + "}";
     }
 
-    // input.inject
-    std::string route = "raw";
-    if (const auto* r = aParams.Get("route"); r && r->kind == json::Value::Kind::String)
-        route = r->text;
-    if (route != "raw" && route != "buffer" && route != "message")
+    // input.play
+    const HWND window = InputWindow();
+    if (!window)
     {
-        aError = "route must be \"raw\", \"buffer\" or \"message\"";
+        aError = "the game's window is not hooked yet";
         return {};
     }
     const auto* steps = aParams.Get("steps");
@@ -488,46 +340,45 @@ std::string Inject(const std::string& aMethod, const json::Value& aParams, std::
     if (!steps || !inject::Timeline(*steps, events, aError))
     {
         if (aError.empty())
-            aError = "input.inject needs steps";
+            aError = "input.play needs steps";
         return {};
     }
     if (GetMode() == Mode::Interactive)
     {
-        aError = "F10's interactive mode takes the keys: close it first";
+        aError = "F10's windows are open and take the keys";
         return {};
     }
+    if (!Attach(aError))
+        return {};
     bool expected = false;
     if (!g_playing.compare_exchange_strong(expected, true))
     {
-        aError = "another play is under way: wait for it or call input.stop";
+        aError = "another play is under way";
         return {};
     }
-    const auto* sink = aParams.Get("sink");
-    const bool asSink = sink && sink->kind == json::Value::Kind::Bool && sink->boolean;
     g_stop = false;
-    g_playRoute = route;
+    for (auto& u : g_unread)
+        u = false;
+    g_waiting = 0;
+    g_readByGame = 0;
+    g_playId += 1;
     const int ms = inject::Duration(events);
     const size_t n = events.size();
-    Log("Input spike: %s play of %zu events over %d ms%s; the game is %s", route.c_str(), n, ms,
-        asSink ? " (marked INPUTSINK)" : "", InFront(window) ? "in front" : "NOT in front");
-    std::thread(Play, window, route, asSink, std::move(events)).detach();
-    return "{\"route\":" + JsonString(route) + ",\"events\":" + std::to_string(n) + ",\"ms\":" + std::to_string(ms) +
-           ",\"inFront\":" + (InFront(window) ? "true" : "false") + "}";
+    const bool front = InFront(window);
+    Log("Input: play %u: %zu events over %d ms; the game is %s", g_playId, n, ms, front ? "in front" : "not in front");
+    std::thread(Play, window, g_playId, std::move(events)).detach();
+    return "{\"play\":" + std::to_string(g_playId) + ",\"events\":" + std::to_string(n) + ",\"ms\":" + std::to_string(ms) +
+           ",\"inFront\":" + (front ? "true" : "false") + "}";
 }
 
 void StopInject()
 {
     g_stop = true;
-    for (int i = 0; i < 50 && g_playing.load(); ++i)
+    for (int i = 0; i < 150 && g_playing.load(); ++i)
         Sleep(10);
     const auto* sdk = GetSdk();
-    if (!sdk || !sdk->hooking)
-        return;
-    if (g_dataOriginal)
+    if (sdk && sdk->hooking && g_dataOriginal)
         sdk->hooking->Detach(GetHandle(), g_dataAt);
-    if (g_bufferOriginal)
-        sdk->hooking->Detach(GetHandle(), g_bufferAt);
     g_dataOriginal = nullptr;
-    g_bufferOriginal = nullptr;
 }
 } // namespace rednode::overlay::detail

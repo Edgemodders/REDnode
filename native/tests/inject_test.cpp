@@ -1,4 +1,4 @@
-// Tests for the input spike's steps and records (src/overlay/inject.hpp, #57 step 3). No game needed.
+// Tests for the input steps and records (src/overlay/inject.hpp, #57 step 3). No game needed.
 //
 //   .\tools\build-native.ps1 builds and runs it.
 
@@ -103,20 +103,6 @@ int main()
     r = MakeRaw(wheel, device, size);
     Check(r.data.mouse.usButtonFlags == RI_MOUSE_WHEEL && static_cast<SHORT>(r.data.mouse.usButtonData) == -120,
           "the wheel's raw record");
-
-    Check(KeyLParam('W', true) == (1 | (0x11 << 16)), "W down: repeat 1, scan 0x11");
-    Check((KeyLParam(VK_RIGHT, false) >> 24 & 1) && (KeyLParam(VK_RIGHT, false) >> 30 & 3) == 3, "an arrow up: extended, up bits");
-
-    alignas(8) uint8_t buffer[256] = {};
-    RAWINPUT k1 = MakeRaw(key, device, size);
-    size_t used = AppendRecord(buffer, 0, sizeof(buffer), k1);
-    Check(used == size, "the first record at the start");
-    RAWINPUT m1 = MakeRaw(move, device, size);
-    const size_t used2 = AppendRecord(buffer, used, sizeof(buffer), m1);
-    Check(used2 == ((used + 7) & ~size_t(7)) + size, "the next record on an 8-byte boundary");
-    Check(UsedBytes(buffer, 2) == ((used2 + 7) & ~size_t(7)), "walking two records finds where they end");
-    Check(reinterpret_cast<RAWINPUT*>(buffer + ((used + 7) & ~size_t(7)))->data.mouse.lLastY == 7, "the second record reads back");
-    Check(AppendRecord(buffer, 240, sizeof(buffer), k1) == 0, "no room: not appended");
 
     std::printf("%s\n", g_failed ? "SOME FAILED" : "all passed");
     return g_failed ? 1 : 0;

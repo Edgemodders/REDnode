@@ -2615,6 +2615,11 @@ async function packageCallNow(id, method, params) {
   if (typeof method === 'string' && method.startsWith('stream.')) return streamCall(id, method, params);
   // #46: the weather. A package's hold is given back to the game's cycle when it stops.
   if (typeof method === 'string' && method.startsWith('weather.')) return weatherCall(id, method, params);
+  // #57 step 3: keys and the mouse played into the game are for the MCP tool game_input, which
+  // asks the player first; a package cannot play them.
+  if (typeof method === 'string' && /^input\.(play|state|stop|inject|devices)$/.test(method)) {
+    throw new Error('Input to the game is for assistants, through the game_input tool, which asks the player first');
+  }
   // #47: V in a package's workspot, given back when the package stops (actorGone).
   if (method === 'actor.note') return noteActor(id, params);
   // #67 (R67-1): a package's own window drawn as a picture on a surface in the world.
@@ -2794,8 +2799,10 @@ async function weatherCall(id, method, params) {
     const p = params ?? {};
     // The weather before REDnode's first hold, to come back to; a blend back under way keeps its own.
     if (!weatherHolder && !weatherBefore && !weatherRelease) {
+      // A REDnode hold with no holder here came with a save: the game's cycle owned that weather.
       const s = await bridgeCall('weather.state', {}).catch(() => null);
-      if (s?.state && !(s.held && s.source === 'REDnode')) weatherBefore = { state: s.state, held: !!s.held, source: s.source ?? null, priority: s.priority };
+      const held = !!s?.held && s.source !== 'REDnode';
+      if (s?.state) weatherBefore = { state: s.state, held, source: held ? s.source ?? null : null, priority: s.priority };
     }
     let result;
     try {
@@ -3012,6 +3019,11 @@ function weatherGone(id, why) {
 // when the save was made would stay held for good, so it goes back to the game's cycle.
 // A set just before the host hears of the world (the plugin knew first) is current, not the
 // save's: a package's call can reach the plugin before its ui-state event reaches the host.
+// The save's weather can come after V does (RN45, 2026-12-15: read once at V's arrival, the hold
+// was not there yet, and stayed), so it is looked at again for half a minute (0.99.0), until a
+// package sets the weather or V leaves the world.
+const WEATHER_LOOKS = [0, 1000, 2000, 4000, 8000, 15000, 30000]; // ms after V arrived
+let weatherLooks = 0; // the load whose looks are under way
 function weatherAfterLoad() {
   const at = Date.now();
   const current = () => weatherSetAt >= at - 2000;
@@ -3022,12 +3034,26 @@ function weatherAfterLoad() {
     clearTimeout(weatherRelease);
     weatherRelease = null;
   }
-  bridgeCall('weather.state', {})
-    .then((s) => {
-      if (!s?.held || s.source !== 'REDnode' || current()) return;
-      return bridgeCall('weather.reset', {}).then(() => log(`Weather: ${s.state} from a save held by REDnode, given back to the game's cycle`));
-    })
-    .catch(() => {});
+  const load = ++weatherLooks;
+  let failed = null;
+  const over = () => load !== weatherLooks || current() || weatherRelease;
+  const look = async (ms) => {
+    if (over() || !connected || (ms && !uiState.world)) return;
+    try {
+      const s = await bridgeCall('weather.state', {});
+      failed = null;
+      if (!s?.held || s.source !== 'REDnode' || over()) return;
+      await bridgeCall('weather.reset', {});
+      log(`Weather: ${s.state} from a save held by REDnode, given back to the game's cycle (${ms / 1000} s after V arrived)`);
+    } catch (err) {
+      failed = err.message;
+    }
+    if (failed && ms === WEATHER_LOOKS.at(-1)) log(`Weather: could not be read after the load: ${failed}`);
+  };
+  for (const ms of WEATHER_LOOKS) {
+    if (ms) setTimeout(look, ms, ms);
+    else look(0);
+  }
 }
 
 // Packages that defined quickhack functions (#42), so the host can release them when they stop.
@@ -5851,6 +5877,7 @@ function endTestSession(token, why) {
   if (!s) return false;
   clearTimeout(s.timer);
   testSessions.delete(token);
+  if (inputPlay?.token === token) bridgeCall('input.stop', {}).catch(() => {});
   log(`Test session: ${s.name}'s session ended (${why}) after ${Math.round((Date.now() - s.started) / 60000)} min and ${s.calls} call${s.calls === 1 ? '' : 's'}`);
   notifyLauncher();
   return true;
@@ -5920,6 +5947,53 @@ function testSessionCall(token, tool) {
   log(`Test session: ${s.name} ran ${tool}`);
   notifyLauncher();
   return s;
+}
+
+// #57 step 3: keys, mouse moves and clicks played into the game for an assistant (MCP game_input),
+// in front or not. The plugin plays them on a thread of its own (inject.cpp) and says how the play
+// ended; F10 opened, or the test session's end, ends it and lets every key up.
+let inputPlay = null; // { token } while one is under way
+async function playInput(ctx, who, { steps, closeOverlay }) {
+  if (inputPlay) throw new Error('Another play is under way: wait for its answer');
+  const own = (inputPlay = { token: ctx?.token ?? null });
+  const reopen = mode === 'interactive' && closeOverlay === true;
+  try {
+    if (mode === 'interactive' && !reopen) {
+      throw new Error("F10's windows are open and take the keys: ask the player to close them, or pass closeOverlay: true to close them for the play");
+    }
+    if (reopen) sendJson({ cmd: 'overlay.mode', mode: 'passive' });
+    const started = await bridgeCall('input.play', { steps });
+    log(`Input: ${who?.name ?? 'an assistant'} plays ${steps.length} step(s), ${started.events} event(s) over ${started.ms} ms`);
+    // The plugin ends a play by itself: its length, the waits for a game that reads nothing, a second to settle.
+    const until = Date.now() + started.ms + 30000;
+    await new Promise((r) => setTimeout(r, started.ms));
+    let last = null;
+    let trouble = null;
+    while (!last && Date.now() < until) {
+      const s = await bridgeCall('input.state', {}).catch((err) => void (trouble = err.message));
+      if (s && s.playing !== started.play && s.last?.play === started.play) last = s.last;
+      else if (!connected) throw new Error('The game went away during the play');
+      else await new Promise((r) => setTimeout(r, 100));
+    }
+    if (!last) {
+      bridgeCall('input.stop', {}).catch(() => {});
+      throw new Error(`The play did not end in time${trouble ? ` (${trouble})` : ''}: stopped`);
+    }
+    const complete = last.why === 'done';
+    const unread = last.posted - last.readByGame;
+    return {
+      played: complete,
+      ...(complete ? {} : { why: last.why }),
+      events: last.events,
+      done: last.done,
+      ms: last.ms,
+      inFront: last.inFront,
+      ...(unread > 0 ? { note: `The game did not read ${unread} of ${last.posted} events: it was loading, or not taking input` } : {}),
+    };
+  } finally {
+    if (inputPlay === own) inputPlay = null;
+    if (reopen && connected && mode !== 'interactive') sendJson({ cmd: 'overlay.mode', mode: 'interactive' });
+  }
 }
 
 // A recent call for the Tools Manager, marked as a test session's.
@@ -6929,6 +7003,7 @@ function mcpHost() {
       call: testSessionCall,
       note: noteTestCall,
     },
+    playInput,
     logs: () => mods.recentLog(),
     apps: () =>
       packageList().map((a) => ({

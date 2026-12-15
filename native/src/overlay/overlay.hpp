@@ -351,9 +351,9 @@ bool IsWorldNodesMethod(const std::string& aMethod);
 std::string WorldNodes(const std::string& aMethod, const json::Value& aParams, std::string& aError);
 void UpdateWorldNodes(); // game thread, each frame: hides again a hidden node that streamed in
 void StopWorldNodes();
-// inject.cpp: input to the game, the #57 step 3 spike: input.devices, input.inject, input.state,
-// input.stop on the game thread. IsInjectedRaw: a WM_INPUT the spike posted, which the overlay's
-// window procedure passes on to the game untouched.
+// inject.cpp: keys, mouse moves and clicks played into the game (#57 step 3): input.play,
+// input.state, input.stop on the game thread. IsInjectedRaw: a WM_INPUT a play posted, which the
+// overlay's window procedure passes on to the game untouched.
 bool IsInjectMethod(const std::string& aMethod);
 std::string Inject(const std::string& aMethod, const json::Value& aParams, std::string& aError);
 bool IsInjectedRaw(LPARAM aHandle);

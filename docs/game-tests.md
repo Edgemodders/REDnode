@@ -323,3 +323,32 @@ REDnode 0.92.1 (which carries 0.89.0's spike) beside the owner's 2.51 fork frame
 | 10 | Counts as above; the game's own raw reads rose to 1,305 by the end |
 
 **What it decides for #57 step 3:** raw input posted to the game's window is the route, and it works with the game in the background, so an assistant's input does not need the game in front. The buffer and message routes can go.
+
+### Step 3: built (REDnode 0.99.0, 2026-12-15)
+
+| Part | What it does |
+|---|---|
+| MCP `game_input { steps, closeOverlay? }` | Asks the player before every call, or runs through `test_call` in a test session. Checks each step, plays them, and answers when the play has ended: `played`, or `why` not, how many events went in, the time, and a note when the game did not read some. The assistant then looks with `game_image`, `game_state` or `api_read` |
+| The plugin (`native/src/overlay/inject.cpp`) | Raw input only: `input.play`, `input.state`, `input.stop`. The buffer and message routes are gone, and with them the hook on `GetRawInputBuffer`. At most 64 records wait unread: a game that stops reading (a load, a hang) holds the play up rather than losing keys, and 10 s of it ends the play. Every key and button still down is let up at the end, however it ends |
+| What stops a play | F10 opened, the test session's end (its time, the launcher's **End**, a Revoke, the assistant itself), the game going away |
+| With F10's windows open | Refused, unless `closeOverlay: true`: they close for the play and open again after it |
+| Packages | Refused in the host (`packageCallNow`): 0.97.0 and 0.98.1 let any package call the spike's `input.*` methods unasked. The Input spike app is gone |
+
+Known limits: a menu's cursor moves by relative steps, so an assistant finds its place with `game_image`; keys do what the player's own bindings say; a controller is not played.
+
+### Step 3 test
+
+REDnode 0.99.0, deployed through EDGEdeck. Claude drives it over MCP; the player only allows the session and, in step 6, opens F10. Start with the game at its main menu or in a save.
+
+| # | Who | Do | Should see |
+|---|---|---|---|
+| 1 | Claude | `test_call` with `game_input`, before any session | Refused: no test session. V does not move |
+| 2 | Player | Allow the session Claude asks for | The launcher's red TEST line |
+| 3 | Claude | Loads a save (`game_load`), reads V's place, plays W for 2 s, reads it again | V walked some metres forward; `played: true`, every event read |
+| 4 | Claude | Turns the view with the mouse, jumps, opens the map and closes it, opens the pause menu and closes it, with a `game_image` after each | Each shows in the picture |
+| 5 | Claude, the player in another window | Plays W for 2 s while the game is not in front | V walked; `inFront: false` |
+| 6 | Player | Claude plays W for 20 s: open F10 while V walks | V stops at once. Claude's answer says the player opened F10 |
+| 7 | Claude | With F10 still open: `game_input` without, then with `closeOverlay` | Refused; then the windows close, V walks, and they come back |
+| 8 | Player | Claude plays W for 20 s: press **End** on the launcher's TEST line (F10 first), or let Claude end it | The play is over and `test_call` is refused |
+
+The weather follow-up runs in the same sitting (docs/world.md, "A weather hold carried in a save: test (0.99.0)").

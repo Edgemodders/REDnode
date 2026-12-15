@@ -1,9 +1,8 @@
 #pragma once
 
-// Input to the game, the #57 step 3 spike (docs/game-tests.md, "Step 3: input"): the steps a
-// caller sends (keys held, waits, mouse moves, clicks, the wheel) turned into a timeline of
-// events, and each event as Windows' raw input record or legacy window message. No game and no
-// RED4ext here, so tests/inject_test.cpp runs it alone.
+// Input to the game (#57 step 3, docs/game-tests.md, "Step 3"): the steps a caller sends (keys
+// held, waits, mouse moves, clicks, the wheel) turned into a timeline of events, and each event as
+// Windows' raw input record. No game and no RED4ext here, so tests/inject_test.cpp runs it alone.
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -374,44 +373,5 @@ inline RAWINPUT MakeRaw(const Event& aE, HANDLE aDevice, UINT& aSize)
     }
     r.header.dwSize = aSize;
     return r;
-}
-
-// A key's legacy message lParam: repeat 1, the scan code, the extended bit, and for an up the
-// previous-state and transition bits.
-inline LPARAM KeyLParam(UINT aVk, bool aDown)
-{
-    const UINT scan = MapVirtualKeyW(aVk, MAPVK_VK_TO_VSC);
-    LPARAM l = 1 | (static_cast<LPARAM>(scan & 0xFF) << 16);
-    if (Extended(aVk))
-        l |= LPARAM(1) << 24;
-    if (!aDown)
-        l |= (LPARAM(1) << 30) | (LPARAM(1) << 31);
-    return l;
-}
-
-// Appends a record to a GetRawInputBuffer buffer that holds aUsed bytes of records (each starting
-// at the 8-byte boundary Windows' NEXTRAWINPUTBLOCK gives on 64-bit). Answers the bytes used
-// after it, or 0 when it does not fit in aCapacity.
-inline size_t AppendRecord(uint8_t* aBuffer, size_t aUsed, size_t aCapacity, const RAWINPUT& aRecord)
-{
-    const size_t start = (aUsed + 7) & ~size_t(7);
-    const size_t size = aRecord.header.dwSize;
-    if (start + size > aCapacity)
-        return 0;
-    std::memcpy(aBuffer + start, &aRecord, size);
-    return start + size;
-}
-
-// The bytes the first aCount records in a GetRawInputBuffer buffer use, walked as
-// NEXTRAWINPUTBLOCK walks them.
-inline size_t UsedBytes(const uint8_t* aBuffer, UINT aCount)
-{
-    size_t at = 0;
-    for (UINT i = 0; i < aCount; ++i)
-    {
-        const auto* r = reinterpret_cast<const RAWINPUT*>(aBuffer + at);
-        at = ((at + r->header.dwSize) + 7) & ~size_t(7);
-    }
-    return at;
 }
 } // namespace rednode::overlay::inject

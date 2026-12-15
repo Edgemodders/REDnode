@@ -12,6 +12,18 @@ How to keep it:
 
 ## Unreleased
 
+### New
+
+- **Assistants can press keys and move the mouse in your game** (#57: https://github.com/Edgemodders/REDnode/issues/57): the MCP tool `game_input` plays keys, mouse moves, clicks and the wheel into the game, as your own keyboard and mouse would, whether the game is in front or not. It asks you before every call; in a test session you allowed, `test_call` runs it without asking each time. Open F10, or end the test session, and it stops at once with every key let up. With `game_load` and `game_image`, an assistant such as Claude Code can run a whole test by itself.
+
+### Changed
+
+- The experimental bridge methods of 0.97.0's input spike (`input.devices`, `input.inject`, `input.state`, `input.stop`) are gone for mods, and so is the Input spike sample: only `game_input` plays input into the game, so no mod can do it without you knowing.
+
+### Fixed
+
+- A weather that REDnode held when you saved no longer stays stuck after loading that save: the game can bring the save's weather a little after V arrives, so REDnode looks for half a minute after each load, not once. And when a mod sets the weather over such a leftover, giving it back blends back to the weather you had, instead of only letting go.
+
 ## 0.98.1 (2026-12-15)
 
 <!-- nexus
