@@ -2514,6 +2514,30 @@ Before: copy the app into the game's apps folder (Claude does it with your OK). 
 
 Claude reads the log after (`rednode-mods.log`, lines starting `[workspot-spike]`), compares what the bones measured with what you saw, and proposes the call for EDGEdirector from it.
 
+### Workspot spike: results (2026-12-15)
+
+Run by the owner on the dev PC (REDnode 0.98.1 through EDGEdeck, Workspot spike 0.1.0, game 2.51), all 5 steps. The owner left the Looks to Claude, who checked the two that a picture can settle with MCP `game_image` while placing the same person with `world_spawn` and `world_animate`. The bones were read about every 170 ms; a full read takes 170 to 340 ms on the game thread, which is why the frame rate dipped while the spike measured.
+
+**The T pose (#46c):**
+
+| Variant | First play of a new person | Jumps (crossed, worried, stand) | Second play, same person |
+|---|---|---|---|
+| base (enter blend 0.5 s, the template's) | T pose 1.18 to 1.35 s | none; settled in 2.1 to 2.9 s | none |
+| enter0 (enter blend 0) | T pose 0.71 to 1.39 s | none | none |
+| **enter15 (enter blend 1.5 s)** | **none**; settled by 3.8 s | none | none |
+| entryanim (the template's entry clip kept) | T pose 1.25 to 1.43 s | none | none |
+| blend0 (blend 0 at a jump) | T pose 1.07 to 1.22 s | none; worried and stand settled in 0.6 s | none |
+
+- The T pose comes only at a new person's first play, never at a jump or a second play. Screenshots agree: a person with the `freeze` variant (enter blend 0.5) stood in the rig's bind pose about a second after Play; a person with `enter15`, shot at the same moment, stood normally and stayed so.
+- The lead from the static reading was wrong: the template's entry clip (`workEntryAnim`) does not remove it.
+- `inertializationDurationEnter` 1.5 s hides it (blending in from the spawn pose over it), at the cost of a slower start. Blend time 0 makes jumps land three to four times faster.
+
+**A hold mid-clip (#68):** `SetIndividualTimeDilation` on a person in a workspot reads back as set (0, 0.001, 0.05 at 100 and 500 ms; EDGEdirector had seen 1), but **holds nothing**: the body kept moving through all five holds, with or without a long duration or ignoring the global dilation (the speeds only follow the idle's own small motion). Time dilation is not the way to pause a workspot clip.
+
+**Freeze at the last frame:** `frezeAtTheLastFrame_UseWithCaution` on the tree **does not hold** the last pose: a person with the `freeze` variant (one clip, crossed arms, `loop: false`) stood with arms crossed while it played and with arms down about 25 s later (screenshots). The meter could not time it: `GetAnimationDuration` answered -1 for a spawned person's clip (on V it works, RN44). `world.writeWorkspot`'s `freeze` option (0.98.1, experimental) is documented as not holding.
+
+**What it proposes for EDGEdirector** (not built): an enter blend on `world.writeWorkspot` (`inertializationDurationEnter`, perhaps 1.5 s by default) for the T pose; a jump blend (`autoTransitionBlendTime` and each clip's `blendOutTime`) for faster or softer jumps; and for #68 another route than time dilation, first the tree's own pause entry (`workPauseClip`, with timeMin and timeMax, found in the static reading).
+
 ## V held while acting (#70; 0.98.0)
 
 Asked for by REDcode for the EDGEanim pack and the phone scene (EDGEmobile's Chooms), built in REDnode 0.98.0 on 2026-12-14 at the owner's word.

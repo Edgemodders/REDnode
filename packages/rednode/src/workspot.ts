@@ -42,10 +42,11 @@ export interface WriteWorkspotOptions {
   /** Swap the package's workspots into the running game once written (the default). `false` only writes and packs. */
   swap?: boolean;
   /**
-   * Experimental (#68, #70): a clip played once (`loop: false`) holds its last frame at its end
-   * instead of going on (the game's `frezeAtTheLastFrame_UseWithCaution`, for the whole
-   * workspot), so a scene can end on a pose and {@link world.stopWorkspot} with `atEnd` lets the
-   * person go from it. Unverified until the Workspot spike's freeze round.
+   * Experimental (#68): sets the game's `frezeAtTheLastFrame_UseWithCaution` on the whole
+   * workspot, meant to keep a clip played once (`loop: false`) on its last frame. **It did not**
+   * in the Workspot spike's check on game 2.51 (2026-12-15): a spawned person dropped out of the
+   * pose at the clip's end with it on, as without it. Kept to try with other settings; don't
+   * count on it to end a scene on a pose.
    */
   freeze?: boolean;
 }

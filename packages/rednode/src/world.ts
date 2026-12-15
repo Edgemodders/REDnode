@@ -569,8 +569,8 @@ export interface StopWorkspotOptions {
    * pose. REDnode knows the clip from the last {@link world.jumpWorkspot} to a clip by name (or the
    * workspot's first clip) and reads its length from V's animation controller; when it cannot,
    * the call throws rather than stop early. A clip of a written workspot that loops is stopped at
-   * the end of the loop V is in; a clip jumped to by its animation name is taken to play once. A clip written with `loop: false` in a workspot
-   * written with `freeze: true` holds its last frame, so the stop cannot catch it starting again.
+   * the end of the loop V is in; a clip jumped to by its animation name is taken to play once. It passed in
+   * game on 2.51 (2026-12-15) for a clip written with `loop: false` and for a looping one.
    * Experimental: unverified until the EDGEanim pack's X6 test.
    */
   atEnd?: boolean;
