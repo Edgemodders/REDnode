@@ -2134,6 +2134,22 @@ Claude drives it over MCP in the same test session as `game_input`'s test (docs/
 | 2 | `game_load` that save | Within 30 s the host log says "from a save held by REDnode, given back to the game's cycle", with the seconds after V arrived |
 | 3 | `world_weather` 35 s after V arrived | `held: false` |
 
+## An environment of a mod's own (#71): the static reading
+
+Asked for by EDGEfab (its Shadow Box) and EDGEspace on 2026-12-15: apply an `.envparam` of a mod's own to the whole world while a package runs, and take it off again. No script call does it; the game does it with the quest node `questPlayEnv_NodeType`, the sibling of the weather node. Read in 2.51's exe the same night (helpers in this session's scratchpad `g251/`: `strref.py`, `envvt.py`, `dis.sh`; no game code committed). **Nothing is built or tried.**
+
+| Part | What it is (2.51) |
+|---|---|
+| The node | `enable` at +0x30, `envParams` (a resource reference) +0x38, `blendTime` +0x50. Its run function is slot 0x108 of its vtable, `+0x2c67180`, as the weather node's is |
+| The run | Waits for the file, checks that it is a `worldEnvironmentAreaParameters`, and takes its `renderAreaSettings` (+0x40 in the resource). Then it fills a small request: priority 7, the blend time, the settings' address, two fixed fields (2 and 1) |
+| On | `+0xea7fd0` (the environment system's +0x48, a handle to keep alive, the request). Finds an entry with the same settings in that priority's list, or adds one (0x40 bytes each, eight lists), under the system's own lock. The entry holds a strong handle to its owner: in the node's case the node itself, whose reference keeps the file loaded |
+| Off | `+0xea66f0` (the environment system, the request). Finds the entries with the same settings in that priority's list; a blend time near 0 removes them at once, a longer one fades them out |
+| The system | `worldRuntimeSystemEnvironment`. The weather system keeps it at +0x60, the object REDnode's weather calls already read the states through, so the way there is known and can be checked by class. The weather hands its own settings to the same two functions, at the priority of the weather's setter (0 for the game's own cycle) |
+
+**What a build needs:** load the file by its depot path and hold it (REDnode has no call that loads a resource yet), find the two functions from the node's own code as `weather.hpp` does, and one holder at a time in the host, given back when the package stops, as the weather. No hook is needed.
+
+**What only a run can say:** whether priority 7 from outside a quest wins over the weather and the place's own areas; whether a change takes effect while `TimeSystem.SetPausedState(true)` holds the game (the lists change at once, but the blend and the drawing may wait for the world's tick); whether a file swapped in with `archives.reload` is read afresh; and what a load leaves behind (the system likely goes with the world).
+
 ## World node registry (#24)
 
 Asked for by EDGEbuilder in [#24](https://github.com/Edgemodders/REDnode/issues/24) for its world inspector: hover or click anything the game placed and see what it is and which sector and node it comes from, outline it, hide it for the session, list what is streamed in near the camera, and have the world stream around EDGEbuilder's camera. Entities are covered by `world.near` and `world.files`; static nodes (most buildings, street furniture, decals, lights, foliage) are not: nothing in the game API names the node a click hit, and on 2.5 a sector keeps a node's path only as a hash. RED Hot Tools solves it with hooks on sector loading and node-instance setup (its `WorldNodeRegistry`, MIT) but has no 2.5 build.
