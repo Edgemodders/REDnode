@@ -1,14 +1,14 @@
 {
   "id": "workspot-spike",
   "name": "Workspot spike (#46c, #68)",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Edgemodders",
   "description": "#46c and #68's spike for EDGEdirector: writes variants of a workspot (with world.writeWorkspot, then changes their blend, entry and freeze settings through REDbridge), plays them on spawned people and measures from their bones when a T pose shows, how long a jump's blend takes, and whether a person holds still and goes on again under the game's time dilation. Asks for the bridge and archives permissions.",
   "main": "mod.mjs",
   "open": false,
   "permissions": ["bridge", "archives"],
   "requires": {
-    "rednode": ">=0.97.0",
+    "rednode": ">=0.100.0",
     "codeware": ">=1.14",
     "redbridge": ">=0.12.0"
   }

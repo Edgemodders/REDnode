@@ -28,6 +28,12 @@ export interface WorkspotClip {
   name?: string;
   /** Loop the clip until a jump (the default). `false` plays it once, then the next clip in the list follows. */
   loop?: boolean;
+  /**
+   * The blend into this clip, in seconds (#46c), in place of the workspot's
+   * {@link WriteWorkspotOptions.jumpBlend}. 0 to 10; 0 is as close to a cut as the game goes
+   * (a person settles in the new clip about 0.6 s after the jump). Experimental.
+   */
+  blend?: number;
 }
 
 /** What {@link world.writeWorkspot} takes. */
@@ -41,6 +47,18 @@ export interface WriteWorkspotOptions {
   rig?: string;
   /** Swap the package's workspots into the running game once written (the default). `false` only writes and packs. */
   swap?: boolean;
+  /**
+   * The blend from the person's own standing into the workspot when it starts, in seconds
+   * (#46c), 0 to 10. Default: the template's, 0.5. With 1.5, the T pose a new person shows at a
+   * workspot's first play is hidden, and the person takes longer to settle (about 3.8 s in the
+   * Workspot spike on game 2.51).
+   */
+  enterBlend?: number;
+  /**
+   * The blend into a clip at a jump or when the clip before it ends, in seconds (#46c), 0 to 10,
+   * for every clip with no `blend` of its own. Default 0.5.
+   */
+  jumpBlend?: number;
   /**
    * Experimental (#68): sets the game's `frezeAtTheLastFrame_UseWithCaution` on the whole
    * workspot, meant to keep a clip played once (`loop: false`) on its last frame. **It did not**
@@ -113,6 +131,12 @@ export async function writeWorkspot(name: string, options: WriteWorkspotOptions)
     if (names.has(n)) throw new Error(`world.writeWorkspot: two clips are named "${n}"; give each a name`);
     names.add(n);
   }
+  const seconds = (v: unknown, what: string) => {
+    if (v !== undefined && !(typeof v === "number" && v >= 0 && v <= 10)) throw new Error(`world.writeWorkspot: ${what} is 0 to 10 seconds`);
+  };
+  seconds(options.enterBlend, "enterBlend");
+  seconds(options.jumpBlend, "jumpBlend");
+  for (const c of clips) seconds(c.blend, `the blend of "${c.name ?? c.anim}"`);
   const bridge = await kernel.bridge();
   if (!template) {
     await bridge.call("archive.extract", { path: TEMPLATE, outFile: `${folders().work}\\template.workspot` });
@@ -134,13 +158,15 @@ export async function writeWorkspot(name: string, options: WriteWorkspotOptions)
         $type: "workSequence", category: "Any", disableAutoTransition: 0, flags: 0,
         id: { $type: "workWorkEntryId", id: seq },
         idleAnim: cname(c.anim), loopInfinitely: c.loop === false ? 0 : 1, previousLoopInfinitely: 0,
-        list: [{ HandleId: String(++handle), Data: { $type: "workAnimClip", animName: cname(c.anim), blendOutTime: 0.5, flags: 2, id: { $type: "workWorkEntryId", id: clip } } }],
+        list: [{ HandleId: String(++handle), Data: { $type: "workAnimClip", animName: cname(c.anim), blendOutTime: c.blend ?? options.jumpBlend ?? 0.5, flags: 2, id: { $type: "workWorkEntryId", id: clip } } }],
       },
     };
   });
   const root = tree.rootEntry.Data;
   root.list = [...sequences, ...root.list.filter((e: any) => e.Data.$type === "workFastExit")];
   tree.idCounter = next + 1;
+  if (options.enterBlend !== undefined) tree.inertializationDurationEnter = options.enterBlend;
+  if (options.jumpBlend !== undefined) tree.autoTransitionBlendTime = options.jumpBlend;
   if (options.freeze) tree.frezeAtTheLastFrame_UseWithCaution = 1;
   const rig = options.rig ?? MALE_RIG;
   const sets = [...new Set(clips.map((c) => c.set))];

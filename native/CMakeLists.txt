@@ -61,6 +61,7 @@ add_library(REDnode SHARED
   src/overlay/gamepad.cpp
   src/overlay/worldnodes.cpp
   src/overlay/weather.cpp
+  src/overlay/workspot.cpp
   src/overlay/bones.cpp
   src/overlay/inject.cpp
 )
@@ -153,6 +154,9 @@ target_compile_options(REDnode_surface_tests PRIVATE /W4 /utf-8)
 
 add_executable(REDnode_weather_tests tests/weather_test.cpp)
 target_compile_options(REDnode_weather_tests PRIVATE /W4 /utf-8)
+
+add_executable(REDnode_workspot_tests tests/workspot_test.cpp)
+target_compile_options(REDnode_workspot_tests PRIVATE /W4 /utf-8)
 
 add_executable(REDnode_bones_tests tests/bones_test.cpp)
 target_compile_definitions(REDnode_bones_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

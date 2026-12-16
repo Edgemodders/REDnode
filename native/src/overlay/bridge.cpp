@@ -213,7 +213,7 @@ std::string Handle(const std::string& aJson, uint64_t aFrame)
         return AudioEvent(id, aJson, true);
     if (IsReflectMethod(method) || IsAudioMethod(method) || IsFaultsMethod(method) || IsOpusMethod(method) ||
         IsTraceMethod(method) || IsInkMethod(method) || IsInkReadMethod(method) || IsWorldNodesMethod(method) ||
-        IsWeatherMethod(method) || IsInjectMethod(method))
+        IsWeatherMethod(method) || IsWorkspotMethod(method) || IsInjectMethod(method))
     {
         json::Value request;
         std::string error;
@@ -230,6 +230,7 @@ std::string Handle(const std::string& aJson, uint64_t aFrame)
                              : IsInkReadMethod(method) ? InkRead(method, given, error)
                              : IsWorldNodesMethod(method) ? WorldNodes(method, given, error)
                              : IsWeatherMethod(method) ? Weather(method, given, error)
+                             : IsWorkspotMethod(method) ? Workspot(method, given, error)
                              : IsInjectMethod(method) ? Inject(method, given, error)
                                                       : Reflect(method, given, error);
         if (!error.empty())

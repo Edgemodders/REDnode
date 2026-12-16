@@ -45,7 +45,7 @@ let bones = null; // { list, lh, rh }
 let busy = '';
 let stop = false;
 
-const status = ui.text('Press 1, Write the variants. Then a round.', { tone: 'dim' });
+const status = ui.text('Press 1, Write the variants, then a round. Round 5 writes its own.', { tone: 'dim' });
 const log = ui.list({ keep: 1200 });
 function say(text) {
   log.push(`${new Date().toLocaleTimeString()}  ${text}`);
@@ -360,6 +360,112 @@ const freezeRound = () =>
     return 'say whether the second one held the arms-crossed pose at the end, and the first did not';
   });
 
+// ---- 5. Pause and seek (#68, REDnode 0.100.0) ---------------------------------------
+// The game's own workspot pause and a jump's start time, with world.writeWorkspot's blends. The
+// pose is the hands, head and spine in the person's own space; two poses are the same when no
+// bone is more than SAME_M apart.
+
+const SAME_M = 0.03;
+const LIVE = 'worried'; // the quest clip: the one that moves most
+const SEEK = [1.5, 4];
+const poseGap = (a, b) => (a && b ? Math.max(...bones.list.map((n) => dist(a[n], b[n]) || 0)) : NaN);
+const cm = (m) => `${(m * 100).toFixed(1)} cm`;
+
+const pauseRound = () =>
+  step('5. Pause and seek round', async () => {
+    const ws = await world.writeWorkspot('r68_hold', {
+      enterBlend: 1.5,
+      jumpBlend: 0.5,
+      clips: CLIPS.map((c) => ({ ...c, blend: c.name === 'crossed' ? 1.5 : 0 })),
+    });
+    written.hold = ws.path;
+    say(`  written: enterBlend 1.5, crossed blends in over 1.5 s, the others over 0`);
+    let id = await spawnIn('hold');
+    let right = 0;
+    let asked = 0;
+    const want = (ok, text) => {
+      asked += 1;
+      if (ok) right += 1;
+      say(`  ${ok ? 'YES' : 'NO '} ${text}`);
+    };
+    try {
+      id = await play(id, 'play (a new person, enterBlend 1.5)');
+      checkStop();
+
+      // Hold in the middle of a clip, and on from there.
+      await world.jumpWorkspot(id, LIVE);
+      await wait(2500);
+      const base = median((await meter(id, 1500)).map((s) => s.speed));
+      if (base <= 0) throw new Error('the person does not move at all: nothing to hold');
+      let from = performance.now();
+      let m = meter(id, 2500, from);
+      const ok = await world.pauseWorkspot(id);
+      const s = await m;
+      const still = s.findIndex((_, i) => s.slice(i).every((x) => x.speed < base * 0.02));
+      const p1 = await read(id);
+      want(ok && still >= 0, `held: ${still < 0 ? `still moving at ${((median(s.slice(-8).map((x) => x.speed)) / base) * 100).toFixed(1)}% of before` : `still from ${s[still].t.toFixed(0)} ms`}`);
+      await wait(3000);
+      const p2 = await read(id);
+      want(poseGap(p1, p2) < 0.002, `the same pose 3 s later (${cm(poseGap(p1, p2))} apart)`);
+      checkStop();
+      from = performance.now();
+      const on = world.pauseWorkspot(id, false);
+      const first = await read(id);
+      m = meter(id, 2500, from);
+      await on;
+      const after = await m;
+      const go = after.find((x) => x.speed > base * 0.3);
+      want(!!go && poseGap(p2, first) < SAME_M, `going on from the same pose: ${go ? `moving from ${go.t.toFixed(0)} ms` : 'NOT moving in 2.5 s'}, ${cm(poseGap(p2, first))} from the held pose at the first read`);
+      checkStop();
+
+      // A moment in the clip, held: twice the same one, and another.
+      const hold = async (at) => {
+        await world.jumpWorkspot(id, LIVE, { at, pause: true });
+        await wait(1500);
+        return read(id);
+      };
+      const a = await hold(SEEK[0]);
+      const b = await hold(SEEK[1]);
+      const a2 = await hold(SEEK[0]);
+      want(poseGap(a, a2) < SAME_M, `held at ${SEEK[0]} s twice: ${cm(poseGap(a, a2))} apart`);
+      want(poseGap(a, b) > poseGap(a, a2), `held at ${SEEK[0]} s and ${SEEK[1]} s: ${cm(poseGap(a, b))} apart (another pose)`);
+      checkStop();
+
+      // Does a clip's own time run from the jump? Played from 0 and held 1.5 s later.
+      await world.jumpWorkspot(id, LIVE);
+      const at0 = performance.now();
+      await wait(SEEK[0] * 1000);
+      await world.pauseWorkspot(id);
+      const late = performance.now() - at0;
+      await wait(500);
+      const c = await read(id);
+      want(poseGap(a, c) < SAME_M, `played from 0 and held ${late.toFixed(0)} ms after the jump: ${cm(poseGap(a, c))} from the pose at ${SEEK[0]} s, ${cm(poseGap(b, c))} from the one at ${SEEK[1]} s`);
+      await world.pauseWorkspot(id, false);
+      checkStop();
+
+      // A blend per clip: from the same clip into crossed (1.5 s) and into stand (0).
+      await wait(1000);
+      await jump(id, 'crossed', 'jump to crossed (blend 1.5)');
+      await jump(id, LIVE, `jump to ${LIVE} (blend 0)`);
+      await jump(id, 'stand', 'jump to stand (blend 0)');
+      await jump(id, 'crossed', 'jump to crossed again (blend 1.5)');
+      checkStop();
+
+      // Stopped while held: the person must leave the workspot.
+      await world.jumpWorkspot(id, LIVE);
+      await wait(1000);
+      await world.pauseWorkspot(id);
+      await wait(500);
+      await world.stopWorkspot(id);
+      for (let i = 0; i < 40 && (await world.workspotState(id)).inWorkspot; i++) await wait(100);
+      want(!(await world.workspotState(id)).inWorkspot, 'stopped while held: out of the workspot');
+      await wait(1500);
+    } finally {
+      await world.remove(id).catch(() => false);
+    }
+    return `${right} of ${asked} as wanted`;
+  });
+
 // ---- the window -------------------------------------------------------------------
 
 const removeAll = () =>
@@ -375,7 +481,7 @@ ui.window({
   x: 40,
   y: 60,
   width: 620,
-  height: 820,
+  height: 900,
   closable: true,
   children: [
     status,
@@ -388,6 +494,8 @@ ui.window({
     ui.row(ui.button('Hold round', holdRound)),
     ui.heading('4. Hold the last pose (#68)'),
     ui.row(ui.button('Freeze round', freezeRound)),
+    ui.heading('5. Pause, go on, a moment in a clip (#68)'),
+    ui.row(ui.button('Pause and seek round', pauseRound)),
     ui.row(ui.button('Stop the round', () => {
       stop = true;
       say('stopping after the current part…');
@@ -395,4 +503,4 @@ ui.window({
     log,
   ],
 });
-say('Workspot spike ready. Load a save, stand in an open space, then press Write the variants.');
+say('Workspot spike ready. Load a save, stand in an open space, then press a round (2 to 4 need Write the variants first).');

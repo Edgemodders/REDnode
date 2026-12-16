@@ -2982,6 +2982,12 @@ async function giveActorBack(id, why) {
     const ws = await call('rtti.call', { class: 'GameInstance', fn: 'GetWorkspotSystem', args: [{}] });
     const on = (fn, args) => call('rtti.call', { self: { $ref: ws.$ref }, fn, args });
     if ((await on('IsActorInWorkspot', [me]).catch(() => false)) === true) {
+      // #68: held with world.pauseWorkspot, V would not leave; nothing when V is not held.
+      const vid = await call('rtti.call', { self: me, fn: 'GetEntityID', args: [] }).catch(() => null);
+      if (vid?.hash) {
+        await bridgeCall('workspot.signal', { id: String(vid.hash), pause: false }).catch(() => {});
+        await new Promise((r) => setTimeout(r, 100));
+      }
       await on('SendFastExitSignal', [me, { X: 0, Y: 0, Z: 0 }, false, true, false, false]).catch(() => {});
       for (const until = Date.now() + 2000; Date.now() < until; ) {
         await new Promise((r) => setTimeout(r, 100));

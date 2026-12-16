@@ -362,6 +362,10 @@ void StopInject();
 // quest node questPlayEnv_SetWeather does.
 bool IsWeatherMethod(const std::string& aMethod);
 std::string Weather(const std::string& aMethod, const json::Value& aParams, std::string& aError);
+// workspot.cpp: workspot.signal (#68), on the game thread: hold a person in the middle of a clip,
+// let them go on, and jump to a moment inside an entry.
+bool IsWorkspotMethod(const std::string& aMethod);
+std::string Workspot(const std::string& aMethod, const json::Value& aParams, std::string& aError);
 std::string Ink(const std::string& aMethod, const json::Value& aParams, std::string& aError);
 void UpdateInk(uint64_t aFrame); // game thread, each frame: builds again what the game removed
 void InkHostGone();             // any thread: the host left, and its packages' widgets go with it

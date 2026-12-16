@@ -15,6 +15,9 @@ How to keep it:
 ### New
 
 - **Assistants can press keys and move the mouse in your game** (#57: https://github.com/Edgemodders/REDnode/issues/57): the MCP tool `game_input` plays keys, mouse moves, clicks and the wheel into the game, as your own keyboard and mouse would, whether the game is in front or not. It asks you before every call; in a test session you allowed, `test_call` runs it without asking each time. Open F10, or end the test session, and it stops at once with every key let up. With `game_load` and `game_image`, an assistant such as Claude Code can run a whole test by itself.
+- **Hold a person in the middle of a clip** (#68: https://github.com/Edgemodders/REDnode/issues/68, experimental): `world.pauseWorkspot(id)` stops a person in a workspot where they are in their gesture, and `world.pauseWorkspot(id, false)` lets them go on from there.
+- **Jump to a moment in a clip** (#68, experimental): `world.jumpWorkspot(id, clip, { at: 1.2 })` starts 1.2 seconds in, and with `pause: true` the person holds that pose.
+- **Blends in a written workspot** (#46: https://github.com/Edgemodders/REDnode/issues/46): `world.writeWorkspot` takes `enterBlend` (1.5 seconds hides the T pose a new person shows at a workspot's first play), `jumpBlend`, and a `blend` per clip.
 
 ### Changed
 

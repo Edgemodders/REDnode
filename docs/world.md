@@ -2571,6 +2571,42 @@ Run by the owner on the dev PC (REDnode 0.98.1 through EDGEdeck, Workspot spike 
 
 **What it proposes for EDGEdirector** (not built): an enter blend on `world.writeWorkspot` (`inertializationDurationEnter`, perhaps 1.5 s by default) for the T pose; a jump blend (`autoTransitionBlendTime` and each clip's `blendOutTime`) for faster or softer jumps; and for #68 another route than time dilation, first the tree's own pause entry (`workPauseClip`, with timeMin and timeMax, found in the static reading).
 
+### Pause, resume and a moment in a clip (#68; 0.100.0)
+
+EDGEdirector's answer on 2026-12-15: yes to `enterBlend`; `jumpBlend` with a blend per clip; a question, **when does a new clip's own time start running, at the jump or at the blend's end?**; and for Pause, best of all a jump that lands at a moment inside an entry. Its order of need: jump blend, enter blend, pause. Built in REDnode 0.100.0 on 2026-12-15 and 16, its test not run.
+
+**What the static reading of 2.51 found.** The type dump shows no pause and no time on a jump, but the game has both, below its script calls:
+
+| Found | Where (2.51) |
+|---|---|
+| A script jump (`SendJumpCommandEnt`) makes a command of 0x30 bytes with a **time in the clip** at +0x24, which the script call always leaves at 0. The system's update starts the clip at now minus that time. The game uses it to bring a second actor in step with the first | made at `+0x1e7b970`, read at `+0x1d3f4c0` and `+0x1d3e663` |
+| The same queue takes a **pause** signal (0x400) and a **resume** signal (0x800), which no script call sends. On a pause the system sets `isPaused` on the person's animation feature (`animAnimFeatureUpdateWorkspot`), takes the time now off the clip's start and keeps the time left; on a resume it adds the time now again and schedules the clip's end | queue `+0x1d2ee70`, pause and resume `+0x1d2f450`, the hold itself `+0x1d38970` |
+| A clip's start is set in the update that takes the jump. So **a clip's own time runs from the jump, under the blend**, not from the blend's end (EDGEdirector's question; read, the round measures it) | `+0x1d3b5e0` |
+| The blend a clip starts with comes from that clip's own entry, so a blend per clip is written as that clip's `blendOutTime` (a lead from the reading; the round measures it) | `+0x1d3c85a` |
+
+**How REDnode reaches it:** `workspot.cpp` takes the native code of `SendJumpCommandEnt` from the game's type system and checks its 163 bytes one by one (`workspot.hpp`); the way to the workspot system, the command's maker, its free and the queue come from that code. Code that differs, such as a later patch's, turns the call off with a clear error. `REDnode_workspot_tests` finds the piece once in the 2.51 exe. The two signals' numbers are from the reading alone, so check them again on each game update.
+
+**The calls:**
+
+| Call | What it does |
+|---|---|
+| `world.writeWorkspot(name, { enterBlend })` | The blend into the workspot when it starts. 1.5 hides a new person's T pose. Default 0.5, as before |
+| `world.writeWorkspot(name, { jumpBlend, clips: [{ …, blend }] })` | The blend into a clip, for all and per clip. Default 0.5, as before |
+| `world.pauseWorkspot(id)`, `world.pauseWorkspot(id, false)` | Hold a person where they are in their clip, and let them go on from there |
+| `world.jumpWorkspot(id, to, { at, pause })` | Start `at` seconds into the clip: Resume after a jump away, a seek, a trimmed start. With `pause`, hold that pose |
+
+Two signals for one person before the system's next update are joined, and a jump on a held person would start at a wrong moment, so the package lets a held person go first and jumps 100 ms later. A stop, a move and the package's end let them go too. `"player"` works the same way, by the same code (unverified in game).
+
+#### Pause and seek: test
+
+REDnode 0.100.0 with Workspot spike 0.2.0, in the game. About 5 minutes; Claude reads the log and takes the pictures. Before: the Workspot spike is switched on in the Mod Manager with its **bridge** and **archives** switches.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Load a save and stand in an open, flat space. Open the **Workspot spike** window | Its part 5, **Pause, go on, a moment in a clip** |
+| 2 | Press **Pause and seek round** and leave the game as it is until the log says done (about a minute and a half) | One person 3 m in front of V, who freezes and goes on, then leaves. Ten or so lines, each YES or NO, then "… of … as wanted" |
+| 3 | Tell Claude it is done | Claude reads the numbers: the hold, the two moments, the clip's own time from the jump, and the blends of 1.5 and 0 s |
+
 ## V held while acting (#70; 0.98.0)
 
 Asked for by REDcode for the EDGEanim pack and the phone scene (EDGEmobile's Chooms), built in REDnode 0.98.0 on 2026-12-14 at the owner's word.

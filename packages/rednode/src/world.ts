@@ -560,6 +560,22 @@ export interface WorkspotResult {
   held?: { restrictions: string[]; blockAim: boolean };
 }
 
+/** What {@link world.jumpWorkspot} takes. */
+export interface JumpWorkspotOptions {
+  /** Go at once (the default), or with `false` wait for the clip playing to reach its end. */
+  instant?: boolean;
+  /**
+   * Start this many seconds into the clip (#68) instead of at its beginning. The clip's own time
+   * runs from there from the moment of the jump, under the blend. Experimental; game 2.51.
+   */
+  at?: number;
+  /**
+   * Hold the person on that moment (#68): a pose taken from a clip. {@link world.pauseWorkspot}
+   * with `false` lets them go on from it. Experimental; game 2.51.
+   */
+  pause?: boolean;
+}
+
 /** What {@link world.stopWorkspot} takes. */
 export interface StopWorkspotOptions {
   /** Leave at once (the default); `false` lets the game stop it its own way. */
@@ -1002,6 +1018,20 @@ const MOVE_EXIT_MS = 10000;
 const MOVE_COMMAND_MS = 3000;
 const lastJump = new Map<string, string | number>();
 
+// ---- #68: holding a person in a clip ----------------------------------------------------
+// The plugin puts a signal in the workspot system's queue (workspot.cpp), taken at its next
+// update. Two signals for one person before that are joined, and a jump on a held person would
+// start at a wrong moment, so a held person is let go first and the jump waits for an update.
+const held = new Set<string>(); // entity id hashes
+const SIGNAL_WAIT_MS = 100;
+
+async function letGo(hash: string): Promise<void> {
+  if (!held.delete(hash)) return;
+  await invoke("workspot.signal", { id: hash, pause: false }).catch(() => {});
+  await new Promise((r) => setTimeout(r, SIGNAL_WAIT_MS));
+}
+const hashOf = async (v: Calls): Promise<string> => ((await v.GetEntityID()) as EntityId).hash;
+
 interface PersonMove {
   aim: { position: WorldPoint; turn: WorldRotation };
   done: Promise<boolean>;
@@ -1048,6 +1078,7 @@ function movePerson(entry: SpawnedEntry, position: WorldPoint, turn: WorldRotati
       const inWorkspot = async () => (await ws.IsActorInWorkspot(person).catch(() => false)) === true;
       const was = await inWorkspot();
       if (was) {
+        await letGo(key);
         await ws.SendFastExitSignal(person, { X: 0, Y: 0, Z: 0 }, false, true, false, false).catch(() => {});
         for (const until = Date.now() + MOVE_EXIT_MS; Date.now() < until && (await inWorkspot()); ) {
           await new Promise((r) => setTimeout(r, 50));
@@ -1793,12 +1824,17 @@ export const world = {
    * for every actor (the Director spike, #46). Answers false, and jumps nowhere, when the person is
    * not in the world or not in a workspot yet: start it with {@link world.useWorkspot} first.
    *
+   * With `at` the clip starts that many seconds in, and with `pause` the person holds there (#68).
+   * A person held by {@link world.pauseWorkspot} is let go by a jump.
+   *
    * @example
    * ```ts
    * await world.jumpWorkspot(id, "arms_crossed");
+   * await world.jumpWorkspot(id, "wave", { at: 1.2 });               // from 1.2 s in
+   * await world.jumpWorkspot(id, "wave", { at: 1.2, pause: true });  // held on that pose
    * ```
    */
-  async jumpWorkspot(id: EntityId | string, to: string | number, options: { instant?: boolean } = {}): Promise<boolean> {
+  async jumpWorkspot(id: EntityId | string, to: string | number, options: JumpWorkspotOptions = {}): Promise<boolean> {
     const you = isPlayer(id);
     if (you && !acting) return false;
     const hash = you ? "" : idOf(id).hash;
@@ -1809,10 +1845,48 @@ export const world = {
     const instant = options.instant !== false;
     const path = you ? acting?.workspot : mine.get(hash)?.options.workspot;
     const known = typeof to === "string" && path ? writtenEntries(path)?.get(to) : undefined;
-    if (typeof to === "number" || known) await ws.SendJumpCommandEnt(person, typeof to === "number" ? to : known!.entry, instant);
+    const at = options.at ?? 0;
+    if (!(typeof at === "number" && at >= 0 && at <= 3600)) throw new Error("world.jumpWorkspot: at is a number of seconds, 0 or more");
+    const key = you ? await hashOf(person as unknown as Calls) : hash;
+    await letGo(key);
+    if (at > 0 || options.pause) {
+      const where = typeof to === "number" ? { entry: to } : known ? { entry: known.entry } : { anim: to };
+      await invoke("workspot.signal", { id: key, ...where, at, instant, ...(options.pause ? { pause: true } : {}) });
+      if (options.pause) held.add(key);
+    } else if (typeof to === "number" || known) await ws.SendJumpCommandEnt(person, typeof to === "number" ? to : known!.entry, instant);
     else await ws.SendJumpToAnimEnt(person, to, instant);
     if (!you) lastJump.set(hash, to);
-    else if (acting) acting.clip = { anim: known ? known.anim : typeof to === "string" ? to : null, at: Date.now(), loop: known ? known.loop : null };
+    else if (acting) acting.clip = { anim: known ? known.anim : typeof to === "string" ? to : null, at: Date.now() - at * 1000, loop: known ? known.loop : null };
+    return true;
+  },
+
+  /**
+   * Holds a person in a workspot where they are in their clip, and with `false` lets them go on
+   * from that same moment (#68): the game's own workspot pause. V too, with `"player"`. Answers
+   * false when the person is not in the world or not in a workspot. A jump, a stop, a move and
+   * the package's end let them go. Experimental; needs game 2.51.
+   *
+   * @example
+   * ```ts
+   * await world.pauseWorkspot(id);         // still, in the middle of a gesture
+   * await world.pauseWorkspot(id, false);  // and on
+   * ```
+   */
+  async pauseWorkspot(id: EntityId | string, paused = true): Promise<boolean> {
+    const you = isPlayer(id);
+    if (you && !acting) return false;
+    const person = you ? await playerRef().catch(() => null) : await world.entity(idOf(id));
+    if (!person) return false;
+    const ws = await workspotSystem();
+    if ((await ws.IsActorInWorkspot(person)) !== true) return false;
+    const key = you ? await hashOf(person as unknown as Calls) : idOf(id).hash;
+    if (!paused) {
+      await letGo(key);
+      return true;
+    }
+    if (held.has(key)) return true;
+    await invoke("workspot.signal", { id: key, pause: true });
+    held.add(key);
     return true;
   },
 
@@ -1942,6 +2016,7 @@ export const world = {
       }
       if (v) {
         const ws = await workspotSystem();
+        if (held.size) await letGo(await hashOf(v));
         if ((await ws.IsActorInWorkspot(v).catch(() => false)) === true) {
           if (options.fast === false || options.atEnd) await ws.StopInDevice(v).catch(() => {});
           else await ws.SendFastExitSignal(v, { X: 0, Y: 0, Z: 0 }, false, true, false, false).catch(() => {});
@@ -1959,6 +2034,7 @@ export const world = {
     }
     const person = await world.entity(idOf(id));
     if (!person) return false;
+    await letGo(idOf(id).hash);
     const ws = (await api.GameInstance.GetWorkspotSystem(game.instance)) as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
     if (options.fast === false) await ws.StopNpcInWorkspot(person);
     else await ws.SendFastExitSignal(person, { X: 0, Y: 0, Z: 0 }, false, true, false, false);
