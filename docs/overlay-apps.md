@@ -720,8 +720,7 @@ await rednode('sound.stop', { playingId: played.playingId });             // { o
 | `POST /editor/sound.play` | `{ name, on? }`: `on` is `"player"` (the default: on V, so positional sounds are heard; no entity at the main menu) or `"none"` | `{ ok, playingId, on }`. The game plays nothing for a name it does not know, and does not say so |
 | `POST /editor/sound.stop` | `{ playingId }`, or `{}` for every sound the channel started | `{ ok, stopped }` |
 
-An error answers `{ ok: false, reason }`: 401 without the right token, 409 while the game is not linked, 400 for a bad body. The channel listens on 127.0.0.1 only and refuses requests from web pages (any `Origin` header) and under another host name, so call it from the extension's Node side, not from a webview. When the game ends, Windows ends REDnode at once and `editor.json` stays behind: a refused connection, or a `pid` that no longer runs, means no game. Players can turn the channel off with `"editorChannel": "off"` in `%APPDATA%\@rednode\overlay\settings.json`. More calls, such as hot-loading an archive after an in-game Allow, come later.
-
+An error answers `{ ok: false, reason }`: 401 without the right token, 409 while the game is not linked, 400 for a bad body. The channel listens on 127.0.0.1 only and refuses requests from web pages (any `Origin` header) and under another host name, so call it from the extension's Node side, not from a webview. When the game ends, Windows ends REDnode at once and `editor.json` stays behind: a refused connection, or a `pid` that no longer runs, means no game. Players can turn the channel off with `"editorChannel": "off"` in `%APPDATA%\@rednode\overlay\settings.json`.
 ### Try Live: changing the game from a tool
 
 A tool can also change the game while the player plays, and undo it: EDGEhack's **Try Live** sends a quickhack's records and the player tries it at once, with no packing. REDnode 0.62.0 ([#44](https://github.com/Edgemodders/REDnode/issues/44)). These calls name the tool in `editor`. The first change from a tool opens REDnode's **Editor request** window in the game, with **Allow** and **Deny**, and the call waits for the answer (up to 5 minutes). The answer lasts until REDnode restarts.
@@ -763,6 +762,19 @@ const r = await rednode('service.call', { editor: 'EDGEdirector', package: 'edge
 | `POST /editor/service.call` | `{ editor, package, call, args? }`: the package's id, the function's name, its arguments as a list. Up to 2 MB | `{ ok: true, result }`. Refused in words: no such package (404), it offers no service (404), the player denied it (403), no such function, the function threw or did not answer in 30 s (422) |
 
 A call waits at most 30 seconds, so a long job answers when it has started, and the tool asks for its state with another call.
+
+A tool can also swap a packed mod into the running game, as REDcode's **Pack and Play** does, with REDnode's MCP server off. REDnode 0.101.0. It is the same swap as [`archives.reload`](world.md), with the same refresh of what V wears and of what stands near V. The first swap from a tool opens the **Editor request** window; that Allow covers the tool's archive swaps only and lasts until REDnode restarts. What cannot work (no such file, the main menu) is refused before the player is asked.
+
+```js
+const r = await rednode('archives.reload', { editor: 'REDcode', files: ['E:\\Projects\\MyMod\\packed\\archive\\pc\\mod\\MyMod.archive'] });
+// { ok: true, reloaded: [...], failed: [], via: 'redswap', ms } or { ok: false, reason }
+```
+
+| Call | Body | Answer |
+|---|---|---|
+| `POST /editor/archives.reload` | `{ editor, files, label? }`: full paths of `.archive`, `.xl` or `.yaml` files, or the name of one already in `archive/pc/mod` | `{ ok: true, reloaded, failed, via, ms }`, and `refreshed`, `world` and `sound` when they apply. Refused in words: a bad file (400), the player denied it or did not answer (403), no save loaded (409), not swapped (422; `failed` says why for each file). An older REDnode answers 404: use the MCP tool `archives_reload` there |
+
+The swap puts the archive in the game's mod folder, and it stays there. Allow up to 5 minutes for the first answer, since it waits for the player.
 
 ## Calling other packages
 

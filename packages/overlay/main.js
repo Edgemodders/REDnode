@@ -3627,7 +3627,7 @@ function hotFiles(entry, files) {
 
 async function swapArchives(caller, params) {
   const entry = caller.id ? apps.get(caller.id) : null;
-  if (!caller.mcp) {
+  if (!caller.mcp && !caller.editor) {
     if (!entry) throw new Error('Only a package can swap archives');
     if (!isGranted(caller.id, 'archives')) {
       throw new Error(
@@ -3637,7 +3637,7 @@ async function swapArchives(caller, params) {
       );
     }
   }
-  const who = caller.mcp ? 'an agent (MCP)' : caller.id;
+  const who = caller.mcp ? 'an agent (MCP)' : caller.editor ? `${caller.editor} (the editor channel)` : caller.id;
   const files = hotFiles(entry, params?.files);
   // The files the swap changes, read before the swap: what uses one is refreshed.
   const swapped = new Set();
@@ -5653,19 +5653,21 @@ async function answerKeyAsk(aid, allow, how, typed) {
 // ("editor:<name>", as a package's), V's quickhack list refreshed, an item given. The first change
 // from a tool waits for the player's Allow in REDnode's Editor request window; Allow and Deny last
 // until the host restarts. A tool's calls to a package's service (#48) are allowed per tool and
-// package, apart from its Try Live changes.
+// package, and its archive swaps on their own, apart from its Try Live changes.
 
 const EDITOR_ASK_MS = 5 * 60 * 1000;
 const editorAsks = []; // waiting requests, the first one shown
 const editorAnswers = new Map(); // editorKey -> true (allowed) or false (denied), this run
 let nextEditorAid = 1;
 
-// What an Allow covers: a tool's Try Live changes, or its calls to one package's service.
+// What an Allow covers: a tool's Try Live changes, its calls to one package's service, or its
+// archive swaps (ARCHIVES in the package's place; no package id has a "#").
+const ARCHIVES = '#archives';
 const editorKey = (editor, pkg) => (pkg ? `${editor}\n${pkg}` : editor);
 
 function editorAskView(a) {
   if (!a) return null;
-  const pkg = a.package ? { package: a.package, packageName: apps.get(a.package)?.manifest.name ?? a.package } : {};
+  const pkg = a.package === ARCHIVES ? { archives: true } : a.package ? { package: a.package, packageName: apps.get(a.package)?.manifest.name ?? a.package } : {};
   return { aid: a.aid, editor: a.editor, label: a.label, ...pkg, waiting: editorAsks.length - 1 };
 }
 
@@ -5687,7 +5689,7 @@ function finishEditorAsk(a, allowed, why) {
   editorAsks.splice(i, 1);
   clearTimeout(a.timer);
   if (allowed !== null) editorAnswers.set(editorKey(a.editor, a.package), allowed);
-  log(`Editor: ${a.editor}'s request to ${a.package ? `call ${a.package}` : 'change the game'}: ${why}`);
+  log(`Editor: ${a.editor}'s request to ${a.package === ARCHIVES ? 'swap archives' : a.package ? `call ${a.package}` : 'change the game'}: ${why}`);
   for (const r of a.waiting) r(allowed);
   showEditorAsk();
 }
@@ -5705,7 +5707,7 @@ function editorAllowed(editor, label, pkg = null) {
     const a = { aid: nextEditorAid++, editor, label, package: pkg, waiting: [resolve] };
     a.timer = setTimeout(() => finishEditorAsk(a, null, 'no answer in 5 minutes'), EDITOR_ASK_MS);
     editorAsks.push(a);
-    log(`Editor: ${editor} asks to ${pkg ? `call ${pkg}'s service` : 'change the game'}${label ? ` (${label})` : ''}`);
+    log(`Editor: ${editor} asks to ${pkg === ARCHIVES ? 'swap archives' : pkg ? `call ${pkg}'s service` : 'change the game'}${label ? ` (${label})` : ''}`);
     showEditorAsk();
   });
 }
@@ -5729,6 +5731,32 @@ async function serviceCallFromEditor(editor, pkg, fn, args) {
     return [200, { ok: true, result: result === undefined ? null : result }];
   } catch (err) {
     log(`Editor: ${editor}'s call ${pkg}.${fn} failed: ${err.message}`);
+    return [422, { ok: false, reason: err.message }];
+  }
+}
+
+// POST /editor/archives.reload: a tool on the player's PC (REDcode's Pack and Play) swaps archives
+// into the running game with no MCP server, once the player allowed that tool. What cannot work is
+// refused before the player is asked. Answers [status, body] for editor.js.
+async function swapFromEditor(editor, files, label) {
+  let names;
+  try {
+    names = hotFiles(null, files).map((f) => f.name);
+  } catch (err) {
+    return [400, { ok: false, reason: err.message }];
+  }
+  if (uiState.mainMenu) return [409, { ok: false, reason: 'Load a save first: REDnode swaps archives only in a loaded game' }];
+  const ok = await editorAllowed(editor, label || names.join(', ').slice(0, 80), ARCHIVES);
+  if (ok !== true) {
+    const reason = ok === false ? `The player denied ${editor} archive swaps for this session` : `No answer in the game: allow ${editor} in the Editor request window`;
+    return [403, { ok: false, reason }];
+  }
+  try {
+    const r = await reloadArchives({ editor }, { files });
+    const done = r.reloaded.length > 0 && r.failed.length === 0;
+    return [done ? 200 : 422, { ok: done, ...(done ? {} : { reason: r.failed[0]?.why ?? 'Nothing was swapped' }), ...r }];
+  } catch (err) {
+    log(`Editor: ${editor}'s swap of ${names.join(', ')} failed: ${err.message}`);
     return [422, { ok: false, reason: err.message }];
   }
 }
@@ -7809,7 +7837,7 @@ app.whenReady().then(() => {
   // The editor channel (#17): tools on this PC, such as EDGEwave, play game sounds through
   // it. "editorChannel": "off" in settings.json turns it off.
   if (settings.editorChannel !== 'off') {
-    editor = createEditor({ log, version: VERSION, connected: () => connected, bridgeCall, tryLive, serviceCall: serviceCallFromEditor });
+    editor = createEditor({ log, version: VERSION, connected: () => connected, bridgeCall, tryLive, serviceCall: serviceCallFromEditor, swapArchives: swapFromEditor });
     editor.start();
   } else log('Editor channel: off in settings');
   // Mods start below; one may ask for the kernel's tools at once (mcpFor).

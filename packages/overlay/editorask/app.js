@@ -2,7 +2,8 @@
 // change through the editor channel (Try Live), and REDnode asks the player here first. The tool's
 // call waits for the answer. The host opens this window while a request waits and closes it once
 // answered; Allow and Deny last until the host restarts. A request with a package (#48) asks for
-// the tool's calls to that package's service, allowed on their own.
+// the tool's calls to that package's service, allowed on their own; one with archives for swapping
+// archives into the game (REDcode's Pack and Play).
 
 const $ = (id) => document.getElementById(id);
 let request = null;
@@ -17,6 +18,13 @@ function show(r) {
   $('label').hidden = !r.label;
   // #48: a call to a package's service, not a change of its own.
   const call = !!r.package;
+  if (r.archives) {
+    document.querySelector('rn-window').setAttribute('title', 'A tool asks to swap archives');
+    $('asks').textContent = ' on this PC asks to swap mod archives into the game while you play.';
+    $('what').textContent = "It can add and replace archives in the game's mod folder (archive/pc/mod) without a restart. They stay there after you quit.";
+    setBusy(false);
+    return;
+  }
   document.querySelector('rn-window').setAttribute('title', call ? 'A tool asks to call a mod' : 'A tool asks to change the game');
   $('asks').textContent = call ? ` on this PC asks to call ${r.packageName}, a mod you have installed.` : ' on this PC asks to change the game while you play.';
   $('what').textContent = call

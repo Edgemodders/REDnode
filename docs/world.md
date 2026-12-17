@@ -2599,7 +2599,7 @@ Two signals for one person before the system's next update are joined, and a jum
 
 #### Pause and seek: test
 
-REDnode 0.100.0 with Workspot spike 0.2.0, in the game. About 5 minutes; Claude reads the log and takes the pictures. Before: the Workspot spike is switched on in the Mod Manager with its **bridge** and **archives** switches.
+REDnode 0.100.0 or later with Workspot spike 0.2.0, in the game. About 5 minutes; Claude reads the log and takes the pictures. Before: the Workspot spike is switched on in the Mod Manager with its **bridge** and **archives** switches.
 
 | # | Do | Should see |
 |---|---|---|

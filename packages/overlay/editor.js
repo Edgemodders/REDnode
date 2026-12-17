@@ -30,9 +30,18 @@
 //
 //   POST /editor/service.call      { editor, package, call, args? } -> { ok, result }
 //
+// Swapping archives into the running game (REDcode's Pack and Play), with the MCP server off. The
+// same swap as a package's archives.reload, through REDswap: a full path, or the name of an archive
+// in archive/pc/mod. The first swap from a tool waits for the player's Allow, apart from its other
+// changes. The swap copies the archive into the game's mod folder, where it stays. A swap takes a
+// moment, and the first one as long as the player takes to answer (up to 5 minutes).
+//
+//   POST /editor/archives.reload   { editor, files, label? } -> { ok, reloaded, failed, via, ms, ... }
+//
 // Errors answer { ok: false, reason }. The sound calls cannot change the game's files or its
-// state; the Try Live calls change TweakDB (never a file) once the player allows it; a service
-// call does what the package's function does.
+// state; the Try Live calls change TweakDB (never a file) once the player allows it; a swap
+// replaces files in archive/pc/mod once the player allows it; a service call does what the
+// package's function does.
 
 'use strict';
 
@@ -55,6 +64,8 @@ const MAX_APPLY_BODY = 2 * 1024 * 1024;
  * @param {object} [host.tryLive]                         Try Live (#44): ask, apply, reset, refreshQuickhacks, give
  * @param {(editor: string, pkg: string, fn: string, args: unknown[]) => Promise<[number, object]>} [host.serviceCall]
  *        #48: a package's service call, after the player's Allow of that editor and package
+ * @param {(editor: string, files: string[], label: string) => Promise<[number, object]>} [host.swapArchives]
+ *        archives into the running game, after the player's Allow of that editor
  */
 function createEditor(host) {
   const file = host.file ?? path.join(process.env.LOCALAPPDATA ?? path.join(require('node:os').homedir(), 'AppData', 'Local'), 'REDnode', 'editor.json');
@@ -156,6 +167,22 @@ function createEditor(host) {
     return host.serviceCall(editor, pkg, fn, args);
   }
 
+  // Archives swapped into the running game.
+  async function swap(params) {
+    if (!host.swapArchives) return [404, { ok: false, reason: 'Archive swaps are not available in this REDnode' }];
+    let editor;
+    try {
+      editor = editorOf(params);
+    } catch (err) {
+      return [400, { ok: false, reason: err.message }];
+    }
+    const files = typeof params.files === 'string' ? [params.files] : params.files;
+    if (!Array.isArray(files) || !files.length || files.some((f) => typeof f !== 'string' || !f.trim())) {
+      return [400, { ok: false, reason: 'Name the archives in "files", a list of full paths' }];
+    }
+    return host.swapArchives(editor, files, typeof params.label === 'string' ? params.label.slice(0, 80) : '');
+  }
+
   async function handle(req, res) {
     // Only this server's own name, and no web page: a browser sends an Origin.
     const here = [`127.0.0.1:${port}`, `localhost:${port}`];
@@ -178,6 +205,7 @@ function createEditor(host) {
       '/editor/quickhacks.refresh': refresh,
       '/editor/player.give': give,
       '/editor/service.call': serviceCall,
+      '/editor/archives.reload': swap,
     }[url.pathname];
     if (!call) return fail(res, 404, `No call ${url.pathname}`);
     if (req.method !== 'POST') return fail(res, 405, 'Use POST');
