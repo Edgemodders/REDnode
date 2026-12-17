@@ -2,7 +2,7 @@
 
 [center][size=5][b][color=#fcee0a]Mod Night City in JavaScript. Draw web pages over the game. Call any game function.[/color][/b][/size][/center]
 
-[center][size=3]REDnode is a modding framework for Cyberpunk 2077 that runs Node.js mods beside the game, draws HTML windows and HUD widgets on top of it, and gives every mod the whole game API, typed from the game's own data. It comes with an AI assistant that can write a mod with you, run it in the game and fix it.[/size][/center]
+[center][size=3]REDnode is a modding framework for Cyberpunk 2077 that runs Node.js mods beside the game, draws HTML windows and HUD widgets on top of it, and gives every mod the whole game API, typed from the game's own data.[/size][/center]
 
 [center][size=3]Download and release notes: [url=https://github.com/Edgemodders/REDnode/releases/latest]latest release on GitHub[/url] · What changed in each version: [url=https://edgemodders.github.io/REDnode/changelog.html]changelog[/url][/size][/center]
 
@@ -42,7 +42,7 @@ It has three parts, all in this download:
 [list]
 [*][b][color=#19f3ff]The plugin[/color][/b], a RED4ext plugin inside the game. It draws the overlay on the game's own frame, takes the mouse and keyboard when you open it (F10), and runs game calls on the game thread, safely.[/*]
 [*][b][color=#19f3ff]The overlay host[/color][/b], a small app beside the game that the plugin starts and stops with it. It renders the windows and runs each Node mod in its own process, so a mod that breaks cannot take the game, or the other mods, down with it.[/*]
-[*][b][color=#19f3ff]The rednode package[/color][/b], the API that mods and apps import: the game, windows, sound, TweakDB, the world, the AI assistant and more.[/*]
+[*][b][color=#19f3ff]The rednode package[/color][/b], the API that mods and apps import: the game, windows, sound, TweakDB, the world and more.[/*]
 [/list][size=5][b][color=#fcee0a]Highlights[/color][/b][/size]
 
 [color=#00ffff][size=4][b]Agent Pairing Security[/b][/size][/color]
@@ -60,12 +60,8 @@ Any HTML page can be a window in the game: drag it, resize it, roll it up, close
 
 const player = await api.GetPlayer(game.instance);
 const shop = await api.GameInstance.GetTransactionSystem(game.instance);
-await shop.GiveItem(player, await api.MarketSystem.Money(), 100); // 100 eddies[/code][size=4][b][color=#19f3ff]REDagent: an AI modder in the game[/color][/b][/size]
-REDagent, powered by Claude, is a chat window in the game that writes REDnode mods with you, starts them, reads their logs, looks at the screen, and fixes what went wrong, while you play. Other mods can ask it questions too. It is a separate download from its [url=https://github.com/Edgemodders/REDagent]repo[/url] and uses your own Anthropic API key.
-REDnode also has an MCP server, so Claude Code on your desktop can read your mods' logs, see the overlay's windows, look up game types and call the game. To connect it, there is no token to copy: Claude Code asks, the game shows a code, and you press Allow.
-
-Get [url=https://www.nexusmods.com/cyberpunk2077/mods/35670]REDagent[/url] separately.
-[img]https://staticdelivery.nexusmods.com/mods/3333/images/35355/35355-1792183544-1962604485.png[/img]
+await shop.GiveItem(player, await api.MarketSystem.Money(), 100); // 100 eddies[/code][size=4][b][color=#19f3ff]For an assistant you already use (optional)[/color][/b][/size]
+REDnode has an MCP server, off until you switch it on. With it, an AI assistant on your desktop can read your mods' logs, see the overlay's windows, look up game types and call the game. There is no token to copy: the assistant asks, the game shows a code, and you press Allow. REDnode needs no assistant to work.
 
 [size=4][b][color=#19f3ff]Hot reload[/color][/b][/size]
 Save your mod's file while the game runs and the mod restarts with the change. No game restart, no save reload.
@@ -78,7 +74,7 @@ Save your mod's file while the game runs and the mod restarts with the change. N
 Sort windows into named spaces, like virtual desktops, and switch between them with the launcher or Ctrl+1 to 9. REDnode's own tools show in every space.
 
 [size=4][b][color=#19f3ff]Mod Manager[/color][/b][/size]
-Every REDnode package in one table: switch it on or off, pin it to the launcher or the HUD, move it to a space, and grant or take back what it asks for (the AI assistant, the game's files, staying on top). If a package needs another mod (Codeware, TweakXL, ArchiveXL...), it says which, and whether you have it.
+Every REDnode package in one table: switch it on or off, pin it to the launcher or the HUD, move it to a space, and grant or take back what it asks for (the game's files, loading saves, staying on top). If a package needs another mod (Codeware, TweakXL, ArchiveXL...), it says which, and whether you have it.
 
 [img]https://staticdelivery.nexusmods.com/mods/3333/images/35355/35355-1792182783-77381118.png[/img]
 
@@ -128,7 +124,7 @@ Panels the game draws as its own, on the HUD, written as HTML-style tags in a fi
 [list]
 [*]The plugin, its scripts, and the overlay host.[/*]
 [*]The built-in tools: the launcher, the Mod log and the Mod Manager.[/*]
-[*]Eleven samples, all switched off until you turn them on in the Mod Manager: [b]Hello mod[/b] (a window from Node), [b]Ask mod[/b] (a mod asking the AI assistant), [b]UI kit[/b] (every widget), [b]Vitals[/b] and [b]Coords[/b] (HUD widgets), [b]Perf[/b] (what the overlay costs), [b]Test timer[/b] (a stopwatch whose marks go to the log, for testing your own mods), [b]Ink Coords[/b] and [b]Ink vitals[/b] (widgets drawn by the game's own UI, need Codeware), [b]Ink markup[/b] (a HUD panel written as markup, needs Codeware) and [b]Quest test[/b] (quest facts and the journal).[/*]
+[*]Samples, all switched off until you turn them on in the Mod Manager: [b]Hello mod[/b] (a window from Node), [b]UI kit[/b] (every widget), [b]Vitals[/b] and [b]Coords[/b] (HUD widgets), [b]Perf[/b] (what the overlay costs), [b]Test timer[/b] (a stopwatch whose marks go to the log, for testing your own mods), [b]Ink Coords[/b] and [b]Ink vitals[/b] (widgets drawn by the game's own UI, need Codeware), [b]Ink markup[/b] (a HUD panel written as markup, needs Codeware) and [b]Quest test[/b] (quest facts and the journal).[/*]
 [/list][size=5][b][color=#fcee0a]Requirements[/color][/b][/size]
 
 [list]
@@ -170,7 +166,6 @@ A REDnode mod is a folder with a [b]rednode-app.json[/b] and either a web page (
 
 [list]
 [*][b]Overlay[/b]: windows, the UI kit, apps, HUD widgets, GPU sharing, Node mods with the game API, the Mod Manager, the debugger, layers and spaces. Done.[/*]
-[*][b]REDagent[/b]: chat, authoring, a picture of the game, mods asking the assistant. Done.[/*]
 [*][b]World API[/b] and [b]TweakDB API[/b]: done. TweakDB reads without the game running come next, through REDbridge.[/*]
 [*][b]Sound API[/b]: your own files in the game, done. [color=#19f3ff]Next:[/color] sound placed in the world, on entities and positions; then effects, voices and game sound events.[/*]
 [*][b]Console[/b]: a console in the game for free-form JavaScript with the whole rednode package ready. Done.[/*]
@@ -190,9 +185,6 @@ Very little when nothing is drawn, and a window that does not change costs almos
 [b]Can a broken mod crash my game?[/b]
 Node mods run outside the game, in their own processes. A mod that crashes is logged and started again (and left stopped if it keeps crashing); the game and the other mods go on.
 
-[b]Is the AI assistant free?[/b]
-REDagent uses your own Anthropic API key, so each answer costs you a little, paid to Anthropic. Nothing is charged by EDGEmodders, and REDnode works without it.
-
 [b]Why is the download so big?[/b]
 The overlay host carries its own copy of Chromium and Node (Electron), so it draws pages exactly as a browser does and needs nothing else installed.
 
@@ -210,7 +202,6 @@ Yes, and open source under the MIT license. The code is on [url=https://github.c
 [*]EDGEmodders: [url=https://edgemodders.ai/]edgemodders.ai[/url][/*]
 [*]Docs: [url=https://edgemodders.github.io/REDnode/]edgemodders.github.io/REDnode[/url][/*]
 [*]Source and issues: [url=https://github.com/Edgemodders/REDnode]github.com/Edgemodders/REDnode[/url][/*]
-[*]REDagent: [url=https://github.com/Edgemodders/REDagent]github.com/Edgemodders/REDagent[/url][/*]
 [*]Community Discord: [url=https://discord.gg/63qP3Erw43]discord.gg/63qP3Erw43[/url][/*]
 [/list][size=5][b][color=#fcee0a]Credits[/color][/b][/size]
 [list]
@@ -221,4 +212,4 @@ Yes, and open source under the MIT license. The code is on [url=https://github.c
 [*][b]Electron[/b] and [b]Chromium[/b]: the overlay host.[/*]
 [*][b]WolvenKit[/b] and its team, whose libraries REDbridge runs.[/*]
 [*]The Cyberpunk 2077 modding community, whose tools and knowledge this builds on.[/*]
-[/list][size=2]REDnode is not affiliated with CD PROJEKT RED or Anthropic. Cyberpunk 2077 and REDengine are trademarks of CD PROJEKT. Claude and Claude Code are trademarks of Anthropic.[/size]
+[/list][size=2]REDnode is not affiliated with CD PROJEKT RED. Cyberpunk 2077 and REDengine are trademarks of CD PROJEKT.[/size]

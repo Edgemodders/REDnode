@@ -108,6 +108,9 @@ jobs:
             node tools/release/notes.mjs $pack.version --nexus --changelog "packs/$id/changelog.md" --out "$env:RUNNER_TEMP/$id-nexus-notes.txt"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
+          # Nothing about a paid service on Nexus (the owner, 2026-12-17): every page and every summary.
+          $texts = @('nexus/description.bbcode', 'native/redswap/nexus/description.bbcode') + (Get-ChildItem packs/*/nexus/description.bbcode).FullName + (Get-ChildItem "$env:RUNNER_TEMP/*nexus-notes.txt").FullName
+          node tools/release/nexus-words.mjs @texts
 
       # The Nexus tool, shared by the Edgemodders repos at this tag (docs/edgerepo.md). Outside the
       # workspace, so nothing packs it.
