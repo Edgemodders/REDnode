@@ -11,8 +11,8 @@
     "description": "REDnode {version} for game 2.51: the plugin, the overlay host and ten samples. Install with Vortex or EDGEdeck, or extract into the game folder. Needs RED4ext and redscript."
   },
   "pulled": {
-    "sha256": "dc94971616909e2821dd8c04aa11321fcb7df5f1b7ee85affc54a2888e8990d5",
-    "at": "2026-12-15T19:37:07.781Z",
+    "sha256": "0a2163b12c2dd084577a467df3ad7410fd6d51ec171987d2b50115381a99b9a7",
+    "at": "2026-12-18T18:50:07.711Z",
     "version": "0.98.1"
   }
 }
