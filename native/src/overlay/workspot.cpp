@@ -70,10 +70,13 @@ bool InImage(const void* aAddress)
     return p >= range.first && p < range.second;
 }
 
-// A native class function's code, as CBaseFunction::GetHandler finds it (private in the SDK).
+// A native class function's code, as CBaseFunction::GetHandler finds it (private in the SDK). The
+// table's address hash is named CBaseFunction_MemberHandlers in the SDK fork REDnode built on until
+// 0.101.0 and CScriptNativeFunctionMap_NativeFunctions in WopsS's merged 2.51 support: the same hash.
+constexpr uint32_t NativeFunctionsHash = 0x5A7D28A9;
 const void* NativeOf(const CClassFunction* aFunction)
 {
-    static UniversalRelocPtr<void**> handlers(Detail::AddressHashes::CBaseFunction_MemberHandlers);
+    static UniversalRelocPtr<void**> handlers(NativeFunctionsHash);
     return handlers[aFunction->regIndex];
 }
 

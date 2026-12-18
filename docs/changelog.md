@@ -22,6 +22,7 @@ How to keep it:
 
 ### Changed
 
+- REDnode and REDswap are built on RED4ext.SDK's official game 2.51 support (merged 2026-12-17) instead of a fork of it. They load and call the game as before.
 - The experimental bridge methods of 0.97.0's input spike (`input.devices`, `input.inject`, `input.state`, `input.stop`) are gone for mods, and so is the Input spike sample: only `game_input` plays input into the game, so no mod can do it without you knowing.
 
 ### Fixed
