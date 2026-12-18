@@ -560,6 +560,18 @@ export const NOTES = {
     tryThis: ['Press Write the workspots, Set the target here, walk away, then Spawn the walker and Walk to the target.', 'Press Spawn the copy, Dress the copy, then Direct the copy.'],
     preview: 'The preview\'s game has no player, AI or workspots, so the buttons log a failure here: the app is meant for the game.',
   },
+  'ik-spike': {
+    group: 'tests',
+    summary: "Hold one person's hand on another person's body with the game's own IK, follow a slot on that body, and measure from the bones how close the hand stays while both play clips (the spike for grapples and REDcode's pair mode).",
+    teaches: ['world.spawn', 'world.writeWorkspot', 'world.useWorkspot', 'world.jumpWorkspot', 'world.bones', 'world.move', 'api.$new', 'api.$static', 'QueueEvent'],
+    how: [
+      '**Spawn and stand** spawns two people facing each other in a written workspot. The second one gets a slot component of the spike\'s own (`entSlotComponent`, slots named `Grab_<bone>` on its bones), given at spawn.',
+      '**Hold** queues an `IKTargetAddEvent` on the first person: its arm chain (`ikRightArm` or `ikLeftArm`), a target on the second person (a slot followed by the game, a position provider, or a fixed point the app moves), a strength and a fade. **Let go** queues an `IKTargetRemoveEvent`.',
+      'The rounds read the hand bone and the target slot about every 150 ms and log how far apart they are, before, while held, while the other person moves, and after letting go. **Pull away** moves the second person back 10 cm at a time and lets go past a distance from the shoulder.',
+    ],
+    tryThis: ['Press Spawn and stand, then Hold round, and watch the first person\'s hand on the other\'s shoulder.'],
+    preview: "The preview's game has no people, bones or IK, so the buttons log a failure here: the app is meant for the game.",
+  },
   'workspot-spike': {
     group: 'tests',
     summary: 'Measure, from a person\'s own bones, when a T pose shows as a written workspot starts or changes clip, how long a jump\'s blend takes, whether the game\'s time dilation holds one person still and lets them go on, and whether a workspot can hold its last pose (the spike of #46c and #68, for EDGEdirector).',

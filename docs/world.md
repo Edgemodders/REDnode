@@ -2607,6 +2607,48 @@ REDnode 0.100.0 or later with Workspot spike 0.2.0, in the game. About 5 minutes
 | 2 | Press **Pause and seek round** and leave the game as it is until the log says done (about a minute and a half) | One person 3 m in front of V, who freezes and goes on, then leaves. Ten or so lines, each YES or NO, then "… of … as wanted" |
 | 3 | Tell Claude it is done | Claude reads the numbers: the hold, the two moments, the clip's own time from the jump, and the blends of 1.5 and 0 s |
 
+## Hand IK on another body (grapples): spike
+
+Asked for by the owner on 2026-12-17, for the martial arts mod's grapples and REDcode's pair mode (PM3, Hold Together). The owner's idea, in their words: a hand that sticks to the other person's shoulder "like a magnet" while both clips play, with a strength, and a smooth detach "beyond a certain degree". The owner's decision, 2026-12-18: build the spike, this will be an important feature, IK with possibly REDnode's own enhancements on top, and special attachment points may be made, for example on cloned or new NPC bodies for close combat move sets. Nothing is built in REDnode itself yet.
+
+### What the game has (read 2026-12-18; nothing tried in the game yet)
+
+| Found | Where | How sure |
+|---|---|---|
+| Runtime hand IK a script drives: `IKTargetAddEvent` (`entIKTargetAddEvent`) queued on a person, naming an IK chain in `bodyPart`. `IKTargetRemoveEvent` with the event's `outIKTargetRef` ends it | The game's climbing, `CreateIKConstraint` and `RemoveHandIK` in its scripts (locomotionTransitions), on V's `ikLeftArm` and `ikRightArm` | Read from the game's scripts and type dump |
+| The target follows another entity: `SetEntityTarget(entity, slotName, offset)`, or a position provider: `IPositionProvider.CreateSlotPositionProvider(entity, slotName, offset)`, `CreateEntityPositionProvider(entity, offset)`; or a fixed point, `SetStaticTarget`. Orientation the same way (`SetEntityOrientationTarget`, `IOrientationProvider`) | The type dump; climbing uses an entity provider so V's hands follow a moving object | Read |
+| The strength and the fades: `request` is `weightPosition` and `weightOrientation` (0 to 1), `transitionIn`, `transitionOut` (seconds), `priority` | `animIKTargetRequest` | Read |
+| The chains: the NPC graph (`base\gameplay\anim_graphs\humanoid.animgraph`) and V's (`player_base.animgraph`) both name `ikLeftArm`, `ikRightArm`, `ikLeftLeg`, `ikRightLeg`, with `animAnimNode_ReadIkRequest` and `animAnimNode_Ik2Constraint` nodes that take the requests | The graphs' names, read with REDbridge | Read; whether a person playing a workspot passes through those nodes is the spike's first question |
+| Grab points that exist: every person's hit representation slots, on bones: `Head`, `Chest`, `RightShoulder`, `LeftTorso`, `Belly`, `LeftArm`, `RightArm`, `LeftForeArm`, `RightForeArm`, the legs (VATS spike) | `GetHitRepresantationSlotComponent()` | Seen in the game (VATS) on human NPCs; not checked on V, man_big or woman_base |
+| Grab points of our own: an `entSlotComponent` whose slots name a bone (`entSlot`: `slotName`, `boneName`, a relative place), bound to the animated component, can be given to a person at spawn (`world.spawn({ components })`) | The type dump; REDnode's own spawn takes components | A guess until the spike's step 1 |
+| Other IK the game has: `AnimFeature_WorkspotIK` (both hands' places for a workspot on a device), `AnimFeature_SimpleIkSystem`, `animAnimFeature_IK`, `AnimFeature_Grapple` (V's own grapple state), finisher chains (`FinisherWeaponLeftIK`) | The type dump and the graphs | Read; not needed for the first spike |
+
+What the engine does not have: anything that stops two meshes passing through each other. IK bends a chain (an arm or a leg) so its end meets a point; the rest of the bodies still play their clips. REDnode's part on top (the owner's "magnet" strength and detach) is the strength in `request`, the fades, and a distance REDnode watches to let go past it.
+
+### The spike: IK spike 0.1.0 (2026-12-18)
+
+`packages/overlay/apps/ik-spike` (not in the player zip; runs on REDnode 0.100.0 or later, no REDnode change). Two people face each other 0.75 m apart, both in a written workspot (stand, and a quest clip that moves). The second one is spawned with a slot component of the spike's own: `Grab_<bone>` slots on `RightShoulder`, `LeftShoulder`, `Head`, `Neck`, `Spine3`, `RightArm`, `LeftArm`. The first one's hand is held on a slot of the second, and the bones (`world.bones`) say how far the hand is from the slot, before, while held, while the second moves, and after letting go. Choices: the arm, the slot (the hit representation's or the spike's own), the target (the slot followed by the game, a slot position provider, or a fixed point the app moves at each read), the strength (1, 0.7, 0.4), the fade, and a distance from the shoulder past which the spike lets go.
+
+| Round | Answers |
+|---|---|
+| 1. Spawn and stand | Do the spike's own slots exist, follow their bones, and with which binding name? Which components does a person have? |
+| 2. Hold round | Does a person in a workspot take hand IK at all? How close does the hand stay, standing and while the other plays a moving clip? Does letting go fade back to the clip? |
+| 3. Pull away | The second person moved away 10 cm at a time: does the arm stretch and then let go at the set distance? |
+| 4. V holds the head | V's own arm, in first person, held to the second person's head |
+
+### IK spike: test
+
+Before: REDnode 0.101.1 deployed (the spike comes in the same build), a save loaded, V in an open, flat space. In the Mod Manager switch on **IK spike** with its **bridge** and **archives** switches. Claude runs the rounds over MCP in a test session where it can, reads the log (`[ik-spike]` lines in `rednode-mods.log`) and takes the pictures.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Press **Spawn and stand** | Two people 2.5 m in front of V, facing each other. The log lists the second person's slots (yes or NO for each) and whether a `Grab_` slot moved with its bone |
+| 2 | Press **Hold round** | The first person's right hand goes to the second person's right shoulder and stays there while the second moves, then goes back. The log gives the hand's distance from the shoulder at each part |
+| 3 | Set the slot to a `Grab_` one and press **Hold round** again | The same, on the spike's own point |
+| 4 | Press **Pull away** | The second person steps back 10 cm at a time; the hand lets go at the set distance |
+| 5 | Press **V holds the head** and watch for 5 s | Look: does V's right hand reach the second person's head in first person? |
+| 6 | Press **Remove the people** | Both gone |
+
 ## V held while acting (#70; 0.98.0)
 
 Asked for by REDcode for the EDGEanim pack and the phone scene (EDGEmobile's Chooms), built in REDnode 0.98.0 on 2026-12-14 at the owner's word.
