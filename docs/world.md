@@ -2611,7 +2611,7 @@ REDnode 0.100.0 or later with Workspot spike 0.2.0, in the game. About 5 minutes
 
 Asked for by the owner on 2026-12-17, for the martial arts mod's grapples and REDcode's pair mode (PM3, Hold Together). The owner's idea, in their words: a hand that sticks to the other person's shoulder "like a magnet" while both clips play, with a strength, and a smooth detach "beyond a certain degree". The owner's decision, 2026-12-18: build the spike, this will be an important feature, IK with possibly REDnode's own enhancements on top, and special attachment points may be made, for example on cloned or new NPC bodies for close combat move sets. Nothing is built in REDnode itself yet.
 
-### What the game has (read 2026-12-18; nothing tried in the game yet)
+### What the game has (read 2026-12-18; seen in the game by REDcode's RC45 the same day, below)
 
 | Found | Where | How sure |
 |---|---|---|
@@ -2635,6 +2635,21 @@ What the engine does not have: anything that stops two meshes passing through ea
 | 2. Hold round | Does a person in a workspot take hand IK at all? How close does the hand stay, standing and while the other plays a moving clip? Does letting go fade back to the clip? |
 | 3. Pull away | The second person moved away 10 cm at a time: does the arm stretch and then let go at the set distance? |
 | 4. V holds the head | V's own arm, in first person, held to the second person's head |
+
+### REDcode's RC45: hand IK seen in the game (2026-12-18)
+
+REDcode's own test of the same IK, in redscript (REDcode `tools/probes/paired-animations/EdgePairTest.reds`), run by the owner on game 2.51. As REDcode reported it:
+
+| Seen in the game | |
+|---|---|
+| `ikRightArm` on V with no animation playing | The arm moves |
+| V's hand on a swaying person's left shoulder, both in a synced pair of workspots | Goes there and holds; it sat nearer the neck than the shoulder |
+| The NPC's right hand on V's left shoulder at the same time | Both hold |
+| A handshake, V's hand sent to their `RightHand` slot | Holds, but the palm did not stay parallel and clipped their arm (orientation was left free) |
+
+So hand IK runs during a workspot, in a synced pair, for V in first person and for an NPC, both at once: the spike's first question is answered. How it was driven: `IKTargetAddEvent`, `bodyPart` `ikRightArm`, `SetPositionProvider(CreateSlotPositionProvider(other, slot, offset))`, `weightPosition` 1, `weightOrientation` 0, transitions 0.4 s, let go with `QueueRemoveIkTargetRemoveEvent`. Neither clip had a weight track on purpose, so `ik_rightArm_weight` does not seem to be needed (not checked in the files).
+
+What it means for this spike: set the orientation too where the hand's turn matters (a later round); a slot may read the pose from before the IK (REDcode's inference: V's `RightHand` slot read 18.1 cm from the target before the hold and 17.7 cm during it while the hand visibly moved), so trust the picture over a number that does not change; the palm is the IK's end point, about 9 cm from the wrist bone the spike measures. The owner's view the same day, as REDcode relayed it: the mod's animations will be made so hands meet where they should, so live IK is an extra, off by default in what REDcode writes.
 
 ### IK spike: test
 
