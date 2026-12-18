@@ -73,11 +73,26 @@ bool InImage(const void* aAddress)
 // A native class function's code, as CBaseFunction::GetHandler finds it (private in the SDK). The
 // table's address hash is named CBaseFunction_MemberHandlers in the SDK fork REDnode built on until
 // 0.101.0 and CScriptNativeFunctionMap_NativeFunctions in WopsS's merged 2.51 support: the same hash.
+// On 2.51 the table is an array at that address (s_nativeFunctions; the merged SDK's RegisterGlobal
+// writes its sibling the same way), not a pointer to one: 0.101.1 read it as a pointer, found 0
+// there and crashed the game (2026-12-18). Both readings are tried, the array first, and a
+// candidate counts only if it is code in the exe.
 constexpr uint32_t NativeFunctionsHash = 0x5A7D28A9;
 const void* NativeOf(const CClassFunction* aFunction)
 {
-    static UniversalRelocPtr<void**> handlers(NativeFunctionsHash);
-    return handlers[aFunction->regIndex];
+    static UniversalRelocPtr<void*> table(NativeFunctionsHash);
+    auto* at = reinterpret_cast<void**>(table.GetAddr());
+    const uint32_t index = aFunction->regIndex;
+    if (!at || index > 0x100000)
+        return nullptr;
+    if (InImage(at + index) && InImage(at[index]))
+        return at[index];
+    void** pointed = InImage(at) ? static_cast<void**>(*at) : nullptr;
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!pointed || !VirtualQuery(pointed + index, &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT ||
+        (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+        return nullptr;
+    return InImage(pointed[index]) ? pointed[index] : nullptr;
 }
 
 bool Find(std::string& aError)

@@ -27,6 +27,7 @@ How to keep it:
 
 ### Fixed
 
+- `world.pauseWorkspot` and `world.jumpWorkspot`'s `at` and `pause` no longer crash the game (they did in 0.100.0 to 0.101.1, never released): REDnode read the game's table of native functions as a pointer where game 2.51 keeps the table itself.
 - A weather that REDnode held when you saved no longer stays stuck after loading that save: the game can bring the save's weather a little after V arrives, so REDnode looks for half a minute after each load, not once. And when a mod sets the weather over such a leftover, giving it back blends back to the weather you had, instead of only letting go.
 
 ## 0.98.1 (2026-12-15)
