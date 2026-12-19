@@ -352,3 +352,23 @@ REDnode 0.99.0, deployed through EDGEdeck. Claude drives it over MCP; the player
 | 8 | Player | Claude plays W for 20 s: press **End** on the launcher's TEST line (F10 first), or let Claude end it | The play is over and `test_call` is refused |
 
 The weather follow-up runs in the same sitting (docs/world.md, "A weather hold carried in a save: test (0.99.0)").
+
+### Step 3 test: first run (2026-12-18, dev PC, REDnode 0.101.1)
+
+Steps 1 to 7 passed, Claude driving over MCP with the owner allowing the session. Step 1: `test_call` refused with no session. Step 3: V walked 7.6 m in 2 s (`game_load` not used: V was moved outside with `game_teleport` instead). Step 4: the view turned and the map and the pause menu opened and closed, each seen in a picture; the jump was not checked in one. Step 5: covered by step 3, played while the game was behind (`inFront: false`). Step 6: the owner opened F10 2.6 s into a 20 s walk and it stopped at once (`the player opened F10`). Step 7: with F10 open, a plain play was refused and one with `closeOverlay` played and gave the windows back. Step 8 waits for the end of the sitting.
+
+Found on the way: `game_saves` got no list from the game within 10 s, twice, in the same session (the `saves.list` event did not come). `game_load` with `last: true` worked. Not looked into yet.
+
+### Wishes from EDGEweb's picture taking (2026-12-18)
+
+EDGEweb took wiki pictures through these tools in a test session on 0.101.2 and hit four limits. Recorded as wishes, not agreed:
+
+| Wish | Why it does not work now |
+|---|---|
+| Open the overlay (interactive mode) from a tool | `game_input` with F10 plays it, but REDnode's own window procedure passes injected keys to the game untouched (by design, so a play cannot open F10's windows), so the mode stays passive. A tool of its own would be clearer, asking the player like the rest |
+| Click and type inside an overlay window | Nothing presses a button in a page: `window_image` and `window_text` only read. The host could send a page input as the mock game does; to design with the owner |
+| Move the game's own menu pointer | The game's menu cursor did not follow `game_input`'s mouse moves (the hub and the map; the game was not in front). REDnode plays raw mouse movement, which turns the view; the menus may read the Windows pointer instead. Unverified with the game in front |
+| A short answer from the `apps` tool | Done in the source for the next build: a short line per package, the one package for an action, `detail: true` for everything |
+
+A `wait` at the end of a play counts nothing in its `ms` (`ms` is the time of the last event), so a key then a 2500 ms wait answered 78 ms. A wait between two events counts.
+

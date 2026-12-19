@@ -233,11 +233,12 @@ function createMcp(host) {
             .enum(['list', 'open', 'close', 'restart', 'pin-launcher', 'unpin-launcher', 'pin-hud', 'unpin-hud'])
             .optional()
             .describe('Default list. pin-launcher lists a package in the launcher; pin-hud keeps its windows on screen during gameplay'),
-          id: z.string().optional().describe('The app or mod id, for every action but list'),
+          id: z.string().optional().describe('The app or mod id, for every action but list. With list: only that one, in full'),
+          detail: z.boolean().optional().describe('With list and no id: every field of every package (long). Default: a short line of fields per package'),
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       },
-      async ({ action = 'list', id }) => {
+      async ({ action = 'list', id, detail }) => {
         if (action !== 'list') {
           if (!id) return fail(`${action} needs an id`);
           try {
@@ -249,7 +250,27 @@ function createMcp(host) {
             return fail(err.message);
           }
         }
-        return text(host.apps());
+        const all = host.apps();
+        // An action, or one id: that package alone, in full (the whole list was about 215,000
+        // characters, more than some assistants take in one answer; EDGEweb, 2026-12-18).
+        if (id) {
+          const one = all.find((a) => a.id === id);
+          return one ? text(one) : fail(`No app or mod "${id}"`);
+        }
+        if (detail) return text(all);
+        return text(
+          all.map((a) => ({
+            id: a.id,
+            name: a.name,
+            version: a.version,
+            kind: a.kind ?? null,
+            open: a.open,
+            inLauncher: a.inLauncher,
+            onHud: a.onHud,
+            ...(a.mod ? { mod: { status: a.mod.status, memoryMB: a.mod.memoryMB, error: a.mod.error ?? null } } : {}),
+            windows: a.windows,
+          })),
+        );
       },
     );
 
