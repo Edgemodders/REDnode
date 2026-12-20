@@ -1358,6 +1358,7 @@ function checkSolo() {
 // closes, the overlay goes back to the mode it had, unless the player changed it meanwhile.
 
 let pauseHide = null; // { from, asked, touched } while the pause menu hid the overlay
+const modeWaiters = new Set(); // overlay_mode's waits for the plugin's next 'overlay' event
 
 function onPauseMenu(open) {
   if (open) {
@@ -1401,6 +1402,17 @@ function pauseOnMode(next) {
   if (!pauseHide) return;
   if (pauseHide.asked && next === 'hidden') pauseHide.asked = false;
   else pauseHide.touched = true;
+}
+
+// Hidden again while the pause menu is open, on REDnode's own behalf (a Test session answer, an
+// assistant's overlay_mode): the pause menu's close then gives back the mode from before it, as
+// though the player had never touched it.
+function hideUnderPause() {
+  if (!pauseHide) return;
+  pauseHide.touched = false;
+  if (mode === 'hidden') return;
+  pauseHide.asked = true;
+  sendJson({ cmd: 'overlay.mode', mode: 'hidden' });
 }
 
 // ---------- apps' keys ----------
@@ -2042,6 +2054,7 @@ function connect() {
       toAllPages({ event: 'link', connected: false });
     }
     for (const token of [...testSessions.keys()]) endTestSession(token, "the game's link dropped");
+    modeBeforeTestAsk = null;
     connected = false;
     stateChanged();
     pendingFrames.clear();
@@ -2293,9 +2306,11 @@ function onGameMessage(m) {
     case 'overlay':
       mode = m.mode;
       log(m.event === 'hello' ? `Game says hello (${m.plugin}), mode ${mode}` : `Mode ${mode}`);
+      for (const w of [...modeWaiters]) w(mode);
       if (m.event === 'hello') {
         modeByKey = null;
         pauseHide = null;
+        modeBeforeTestAsk = null; // a new game: the old one's mode is not this one's
         endKeyView('the game said hello');
         sendAppKeys();
         sendClickAway();
@@ -5894,15 +5909,34 @@ function testAskView(a) {
   return { aid: a.aid, assistant: a.name, minutes: a.minutes, why: a.why, waiting: testAsks.length - 1 };
 }
 
-function showTestAsk() {
+let modeBeforeTestAsk = null; // the overlay's mode when the first waiting request showed
+function showTestAsk(answered = false) {
   const entry = apps.get('testask');
   if (!entry) return;
   if (testAsks.length) {
+    if (modeBeforeTestAsk === null) modeBeforeTestAsk = mode;
     openApp(entry);
     const w = windowOfApp('testask');
     if (w) toPage(w, { event: 'testask', request: testAskView(testAsks[0]) });
   } else {
     closeApp('testask');
+    // Answered in the window: the mode from before it showed. The player pressed F10 to reach its
+    // buttons, and closing it again would cycle on to hidden. Only after an answer given in
+    // interactive mode: a request left to time out, or a mode the player changed since, stays as
+    // the player has it.
+    const back = modeBeforeTestAsk;
+    modeBeforeTestAsk = null;
+    if (!answered || !back || !connected || mode !== 'interactive') return;
+    if (pauseHide) {
+      // The pause menu is still open: hidden again, and its close gives back its own mode.
+      log(`Test session: the overlay hidden again after the answer (the pause menu is open; it gives ${pauseHide.from} back)`);
+      hideUnderPause();
+      return;
+    }
+    if (mode !== back) {
+      log(`Test session: the overlay back to ${back} after the answer (it was ${mode})`);
+      sendJson({ cmd: 'overlay.mode', mode: back });
+    }
   }
 }
 
@@ -5937,7 +5971,7 @@ function finishTestAsk(a, allowed, why) {
     answer = { allowed: false, reason: allowed === false ? 'The player denied the test session' : 'No answer in the game within 2 minutes' };
   }
   for (const r of a.waiting) r(answer);
-  showTestAsk();
+  showTestAsk(allowed === true || allowed === false);
 }
 
 /**
@@ -5987,6 +6021,40 @@ function testSessionCall(token, tool) {
 // in front or not. The plugin plays them on a thread of its own (inject.cpp) and says how the play
 // ended; F10 opened, or the test session's end, ends it and lets every key up.
 let inputPlay = null; // { token } while one is under way
+// overlay_mode (MCP): an assistant sets the overlay's mode, as F10 does, for pictures of pinned
+// windows (passive) or of the launcher and windows (interactive). The plugin answers with its
+// 'overlay' event; this waits for it, up to 3 s.
+const OVERLAY_MODES = ['hidden', 'passive', 'interactive'];
+async function setOverlayMode(who, next) {
+  if (!OVERLAY_MODES.includes(next)) throw new Error(`The mode is one of ${OVERLAY_MODES.join(', ')}`);
+  if (!connected) throw new Error('Not connected to the game');
+  const was = mode;
+  const name = who?.name ?? 'an assistant';
+  if (pauseHide && next === 'hidden') {
+    // Hidden while the pause menu is open: its close gives back the mode from before it.
+    hideUnderPause();
+    if (was === 'hidden') return { mode, was, changed: false };
+  } else if (was === next) {
+    return { mode, was, changed: false };
+  } else {
+    sendJson({ cmd: 'overlay.mode', mode: next });
+  }
+  // The plugin's next 'overlay' event is its answer to this change.
+  let waiter;
+  const said = await new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 3000);
+    waiter = (m) => {
+      clearTimeout(timer);
+      resolve(m);
+    };
+    modeWaiters.add(waiter);
+  }).finally(() => modeWaiters.delete(waiter));
+  log(`Overlay: ${name} set the mode to ${next} (was ${was})${said === next ? '' : said ? `; the game went to ${said}` : '; no answer from the game'}`);
+  if (said === null) throw new Error(`The game did not answer within 3 s (it says ${mode})`);
+  if (said !== next) throw new Error(`The game went to ${said}, not ${next}`);
+  return { mode: said, was, changed: true };
+}
+
 async function playInput(ctx, who, { steps, closeOverlay }) {
   if (inputPlay) throw new Error('Another play is under way: wait for its answer');
   const own = (inputPlay = { token: ctx?.token ?? null });
@@ -7038,6 +7106,7 @@ function mcpHost() {
       note: noteTestCall,
     },
     playInput,
+    setOverlayMode,
     logs: () => mods.recentLog(),
     apps: () =>
       packageList().map((a) => ({

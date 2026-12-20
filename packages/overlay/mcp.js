@@ -37,8 +37,8 @@ REDnode runs overlay apps (web pages drawn on top of the game) and Node mods (No
 - api_read, api_call, api_get: live calls into the game. Game objects come back as {"$ref": n, "$type": "..."}; pass {"$ref": n} back as self. Most functions take the game instance first: pass {}. 64-bit numbers are strings. References die when a save loads.
 For a quest: game_facts and game_journal read facts and journal entries; game_facts_set, game_journal_set and game_teleport change the player's save or move V, and ask first.
 For tests: game_saves lists the player's saves (read only, from the main menu too); game_load loads one by name or index, or the last save, waits until V is in the world, and asks first.
-game_input plays keys, mouse moves and clicks into the game, in front or not, and asks first; look with game_image afterwards.
-For a test of many steps: test_session_start asks the player, in the game, for a test session of up to 60 minutes; while it runs, test_call runs the tools that ask first (game_load, game_input, game_teleport, api_call, the world_* changes and the rest) by name without asking. test_session_end ends it when the test is done.
+game_input plays keys, mouse moves and clicks into the game, in front or not, and asks first; look with game_image afterwards. overlay_mode sets the overlay's mode (hidden, passive, interactive) as F10 does, and asks first.
+For a test of many steps: test_session_start asks the player, in the game, for a test session of up to 60 minutes; while it runs, test_call runs the tools that ask first (game_load, game_input, overlay_mode, game_teleport, api_call, the world_* changes and the rest) by name without asking. test_session_end ends it when the test is done.
 Use api_read for reads: it runs functions named like reads (Get, Is, Has, Can, Find) and a TweakDB record's methods, and refuses the rest. api_call runs any function and can change the player's game, such as their money or health; archives_reload replaces files in the game's mod folder. Both ask the player before every call.
 Installed mods offer tools of their own, named <package>__<function>, described by the mod's author: those marked read-only run without asking, the rest ask the player first. mod_services lists every mod's tools, including ones started after this list was read; mod_read and mod_call call them by package and function.
 For in-game assistants, REDnode also runs EDGEmat's tools, named edgemat__mat_*: find a garment's materials by its in-game name, describe and recolor its layers, and make new materials, saving into the player's WolvenKit project. Its searches and descriptions run without asking; edits, new materials and library builds ask the player first.
@@ -271,6 +271,30 @@ function createMcp(host) {
             windows: a.windows,
           })),
         );
+      },
+    );
+
+    mcp.registerTool(
+      'overlay_mode',
+      {
+        title: 'Set the overlay mode',
+        description:
+          "Sets REDnode's overlay mode, as the player's F10 does: hidden (nothing of REDnode drawn), passive (HUD widgets and windows pinned to the HUD, " +
+          'the game takes the mouse and keys) or interactive (the launcher and open windows, with the overlay cursor, taking the mouse and keys). ' +
+          'game_state reads the mode now. For pictures with game_image (overlay: true); put the mode back afterwards. ' +
+          "Keys played with game_input do not change the mode: F10 played into the game goes to the game. The player is asked before every call.",
+        inputSchema: {
+          mode: z.enum(['hidden', 'passive', 'interactive']).describe('The mode to set'),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        _meta: ASK_FIRST,
+      },
+      async ({ mode }) => {
+        try {
+          return text(await host.setOverlayMode(who, mode));
+        } catch (err) {
+          return fail(err.message);
+        }
       },
     );
 

@@ -18,10 +18,12 @@ How to keep it:
 - **Tools on your PC can swap archives into the running game with the MCP server off**: the editor channel takes `archives.reload`, so a modding tool such as REDcode can put a packed mod in the game while you play, once you press **Allow** in the game. (REDcode's Pack and Play uses it from a version of REDcode to come; until then it still needs the MCP server switch.)
 - **Hold a person in the middle of a clip** (#68: https://github.com/Edgemodders/REDnode/issues/68, experimental): `world.pauseWorkspot(id)` stops a person in a workspot where they are in their gesture, and `world.pauseWorkspot(id, false)` lets them go on from there.
 - **Jump to a moment in a clip** (#68, experimental): `world.jumpWorkspot(id, clip, { at: 1.2 })` starts 1.2 seconds in, and with `pause: true` the person holds that pose.
+- **Assistants can open and close the overlay**: the MCP tool `overlay_mode` sets hidden, passive or interactive mode, as F10 does, so an assistant can take pictures of REDnode's windows. It asks you before every call; in a test session you allowed, `test_call` runs it without asking. A tool on your PC cannot press F10 for you: keys it plays go to the game.
 - **Blends in a written workspot** (#46: https://github.com/Edgemodders/REDnode/issues/46): `world.writeWorkspot` takes `enterBlend` (1.5 seconds hides the T pose a new person shows at a workspot's first play), `jumpBlend`, and a `blend` per clip.
 
 ### Changed
 
+- After you answer a test session request, the overlay goes back to the mode it had before the request showed, so the F10 you pressed to reach Allow does not leave the launcher open. A request you leave to time out changes nothing.
 - The MCP tool `apps` answers a short line per package, and an action (open, close, pin, restart) answers only that package; `detail: true` gives every field as before (the full list was about 215,000 characters).
 - REDnode and REDswap are built on RED4ext.SDK's official game 2.51 support (merged 2026-12-17) instead of a fork of it. They load and call the game as before.
 - The experimental bridge methods of 0.97.0's input spike (`input.devices`, `input.inject`, `input.state`, `input.stop`) are gone for mods, and so is the Input spike sample: only `game_input` plays input into the game, so no mod can do it without you knowing.
