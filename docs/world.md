@@ -2674,6 +2674,25 @@ Before: REDnode 0.101.1 deployed (the spike comes in the same build), a save loa
 | 5 | Press **V holds the head** and watch for 5 s | Look: does V's right hand reach the second person's head in first person? |
 | 6 | Press **Remove the people** | Both gone |
 
+### IK spike: results (2026-12-21, dev PC, REDnode 0.102.1, IK spike 0.1.6)
+
+**The hold works; the spike's own grab points do not yet** (RN47, six runs with the owner, the spike changed between them). Every step ran on 0.1.6:
+
+| Step | Result |
+|---|---|
+| 1. Two people | Pass, 0.4 m apart facing each other |
+| 2. Hold round | Pass: the right hand from 69 cm to 10 cm of the other's `LeftArm` slot (the joint), its target offset 12 cm toward the holder so the palm rests on the near surface; within 5.5 to 9 cm while the other moved. The owner: as expected |
+| 3. Own grab points | **Not working**: the `entSlotComponent` given at spawn is on the person with its seven `Grab_` slots and its `entHardTransformBinding` to `root` (read over MCP), but `GetSlotTransform` answers false for every one, while the game's own `Item_Attachment_Slot`, bound the same way, resolves. Likely an index the game builds only for components loaded from a file (unverified). A research item |
+| 4. Pull away | Pass: held from 10 cm out through 40 cm of pulling while the arm straightened, then let go at 0.86 m (the 0.8 m rule) |
+| 5. V holds the head | Pass (the owner's look), twice |
+
+What the runs found on the way:
+- **REDcode's `AnimProbeD.archive`** in `archive\pc\mod` (outside EDGEdeck) replaced the game's plain standing set with an Uthana wave facing the other way, which turned both people round. The owner had it moved out to `Projects\Removed from the game (2026-12-21)`.
+- **The target slot.** Facing each other, a right hand goes straight to the other's **left** shoulder; to their right one it crosses their chest, and IK goes through bodies (the owner's note). The hit representation has no left shoulder slot; `LeftArm` (the upper arm's bone at the shoulder joint) serves.
+- **The joint is inside the body.** A slot's place is the bone's joint, so a hand held there sits inside the arm. `SetEntityTarget`'s offset is in the slot's own frame: an offset toward the holder, worked out once at the grab, puts the palm on the surface and moves with the bone.
+- **Spacing.** At 0.75 m the target was past the 0.8 m letting go at once; at 0.5 m the arm was already straight; 0.4 m leaves it bent.
+- **REDnode 0.102.1** came from step 1's first run: a handle field (`parentTransform`) now takes a non-script object (`entHardTransformBinding`) as a value with `$type`.
+
 ## V held while acting (#70; 0.98.0)
 
 Asked for by REDcode for the EDGEanim pack and the phone scene (EDGEmobile's Chooms), built in REDnode 0.98.0 on 2026-12-14 at the owner's word.
