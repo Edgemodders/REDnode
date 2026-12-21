@@ -23,12 +23,13 @@ import { api, game, ui, world } from 'rednode';
 // probe AnimProbeD.archive replaced this set with a wave facing the other way and turned both people
 // round; the owner took it out of archive\pc\mod the same day.)
 const IDLE_2H = 'base\\animations\\npc\\generic_characters\\male_average\\interactive_scene\\generic_male_average__stand__2h_on_sides__01.anims';
-// The moving clip, a step and a turn: the Trauma Team medic's idle drew a weapon in RN47's second run.
-const TRANSITIONS = 'base\\animations\\npc\\generic_characters\\male_average\\interactive_scene\\generic_average_male_transitions.anims';
+// The moving clip, in place: arms crossed. (The Trauma Team medic's idle drew a weapon in RN47's second
+// run; a step into a walk moved the person into the other in the third.)
+const IDLE_CROSSED = 'base\\animations\\npc\\generic_characters\\male_average\\interactive_scene\\generic_male_average__stand__arms_crossed_front__01.anims';
 const RECORD = 'Character.trauma_team_paramedic';
 const CLIPS = [
   { set: IDLE_2H, anim: 'stand__2h_on_sides__01', name: 'stand' },
-  { set: TRANSITIONS, anim: 'stand__2h_on_sides__01__to__walk_0__turn0__01', name: 'moving' },
+  { set: IDLE_CROSSED, anim: 'stand__arms_crossed_front__01', name: 'moving' },
 ];
 const GAP = 0.5; // metres between the two people: within reach (0.75 put the other's shoulder 0.89 m away, past the 0.8 m letting go, in RN47's second run)
 const OWN_BONES = ['RightShoulder', 'LeftShoulder', 'Head', 'Neck', 'Spine3', 'RightArm', 'LeftArm'];
@@ -45,7 +46,10 @@ let chain = 'ikRightArm';
 let weight = 1;
 let fade = 0.3;
 let targetKind = 'entity';
-let target = 'RightShoulder';
+// Facing each other, a right hand goes straight ahead to the other's LEFT shoulder; to their right one it
+// crosses their chest, and IK goes through bodies (RN47's third run, the owner's note). The hit
+// representation has no left shoulder slot: LeftArm sits on the upper arm's bone at the shoulder joint.
+let target = 'LeftArm';
 let bindName = 'root';
 let releaseAt = 0.8;
 

@@ -1,7 +1,7 @@
 {
   "id": "ik-spike",
   "name": "IK spike: a hand held on another body",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "author": "Edgemodders",
   "description": "A spike for the owner's grapples (REDcode's pair mode, PM3 Hold Together): pins one person's hand to a point on another person's body with the game's own IK (IKTargetAddEvent on the arm chain), follows a slot on that body, measures from the bones how close the hand stays while both play clips, and lets go with a fade or past a distance. Also adds attachment points of its own on the bones (a slot component given at spawn). Asks for the bridge and archives permissions, to write its workspot.",
   "main": "mod.mjs",
