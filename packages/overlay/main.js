@@ -2267,6 +2267,10 @@ function onGameMessage(m) {
       return;
     case 'moved': {
       const w = windows.get(m.window);
+      if (w?.fitMoved > 0) {
+        w.fitMoved--; // a question window fitted to its content: no place to keep
+        return;
+      }
       if (w && w.app.manifest.fill !== 'screen') {
         const { width, height } = w.app.manifest;
         const first = !positions[w.app.manifest.id];
@@ -5398,6 +5402,29 @@ ipcMain.handle('rednode:app:action', (event, action, arg) => {
       writeJson('window-positions.json', positions);
     }
     return windowInfo(w);
+  } else if (action === 'fit') {
+    // One of REDnode's own question windows (Test session, Editor request...) as tall as its
+    // content, so a long reason or a wrapped line never runs off its bottom edge. The width stays
+    // the manifest's; the place is not saved, so the next question opens at its anchor again.
+    if (!w.app.prompt) throw new Error('Only REDnode\'s own question windows fit their content');
+    const m = w.app.manifest;
+    const height = Math.round(Math.min(900, Math.max(120, Number(arg?.height) || m.height)));
+    const now = sizeOf(w);
+    if (height === now.height) return windowInfo(w);
+    w.size = height === m.height ? null : { width: m.width, height };
+    w.win.setContentSize(m.width, height);
+    if (connected) {
+      // The plugin answers each size with "moved": not a place the player chose. A count, since
+      // two fits can be under way at once, cleared after 2 s so a missing answer never swallows
+      // a real drag.
+      w.fitMoved = (w.fitMoved || 0) + 1;
+      clearTimeout(w.fitMovedTimer);
+      w.fitMovedTimer = setTimeout(() => {
+        w.fitMoved = 0;
+      }, 2000);
+      sendJson({ cmd: 'window.size', window: w.id, width: m.width, height });
+    }
+    return windowInfo(w);
   } else if (action === 'reset') {
     delete positions[key];
     writeJson('window-positions.json', positions);
@@ -5892,7 +5919,8 @@ function fromEditorAsk(event) {
 // End in the launcher, at its time, when the assistant's sign-in is revoked, when the game's link
 // drops, and with the host.
 
-const TEST_MAX_MINUTES = 60;
+const TEST_MAX_MINUTES = 60; // what an assistant may ask for
+const TEST_PLAYER_MAX_MINUTES = 480; // what the player may set in the Test session window
 const TEST_ASK_MS = 2 * 60 * 1000;
 const TEST_DENY_MS = 5 * 60 * 1000;
 const testSessions = new Map(); // token -> { sid, name, client, why, started, ends, calls, timer }
@@ -5906,7 +5934,7 @@ function testSessionView(s) {
 
 function testAskView(a) {
   if (!a) return null;
-  return { aid: a.aid, assistant: a.name, minutes: a.minutes, why: a.why, waiting: testAsks.length - 1 };
+  return { aid: a.aid, assistant: a.name, minutes: a.minutes, maxMinutes: TEST_PLAYER_MAX_MINUTES, why: a.why, waiting: testAsks.length - 1 };
 }
 
 let modeBeforeTestAsk = null; // the overlay's mode when the first waiting request showed
@@ -5951,21 +5979,25 @@ function endTestSession(token, why) {
   return true;
 }
 
-function finishTestAsk(a, allowed, why) {
+function finishTestAsk(a, allowed, why, minutes = a.minutes) {
   const i = testAsks.indexOf(a);
   if (i < 0) return;
   testAsks.splice(i, 1);
   clearTimeout(a.timer);
-  log(`Test session: ${a.name}'s request for ${a.minutes} min: ${why}`);
+  log(`Test session: ${a.name}'s request for ${a.minutes} min: ${why}${allowed === true && minutes !== a.minutes ? ` for ${minutes} min, set by the player` : ''}`);
   let answer;
   if (allowed === true) {
     endTestSession(a.token, 'replaced');
     const started = Date.now();
-    const s = { sid: nextTestId++, name: a.name, client: a.client, why: a.why, started, ends: started + a.minutes * 60000, calls: 0 };
-    s.timer = setTimeout(() => endTestSession(a.token, 'its time is up'), a.minutes * 60000);
+    const s = { sid: nextTestId++, name: a.name, client: a.client, why: a.why, started, ends: started + minutes * 60000, calls: 0 };
+    s.timer = setTimeout(() => endTestSession(a.token, 'its time is up'), minutes * 60000);
     testSessions.set(a.token, s);
     notifyLauncher();
     answer = { allowed: true, session: testSessionView(s) };
+    if (minutes !== a.minutes) {
+      answer.minutes = minutes;
+      answer.note = `You asked for ${a.minutes} min; the player allowed ${minutes} min.`;
+    }
   } else {
     if (allowed === false) testDenied.set(a.token, Date.now() + TEST_DENY_MS);
     answer = { allowed: false, reason: allowed === false ? 'The player denied the test session' : 'No answer in the game within 2 minutes' };
@@ -6000,10 +6032,17 @@ function askTestSession(ctx, who, minutes, why) {
   });
 }
 
-function answerTestAsk(aid, allow) {
+function answerTestAsk(aid, allow, minutes) {
   const a = testAsks.find((x) => x.aid === aid);
   if (!a) throw new Error('That request is no longer waiting');
-  finishTestAsk(a, allow, allow ? 'allowed' : 'denied');
+  let mins = a.minutes;
+  if (allow && minutes !== undefined && minutes !== null) {
+    // The player's own length, from the window's field: whole minutes, 1 to 480.
+    const n = Number(minutes);
+    if (!Number.isInteger(n) || n < 1 || n > TEST_PLAYER_MAX_MINUTES) throw new Error(`The length is whole minutes, 1 to ${TEST_PLAYER_MAX_MINUTES}`);
+    mins = n;
+  }
+  finishTestAsk(a, allow, allow ? 'allowed' : 'denied', mins);
   return true;
 }
 
@@ -7237,9 +7276,9 @@ ipcMain.handle('rednode:testask:pending', (event) => {
   fromTestAsk(event);
   return testAskView(testAsks[0]);
 });
-ipcMain.handle('rednode:testask:answer', (event, aid, allow) => {
+ipcMain.handle('rednode:testask:answer', (event, aid, allow, minutes) => {
   fromTestAsk(event);
-  return answerTestAsk(Number(aid), allow === true);
+  return answerTestAsk(Number(aid), allow === true, minutes);
 });
 // The launcher's line for each running test session, with End.
 ipcMain.handle('rednode:tests:list', (event) => {

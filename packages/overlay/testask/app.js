@@ -2,6 +2,8 @@
 // session through the MCP tool test_session_start, and REDnode asks the player here. The
 // assistant's call waits for the answer, up to 2 minutes. The host opens this window while a
 // request waits and closes it once answered; only this window can answer.
+// The player may change the session's length before Allow (0.101.4): the field starts at what the
+// assistant asked for, and takes 1 to 480 minutes. The window is as tall as its content.
 
 const $ = (id) => document.getElementById(id);
 let request = null;
@@ -15,7 +17,28 @@ function show(r) {
   $('minutes').textContent = `${r.minutes} minute${r.minutes === 1 ? '' : 's'}`;
   $('why').textContent = r.why ? `For: ${r.why}` : '';
   $('why').hidden = !r.why;
+  $('length').value = String(r.minutes);
+  $('range').textContent = `(1 to ${r.maxMinutes ?? 480})`;
   setBusy(false);
+  fit();
+}
+
+// The player's length: whole minutes, 1 to the host's limit, or null with the error shown.
+function chosenMinutes() {
+  const max = request?.maxMinutes ?? 480;
+  const text = String($('length').value).trim();
+  const n = Number(text);
+  if (!/^\d+$/.test(text) || n < 1 || n > max) {
+    showError(`The length is whole minutes, 1 to ${max}.`);
+    return null;
+  }
+  return n;
+}
+
+function showError(text) {
+  $('error').textContent = text;
+  $('error').hidden = false;
+  fit();
 }
 
 function setBusy(on) {
@@ -28,19 +51,62 @@ function setBusy(on) {
 
 async function answer(allow) {
   if (!request || busy) return;
+  const minutes = allow ? chosenMinutes() : undefined;
+  if (allow && minutes === null) return;
+  $('error').hidden = true;
   setBusy(true);
   try {
-    await window.rednode.testask.answer(request.aid, allow);
+    await window.rednode.testask.answer(request.aid, allow, minutes);
   } catch (err) {
     setBusy(false);
-    $('error').textContent = String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
-    $('error').hidden = false;
+    showError(String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
   }
+}
+
+// As tall as the window's content: its title bar, the text (a long reason wraps to more lines),
+// the field and the buttons. The host keeps the width and clamps the height.
+let fitTimer = 0;
+let lastHeight = 0;
+function fit() {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(() => {
+    const want = contentHeight();
+    if (!want || Math.abs(want - lastHeight) < 2) return;
+    lastHeight = want;
+    window.rednode.windowAction('fit', { height: want }).catch(() => {});
+  }, 30);
+}
+
+// The height the window needs: from its top to the bottom of the button row, with the panel's
+// own padding (14 px) and border below it. The rows lay out the same whether or not they fit, so
+// this holds when the window is too short and when it is too tall.
+function contentHeight() {
+  const win = document.querySelector('rn-window');
+  const row = $('buttons');
+  if (!win || !row || win.hasAttribute('rolled')) return 0; // rolled up: nothing to measure
+  const body = win.shadowRoot?.querySelector('.body');
+  const below = body ? parseFloat(getComputedStyle(body).paddingBottom) || 14 : 14;
+  const border = parseFloat(getComputedStyle(win).borderBottomWidth) || 0;
+  const bottom = row.getBoundingClientRect().bottom + (body?.scrollTop ?? 0);
+  return Math.ceil(bottom - win.getBoundingClientRect().top + below + border + 2);
 }
 
 $('allow').addEventListener('click', () => answer(true));
 $('deny').addEventListener('click', () => answer(false));
+$('length').addEventListener('submit', () => answer(true));
+$('length').addEventListener('input', () => {
+  if (!$('error').hidden) {
+    $('error').hidden = true;
+    fit();
+  }
+});
 window.rednode.testask.pending().then(show, () => {});
 window.rednode.on((m) => {
   if (m.event === 'testask') show(m.request);
+  // Reset position puts the window back to the manifest's size: fit it again.
+  if (m.event === 'window-info') {
+    lastHeight = 0;
+    fit();
+  }
 });
+document.fonts?.ready.then(fit);

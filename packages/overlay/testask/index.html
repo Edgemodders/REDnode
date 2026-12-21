@@ -5,25 +5,32 @@
 <title>Test session</title>
 <script src="rednode://ui/rednode-ui.js"></script>
 <style>
-  html, body { margin: 0; width: 560px; height: 360px; overflow: hidden; background: transparent; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
   rn-window { position: absolute; inset: 0; }
   p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
   .dim { color: var(--rn-dim); font-size: 13px; }
   .why { font-style: italic; }
   #error { color: var(--rn-danger); font-size: 13px; margin: 0 0 8px; }
   .row { display: flex; align-items: center; gap: 10px; }
+  .length { margin: 0 0 12px; font-size: 15px; }
+  .length rn-input { width: 96px; }
   #left { flex: 1; font: 600 13px var(--rn-mono); color: var(--rn-dim); }
   kbd { font: 700 12px var(--rn-mono); padding: 1px 6px; border: 1px solid var(--rn-line); color: var(--rn-fg); }
 </style>
 </head>
 <body>
-  <rn-window title="An assistant asks for a test session" no-space>
+  <rn-window title="An assistant asks for a test session" no-space no-rollup>
     <p><b id="assistant">An assistant</b> asks to run a test in your game for <b id="minutes">30 minutes</b>.</p>
     <p class="why dim" id="why" hidden></p>
     <p>While it runs, it can change your game without asking for each step: load saves, move V, spawn and remove things, set facts and the weather, swap archives and call game functions.</p>
     <p class="dim">Progress you have not saved can be lost when it loads a save. The session shows in the launcher, where <b>End</b> stops it at once. It also ends at its time and when the game closes.</p>
+    <div class="row length">
+      <span>Allow it for</span>
+      <rn-input id="length" type="number" title="How long the session lasts, 1 to 480 minutes"></rn-input>
+      <span>minutes <span class="dim" id="range">(1 to 480)</span></span>
+    </div>
     <p id="error" hidden></p>
-    <div class="row">
+    <div class="row" id="buttons">
       <span id="left">Press <kbd>F10</kbd> to use the mouse here.</span>
       <rn-button id="deny" variant="ghost">Deny</rn-button>
       <rn-button id="allow">Allow</rn-button>

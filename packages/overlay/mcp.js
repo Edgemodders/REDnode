@@ -1521,6 +1521,7 @@ function createMcp(host) {
             'For a test you run in the game: asks the player, in the game, to allow a test session for you, for up to 60 minutes. ' +
             "While it runs, test_call runs REDnode's tools that change the game (api_call, game_load, game_teleport, the world_* changes, " +
             'archives_reload and the rest that ask first) without the player answering each call. Waits up to 2 minutes for the answer. ' +
+            "The player may change the length before allowing it (up to 480 minutes): the answer then gives minutes and a note, and the session's ends. " +
             'Answers the session (its end, its calls) when one already runs. The player sees it in the REDnode launcher and can end it at any time.',
           inputSchema: {
             minutes: z.number().int().min(1).max(60).optional().describe('How long, 1 to 60 minutes (30 by default)'),

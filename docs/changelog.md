@@ -23,6 +23,8 @@ How to keep it:
 
 ### Changed
 
+- **You choose how long a test session lasts**: the Test session window has a minutes field, filled with what the assistant asked for. Change it before **Allow**, from 1 minute to 8 hours; the assistant is told the length you set.
+- The Test session window is as tall as its text, so a long reason no longer runs off its bottom edge.
 - After you answer a test session request, the overlay goes back to the mode it had before the request showed, so the F10 you pressed to reach Allow does not leave the launcher open. A request you leave to time out changes nothing.
 - The MCP tool `apps` answers a short line per package, and an action (open, close, pin, restart) answers only that package; `detail: true` gives every field as before (the full list was about 215,000 characters).
 - REDnode and REDswap are built on RED4ext.SDK's official game 2.51 support (merged 2026-12-17) instead of a fork of it. They load and call the game as before.

@@ -61,7 +61,7 @@ contextBridge.exposeInMainWorld('rednode', {
   pointerLock: (on) => ipcRenderer.invoke('rednode:app:pointer-lock', !!on),
   /** Asks the plugin for Esc (true): it then goes to this page instead of leaving interactive mode; used by the page's Keyboard Lock API (#34). */
   keyboardLock: (on) => ipcRenderer.invoke('rednode:app:keyboard-lock', !!on),
-  /** A title-bar action on this window: 'space' (to a space's name or '*'), 'pin-hud' (true or false), 'reset', 'size' ({ width, height }, a resizable window only), 'app-key' (asks the player for the app's key; 'clear' removes it). Answers the window info. */
+  /** A title-bar action on this window: 'space' (to a space's name or '*'), 'pin-hud' (true or false), 'reset', 'size' ({ width, height }, a resizable window only), 'fit' ({ height }, REDnode's own question windows only: as tall as their content), 'app-key' (asks the player for the app's key; 'clear' removes it). Answers the window info. */
   windowAction: (action, arg) => ipcRenderer.invoke('rednode:app:action', action, arg),
   /** Installed apps and mods. Only the built-in launcher and Mod Manager may use these; other apps get an error. */
   apps: {
@@ -184,7 +184,7 @@ contextBridge.exposeInMainWorld('rednode', {
   /** REDnode's Test session window only (#57 step 2): the waiting request, and the player's answer. */
   testask: {
     pending: () => ipcRenderer.invoke('rednode:testask:pending'),
-    answer: (aid, allow) => ipcRenderer.invoke('rednode:testask:answer', aid, allow),
+    answer: (aid, allow, minutes) => ipcRenderer.invoke('rednode:testask:answer', aid, allow, minutes),
   },
   /** The mod log, for apps built into REDnode. Other apps get an error. New lines arrive as {event: 'mod-log', entries}. */
   logs: {

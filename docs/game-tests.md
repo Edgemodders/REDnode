@@ -368,7 +368,18 @@ EDGEweb took wiki pictures through these tools in a test session on 0.101.2 and 
 | Open the overlay (interactive mode) from a tool | **Built in REDnode 0.101.3** (the owner's yes, 2026-12-18): the MCP tool `overlay_mode`, asking first, run by `test_call` in a session. `game_input` with F10 could not do it: REDnode's own window procedure passes injected keys to the game untouched, by design, so a play cannot open F10's windows. The same build gives the mode back after a Test session answer (the F10 pressed to reach Allow left the launcher open), only after a real answer and never under the pause menu's hide; a review found four faults in the first draft (a timeout undoing the player's mode, the pause menu's hide, a mode kept across a new game, a polled answer), all fixed and checked (scratchpad `om/check.cjs`, 32) |
 | Click and type inside an overlay window | Nothing presses a button in a page: `window_image` and `window_text` only read. The host could send a page input as the mock game does; to design with the owner |
 | Move the game's own menu pointer | The game's menu cursor did not follow `game_input`'s mouse moves (the hub and the map; the game was not in front). REDnode plays raw mouse movement, which turns the view; the menus may read the Windows pointer instead. Unverified with the game in front |
-| A short answer from the `apps` tool | Done in the source for the next build: a short line per package, the one package for an action, `detail: true` for everything |
+| A short answer from the `apps` tool | Done in REDnode 0.101.3: a short line per package, the one package for an action, `detail: true` for everything |
 
 A `wait` at the end of a play counts nothing in its `ms` (`ms` is the time of the last event), so a key then a 2500 ms wait answered 78 ms. A wait between two events counts.
+
+#### A second sitting on 0.101.3 (2026-12-20)
+
+The owner allowed EDGEweb a 60 minute session at 21:09. Worked as described: `test_session_start`, `overlay_mode` through `test_call` (passive to interactive and back, `was` right both ways), `apps` open, close, pin-hud and unpin-hud, the short `apps` list, `game_image` with the overlay, `window_places`, `world_spawn` and `world_remove`; two wiki pictures published. What stopped the rest, by how many pictures each holds:
+
+| Wish | Why it does not work now |
+|---|---|
+| Click and type inside an overlay window (about 20 pictures) | The row above. Apps open on their start state (the Mod Editor with no mod, the UI Workbench on Inspect, the Save Manager on Details, the Mod Manager with nothing selected). A click at a point of a window, and text typed into its focused field, run by `test_call`, would open nearly all of them |
+| Make a script object through `api_call` (about 30 EDGEfx pictures) | `api_call` with `fn: "$new"` answers that the class has no static function `$new`: the package's `api.$new` has no MCP form. EDGEfx plays an effect with `api.$new("PlayEffectDeviceOperation")` and `Execute(entity)`. Either `$new` in `api_call`, or `mod_call` inside a test session for packages the player names when allowing it |
+| Punctuation keys in `game_input` | `{ key: "/" }` and `{ key: "Slash" }` answer "unknown key". REDcode's PairGame move is on the slash key |
+| Stop an app's service process | `apps` open starts a page app's service (Mod Editor, UI Workbench, Save Manager went from stopped to running) and `apps` has no stop. Whether they stop by themselves after a close is to check |
 
