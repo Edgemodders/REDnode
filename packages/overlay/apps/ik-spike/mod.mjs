@@ -31,7 +31,7 @@ const CLIPS = [
   { set: IDLE_2H, anim: 'stand__2h_on_sides__01', name: 'stand' },
   { set: IDLE_CROSSED, anim: 'stand__arms_crossed_front__01', name: 'moving' },
 ];
-const GAP = 0.5; // metres between the two people: within reach (0.75 put the other's shoulder 0.89 m away, past the 0.8 m letting go, in RN47's second run)
+const GAP = 0.4; // metres between the two people's centres: close, so the arm lands bent and Pull away straightens it (0.75 put the other's shoulder 0.89 m away, past the 0.8 m letting go; at 0.5 the arm was already straight: RN47, 2026-12-21)
 const OWN_BONES = ['RightShoulder', 'LeftShoulder', 'Head', 'Neck', 'Spine3', 'RightArm', 'LeftArm'];
 const HIT_SLOTS = ['RightShoulder', 'LeftTorso', 'Chest', 'Head', 'RightArm', 'LeftArm'];
 
