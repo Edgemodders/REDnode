@@ -120,6 +120,7 @@ function makeRow(item) {
     line.append(el('span', 'perm-what', `Asks for ${p.what}`));
     const allow = document.createElement('rn-toggle');
     allow.setAttribute('label', 'Allowed');
+    allow.setAttribute('data-rn-guard', ''); // only the player allows a permission (window_input refuses it)
     allow.addEventListener('change', (e) =>
       act(item.name, () => window.rednode.apps.grant(item.id, p.name, e.detail.checked)),
     );

@@ -28,7 +28,7 @@ REDnode runs overlay apps (web pages drawn on top of the game) and Node mods (No
 - apps: the installed apps and mods, their state and memory; open, close, restart.
 - game_state, perf: what the game shows, and what the overlay costs.
 - gameapi_lookup: game types and functions with the exact signatures api uses. Look before calling.
-- window_text, window_image: what an overlay window shows. window_console: what its page logged.
+- window_text, window_image: what an overlay window shows. window_console: what its page logged. window_controls lists its buttons, fields and tabs with their boxes; window_input clicks, hovers, scrolls, drags and types in it, and asks first.
 - game_image: the game's screen as the player sees it, with or without the overlay.
 - tweakdb: TweakDB flats and records, read from the running game.
 - archives_reload: swaps changed archives into the running game (through REDswap, installed with REDnode), for seeing an asset change without a restart. Afterwards what V wears, REDnode's spawns and the game's entities within 30 m of V that use a swapped file show the new version. Archives that change the game's sound paks are swapped with the game paused and its sound index loaded again; a sound that just played may keep its old version until the game loads it again (for a weapon, equip it again).
@@ -38,7 +38,7 @@ REDnode runs overlay apps (web pages drawn on top of the game) and Node mods (No
 For a quest: game_facts and game_journal read facts and journal entries; game_facts_set, game_journal_set and game_teleport change the player's save or move V, and ask first.
 For tests: game_saves lists the player's saves (read only, from the main menu too); game_load loads one by name or index, or the last save, waits until V is in the world, and asks first.
 game_input plays keys, mouse moves and clicks into the game, in front or not, and asks first; look with game_image afterwards. overlay_mode sets the overlay's mode (hidden, passive, interactive) as F10 does, and asks first.
-For a test of many steps: test_session_start asks the player, in the game, for a test session of up to 60 minutes; while it runs, test_call runs the tools that ask first (game_load, game_input, overlay_mode, game_teleport, api_call, the world_* changes and the rest) by name without asking. test_session_end ends it when the test is done.
+For a test of many steps: test_session_start asks the player, in the game, for a test session of up to 60 minutes; while it runs, test_call runs the tools that ask first (game_load, game_input, overlay_mode, window_input, game_teleport, api_call, the world_* changes and the rest) by name without asking. test_session_end ends it when the test is done.
 Use api_read for reads: it runs functions named like reads (Get, Is, Has, Can, Find) and a TweakDB record's methods, and refuses the rest. api_call runs any function and can change the player's game, such as their money or health; archives_reload replaces files in the game's mod folder. Both ask the player before every call.
 Installed mods offer tools of their own, named <package>__<function>, described by the mod's author: those marked read-only run without asking, the rest ask the player first. mod_services lists every mod's tools, including ones started after this list was read; mod_read and mod_call call them by package and function.
 For in-game assistants, REDnode also runs EDGEmat's tools, named edgemat__mat_*: find a garment's materials by its in-game name, describe and recolor its layers, and make new materials, saving into the player's WolvenKit project. Its searches and descriptions run without asking; edits, new materials and library builds ask the player first.
@@ -372,6 +372,86 @@ function createMcp(host) {
       async () => {
         try {
           return text(await host.windowPlaces());
+        } catch (err) {
+          return fail(err.message);
+        }
+      },
+    );
+
+    mcp.registerTool(
+      'window_controls',
+      {
+        title: 'Window controls',
+        description:
+          "The controls an overlay window shows now (buttons, switches, fields, tabs, list rows and anything clickable), through the UI kit's shadow roots: " +
+          "each one's tag, text, box in the window's own pixels (as window_image's picture), and whether it is disabled, checked, or guarded (only the player may change it). " +
+          'Also the window size and the focused field. For window_input: click a control at its box centre, or by its text.',
+        inputSchema: { id: z.string().describe('The app id, or a mod window id such as "hello-mod~main", as window_places gives it') },
+        annotations: READ,
+      },
+      async ({ id }) => {
+        try {
+          return text(await host.windowControls(id));
+        } catch (err) {
+          return fail(err.message);
+        }
+      },
+    );
+
+    const target = z
+      .object({
+        x: z.number().optional().describe("A point in the window's own pixels (as window_image's picture), with y"),
+        y: z.number().optional(),
+        text: z.string().optional().describe("A shown control's visible text (exact first, then containing it, case ignored)"),
+        exact: z.boolean().optional().describe('With text: only an exact match'),
+        selector: z.string().optional().describe('A CSS selector, looked up inside open shadow roots too'),
+        nth: z.number().int().min(0).optional().describe('Which match, from 0 (smallest control first for text)'),
+      })
+      .describe('A point { x, y }, a control by { text }, or { selector }');
+    mcp.registerTool(
+      'window_input',
+      {
+        title: 'Click and type in a window',
+        description:
+          'Sends input to an overlay window\'s page, in order, as the player\'s mouse and keyboard would: ' +
+          '{ click: target, button?: "left"|"right"|"middle", double?: true }, { hover: target }, { scroll: target, delta?: -120 (negative scrolls down, positive up, 120 a wheel notch) }, ' +
+          '{ drag: { from: target, to: target, steps?: 12 } }, { type: "text" } into the focused field, { key: "Enter"|"Tab"|"Esc"|"Backspace"|"Delete"|"Space"|"Up"|"Down"|"Left"|"Right"|"Home"|"End"|"PageUp"|"PageDown"|"F1".."F24"|one character }, ' +
+          'each with ctrl, shift or alt (Ctrl+A: { key: "a", ctrl: true }), and { wait: ms }. A target is a point { x, y } in the window\'s own pixels (as window_image\'s picture and window_controls\' boxes), ' +
+          'a control by its { text }, or a { selector }. It does not move the game\'s cursor or change the overlay\'s mode. ' +
+          "Refused: REDnode's own question windows (Test session, Connect, Key request, Editor request, Key binding), windows that run code or speak for the player " +
+          '(the Console, debuggers, the Task Manager, the Tools Manager, REDagent and other assistants, the Save Manager), controls only the player may change (permissions, the MCP server, sign-ins, ' +
+          'Developer mode, keys, debuggers, Get and Remove), clipboard keys, and typing or keys in a package with admin, agent or a key permission (the Mod Editor and UI Workbench take clicks only). One action per step. ' +
+          'Answers what each step reached. Look with window_image afterwards. The player is asked before every call.',
+        inputSchema: {
+          id: z.string().describe('The app id, or a mod window id such as "hello-mod~main", as window_places gives it'),
+          steps: z
+            .array(
+              z.object({
+                click: target.optional(),
+                hover: target.optional(),
+                scroll: target.optional(),
+                drag: z.object({ from: target, to: target, steps: z.number().int().min(2).max(60).optional() }).optional(),
+                type: z.string().max(2000).optional(),
+                key: z.string().optional(),
+                wait: z.number().min(0).max(10000).optional(),
+                button: z.enum(['left', 'right', 'middle']).optional(),
+                double: z.boolean().optional(),
+                delta: z.number().optional(),
+                ctrl: z.boolean().optional(),
+                shift: z.boolean().optional(),
+                alt: z.boolean().optional(),
+              }),
+            )
+            .min(1)
+            .max(60)
+            .describe('The input, in order'),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        _meta: ASK_FIRST,
+      },
+      async ({ id, steps }) => {
+        try {
+          return text(await host.windowInput(who, id, steps));
         } catch (err) {
           return fail(err.message);
         }
@@ -1786,7 +1866,12 @@ const WINDOW_TEXT = `(() => {
         if (t) out.push(t);
       } else if (c.nodeType === 1) {
         if (!visible(c) || c.tagName === 'SCRIPT' || c.tagName === 'STYLE') continue;
-        if ((c.tagName === 'INPUT' || c.tagName === 'TEXTAREA') && c.value) out.push('[' + c.value + ']');
+        if ((c.tagName === 'INPUT' || c.tagName === 'TEXTAREA') && c.value) {
+          // A password, or a field under data-rn-guard (a key being typed): never read back.
+          let guarded = c.type === 'password';
+          for (let e = c; e && !guarded; e = e.parentElement || (e.parentNode && e.parentNode.host)) if (e.hasAttribute && e.hasAttribute('data-rn-guard')) guarded = true;
+          out.push(guarded ? '[hidden, ' + c.value.length + ' characters]' : '[' + c.value + ']');
+        }
         if (c.tagName === 'SLOT') { for (const a of c.assignedNodes({ flatten: true })) walk({ childNodes: [a] }); continue; }
         if (c.shadowRoot) walk(c.shadowRoot); else walk(c);
       }

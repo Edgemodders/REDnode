@@ -40,6 +40,7 @@ const appKeysRules = require('./appkeys');
 const { createAttached } = require('./attached');
 const { createBridgeShare } = require('./bridge-share');
 const { hasRemoteFrames, createRouter } = require('./frames');
+const { createWindowInput } = require('./window-input');
 const { createLookup } = require('./gameapi-lookup');
 const { createMapPins } = require('./mappins');
 const { createSaves } = require('./saves');
@@ -1856,6 +1857,34 @@ function windowOfApp(appId) {
   for (const w of windows.values()) if (w.app.manifest.id === appId) return w;
   return null;
 }
+
+// window_input and window_controls (MCP, 0.101.5): clicks, moves, drags, the wheel and keys sent
+// to a window's page, and the controls it shows. window-input.js has the rules.
+// Which windows an assistant may click and type in: an allow list, after two reviews of 0.101.5
+// before it shipped found that guarding REDnode's own powerful controls one by one kept leaking
+// (the Console, debuggers, the Mod Manager's inspector, the Mod Editor's Debug and Delete).
+// Allowed: windows of players' packages (apps and Node mods, their ~ builder windows too) that the
+// player has not trusted with code, a paid service or keys (admin, agent, keys:<service>).
+// Refused: every window that is part of REDnode (the launcher, the Mod Manager, the Console and
+// the rest), debuggers, the Task Manager, the Tools Manager, the Mod Editor, the UI Workbench,
+// the Save Manager, and any package that provides an assistant (agent). REDnode's own windows
+// come back once the guard is enforced in the page as each event arrives.
+const NO_INPUT = new Set(['console', 'taskmanager', 'toolsmanager', 'redagent', 'save-manager', 'mod-editor', 'api-docs', 'ui-workbench']);
+function windowInputPolicy(w) {
+  const id = w.app.manifest.id;
+  if (w.app.debugger || id.startsWith('debugger~')) return { deny: 'A debugger window runs code: only the player uses it.' };
+  const owner = ownerOf(w);
+  const pkg = owner?.manifest.id ?? id;
+  const name = owner?.manifest.name ?? id;
+  if (w.app.builtin || owner?.builtin || w.app.pins) return { deny: `"${name}" is part of REDnode: assistants do not click in REDnode's own windows yet.` };
+  if (NO_INPUT.has(id) || NO_INPUT.has(pkg)) return { deny: `"${name}" is for the player only: it runs or edits code, spends on a service or deletes data.` };
+  if ((owner?.manifest.provides ?? []).includes('agent')) return { deny: `"${name}" is an assistant that spends on your key: only the player uses it.` };
+  const perms = owner?.manifest.permissions ?? [];
+  const trusted = perms.filter((p) => (p === 'admin' || p === 'agent' || p.startsWith('keys:')) && isGranted(pkg, p));
+  if (trusted.length) return { deny: `"${name}" has ${trusted.join(', ')}: only the player uses it.` };
+  return {};
+}
+const windowInputs = createWindowInput({ windowOfApp: (id) => windowOfApp(id), log: (t) => log(t), policy: windowInputPolicy });
 
 // ---------- pipe ----------
 
@@ -5152,6 +5181,7 @@ ipcMain.handle('rednode:app:debug', (event) => {
   if (!settings.developer) throw new Error('Developer mode is off');
   const w = windowFor(event.sender);
   if (!w || w.app.debugger) return false;
+  if (w.assistInput) throw new Error('Not while an assistant sends input to this window');
   const modId = w.app.built ? built.get(w.app.built)?.modId : null;
   if (modId && mods.has(modId) && mods.info(modId, []).inspector) openNodeDebugger(modId, 'overlay');
   else openDebugger(w, 'overlay');
@@ -5378,6 +5408,8 @@ ipcMain.handle('rednode:app:action', (event, action, arg) => {
     if (!owner || owner.pinned || owner.prompt || owner.pins || owner.manifest.kind === 'hud') throw new Error('This window cannot have a key');
     if (arg === 'clear') setAppKey(owner.manifest.id, null);
     else askAppKey(owner.manifest.id);
+  } else if (action === 'edit' && w.assistInput) {
+    throw new Error('Not while an assistant sends input to this window');
   } else if (action === 'edit') {
     // The title bar's Edit (0.85.0): this window's package in the installed editor, copied at once.
     const owner = ownerOf(w);
@@ -7181,6 +7213,8 @@ function mcpHost() {
       return w && !w.win.isDestroyed() ? w.win.webContents : null;
     },
     consoleOf: (id) => windowOfApp(id)?.console ?? null,
+    windowInput: (who, id, steps) => windowInputs.input(who, id, steps),
+    windowControls: (id) => windowInputs.controls(id),
     windowPlaces,
     call: bridgeCall,
     reloadArchives: (files, refresh) => reloadArchives({ mcp: true }, { files, refresh }),

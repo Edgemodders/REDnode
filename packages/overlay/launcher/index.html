@@ -158,7 +158,7 @@
     <div class="drawers">
     <rn-window id="drawer" title="Settings" drawer closable hidden>
       <div id="settings-view">
-      <div class="setting">
+      <div class="setting" data-rn-guard>
         <div class="head">Keys <rn-button id="keys-open" variant="ghost">Open</rn-button></div>
         <div class="what">Your AI service keys, shared with every EDGE tool.</div>
       </div>
@@ -170,7 +170,7 @@
         <rn-toggle id="hot" label="Hot reload"></rn-toggle>
         <div class="what">Restarts a mod or reloads an app on a change.</div>
       </div>
-      <div class="setting">
+      <div class="setting" data-rn-guard>
         <rn-toggle id="mcp" label="MCP server"></rn-toggle>
         <div class="what">For AI agents on this PC, such as Claude Code. An agent asks to connect, and you allow it in the game.</div>
         <div class="what warn" id="mcp-waiting" hidden></div>
@@ -180,7 +180,7 @@
           <div id="mcp-client-list"></div>
         </div>
       </div>
-      <div class="setting">
+      <div class="setting" data-rn-guard>
         <rn-toggle id="dev" label="Developer mode"></rn-toggle>
         <div class="what">A debug button on every window's title bar.</div>
         <div class="devdirs" id="devdirs" hidden>
@@ -217,7 +217,7 @@
       </div>
       </div>
     </rn-window>
-    <rn-window id="keys-drawer" title="Keys" drawer closable hidden>
+    <rn-window id="keys-drawer" title="Keys" drawer closable hidden data-rn-guard>
       <div id="keys-view">
         <div class="what">Shared with every EDGE tool on this PC, encrypted for your Windows user. Only the last 4 characters show.</div>
         <div id="key-list"><p class="what">Reading keys...</p></div>

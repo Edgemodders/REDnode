@@ -378,7 +378,7 @@ The owner allowed EDGEweb a 60 minute session at 21:09. Worked as described: `te
 
 | Wish | Why it does not work now |
 |---|---|
-| Click and type inside an overlay window (about 20 pictures) | The row above. Apps open on their start state (the Mod Editor with no mod, the UI Workbench on Inspect, the Save Manager on Details, the Mod Manager with nothing selected). A click at a point of a window, and text typed into its focused field, run by `test_call`, would open nearly all of them |
+| Click and type inside an overlay window (about 20 pictures) | **Built in REDnode 0.101.5** (the owner's go, 2026-12-20): `window_input` and `window_controls` (docs/mcp.md). Before it: the row above. Apps open on their start state (the Mod Editor with no mod, the UI Workbench on Inspect, the Save Manager on Details, the Mod Manager with nothing selected). A click at a point of a window, and text typed into its focused field, run by `test_call`, would open nearly all of them |
 | Make a script object through `api_call` (about 30 EDGEfx pictures) | `api_call` with `fn: "$new"` answers that the class has no static function `$new`: the package's `api.$new` has no MCP form. EDGEfx plays an effect with `api.$new("PlayEffectDeviceOperation")` and `Execute(entity)`. Either `$new` in `api_call`, or `mod_call` inside a test session for packages the player names when allowing it |
 | Punctuation keys in `game_input` | `{ key: "/" }` and `{ key: "Slash" }` answer "unknown key". REDcode's PairGame move is on the slash key |
 | Stop an app's service process | `apps` open starts a page app's service (Mod Editor, UI Workbench, Save Manager went from stopped to running) and `apps` has no stop. Whether they stop by themselves after a close is to check |
