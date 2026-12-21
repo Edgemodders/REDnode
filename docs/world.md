@@ -2134,6 +2134,8 @@ Claude drives it over MCP in the same test session as `game_input`'s test (docs/
 | 2 | `game_load` that save | Within 30 s the host log says "from a save held by REDnode, given back to the game's cycle", with the seconds after V arrived |
 | 3 | `world_weather` 35 s after V arrived | `held: false` |
 
+**Passed on 2026-12-18** (dev PC, REDnode 0.101.1, Claude driving in RN46's test session): rain set, a manual save made by the owner, `game_load` with `last: true` (since `game_saves` got no list from the game, twice). The host log said the weather from a save held by REDnode was given back to the game's cycle 8 s after V arrived, and `world_weather` then read `held: false`.
+
 ## An environment of a mod's own (#71): the static reading
 
 Asked for by EDGEfab (its Shadow Box) and EDGEspace on 2026-12-15: apply an `.envparam` of a mod's own to the whole world while a package runs, and take it off again. No script call does it; the game does it with the quest node `questPlayEnv_NodeType`, the sibling of the weather node. Read in 2.51's exe the same night (helpers in this session's scratchpad `g251/`: `strref.py`, `envvt.py`, `dis.sh`; no game code committed). **Nothing is built or tried.**
@@ -2606,6 +2608,10 @@ REDnode 0.100.0 or later with Workspot spike 0.2.0, in the game. About 5 minutes
 | 1 | Load a save and stand in an open, flat space. Open the **Workspot spike** window | Its part 5, **Pause, go on, a moment in a clip** |
 | 2 | Press **Pause and seek round** and leave the game as it is until the log says done (about a minute and a half) | One person 3 m in front of V, who freezes and goes on, then leaves. Ten or so lines, each YES or NO, then "… of … as wanted" |
 | 3 | Tell Claude it is done | Claude reads the numbers: the hold, the two moments, the clip's own time from the jump, and the blends of 1.5 and 0 s |
+
+#### Pause and seek: first run (2026-12-18, dev PC, REDnode 0.101.1): a crash, fixed in 0.101.2
+
+In RN46's sitting, the round's first `workspot.signal` crashed the game: an access violation reading 0x18C18. The dump showed why: `NativeOf` read `CScriptNativeFunctionMap::s_nativeFunctions` (hash 0x5A7D28A9) as a pointer to the table, but on 2.51 the table is an **array in place** at that address. It read 0 and indexed from there (0x3183 entries of 8 bytes is 0x18C18). `SendJumpCommandEnt`'s handler (`+0x1e7b970`) is entry 0x3183 of the array itself. REDnode 0.101.2 reads the array in place first and falls back to a pointer only when it points into committed memory; every result must lie in the game's image. The round runs again on 0.101.3 (RN46's step 7).
 
 ## Hand IK on another body (grapples): spike
 
