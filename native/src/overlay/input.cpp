@@ -564,6 +564,8 @@ LRESULT CALLBACK WndProc(HWND aWnd, UINT aMsg, WPARAM aWParam, LPARAM aLParam)
         SetAudioFront(aWParam != 0);
         SetGamepadFront(aWParam != 0);
         Log("Overlay: the game %s the front (mode %s)", aWParam ? "came back to" : "left", ModeName(GetMode()));
+        // #73: a package's mouse take made while the game was behind waits for the front.
+        SendJson(std::string("{\"event\":\"front\",\"front\":") + (aWParam ? "true" : "false") + "}");
         break;
     default:
         break;

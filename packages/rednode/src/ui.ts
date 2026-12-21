@@ -705,6 +705,57 @@ export const ui = {
   },
 
   /**
+   * Takes the mouse for this package (#73): the overlay goes to interactive mode with only this
+   * package's windows shown (solo mode), its newest window in front with the keyboard, and Esc
+   * held for that page, so neither clicks nor Esc reach the game. For a package that was just
+   * asked to show something from outside the game, such as a desktop tool through the editor
+   * channel. `takeMouse(false)` gives it all back: the overlay's mode from before, unless the
+   * player changed it since.
+   *
+   * Needs the `"solo"` permission. Resolves `true` when taken, or when the take waits for the
+   * game to come to the front (a call made while VS Code has it); `false` when refused (no solo
+   * permission, not connected, a game menu open), with the reason in the package's log. F10 and
+   * a click away still work and win: the take ends where the player put it. It is also given
+   * back by itself when the package stops, a save loads, a game menu or the pause menu opens, or
+   * another package takes the mouse. {@link ui.onMouse} hears every start and end, and
+   * `game.state().overlayBy` says whether the last change of mode was a package's or the
+   * player's. From REDnode 0.102.0.
+   *
+   * @example
+   * ```ts
+   * import { ui } from "rednode";
+   *
+   * if (typeof ui.takeMouse === "function") await ui.takeMouse(true);  // the box is ready
+   * // ...
+   * await ui.takeMouse(false);                                         // the box closes
+   * ```
+   */
+  async takeMouse(on = true): Promise<boolean> {
+    const t = transport() as Transport & { takeMouse?(on: boolean): Promise<unknown> };
+    const page = (globalThis as { rednode?: { pkg?: { takeMouse?(on: boolean): Promise<unknown> } } }).rednode?.pkg;
+    const take = t.takeMouse ? (v: boolean) => t.takeMouse!(v) : page?.takeMouse;
+    if (!take) throw new Error("rednode: takeMouse needs REDnode 0.102.0 or later");
+    try {
+      return (await take(!!on)) === true;
+    } catch (err) {
+      throw cleanError(err);
+    }
+  },
+
+  /**
+   * Hears this package's mouse take (#73): `taken` true when it starts (also after waiting for
+   * the game to come to the front), false when it ends, with `why`: "given back", "the player
+   * went passive" (or hidden), "a game menu opened", "a save loads", "the package stopped",
+   * another package's name "took it", or why a take was refused. Returns a function that stops
+   * listening.
+   */
+  onMouse(handler: (taken: boolean, why?: string) => void): () => void {
+    return transport().listen((m) => {
+      if (m.event === "mouse") handler(!!(m as { taken?: boolean }).taken, (m as { why?: string }).why);
+    });
+  },
+
+  /**
    * Puts text on the Windows clipboard, for the player to paste anywhere. Works in
    * Node mods and in overlay apps; use it instead of `navigator.clipboard`, which an
    * overlay window cannot always reach. It only writes: no package can read the

@@ -1341,6 +1341,7 @@ function checkSolo() {
   for (const id of [...nodeUsers.keys()]) if (!packageRunning(id)) worldNodesGone(id, 'the package stopped');
   if (streamHolder && !packageRunning(streamHolder)) streamGone(streamHolder, 'the package stopped');
   if (weatherHolder && !packageRunning(weatherHolder)) weatherGone(weatherHolder, 'the package stopped');
+  if (mouseTake && !packageRunning(mouseTake.id)) endTake('the package stopped');
   checkSounds();
   checkInk();
   checkPins();
@@ -1558,6 +1559,125 @@ function appKeysOnMode(next) {
   }
   modeByKey = null;
   endKeyView(`the overlay went ${next}`);
+}
+
+// ---------- a package takes the mouse (#73) ----------
+//
+// ui.takeMouse(true): a package that has just been asked to show something (EDGEfab's Shadow Box,
+// opened from VS Code) puts the overlay in interactive mode with only its own windows shown (solo
+// mode), its newest window in front, and Esc held for that page (Keyboard Lock), so neither clicks
+// nor Esc reach the game. ui.takeMouse(false) gives it back: the mode from before the take, unless
+// the player changed it since, the other windows, and Esc. It needs the solo permission.
+// A take made while the game is not in front (the call came from VS Code) waits until the game
+// comes to the front (the plugin's "front" event). The player wins: F10 or a click away ends the
+// take where the player put it. It is given back by itself when the package stops, a save loads, a
+// game menu or the pause menu opens, or another package takes the mouse. Packages hear
+// { event: 'mouse', taken, why }, and game.state() says who made the last change of mode
+// (overlayBy: 'package' or 'player').
+
+let mouseTake = null; // { id, from, waiting, wasSolo, escape: window or null }
+let gameFront = true; // the plugin's "front" event; an older plugin sends none
+let modeBy = 'player'; // who made the overlay's last change of mode
+let modeByTake = null; // the mode the host asked for for a take or a give-back, until the plugin says so
+
+function tellMouse(id, taken, why) {
+  const message = { event: 'mouse', taken, ...(why ? { why } : {}) };
+  for (const w of windowsOfPackage(id)) toPage(w, message);
+  if (mods?.has(id)) mods.toMod(id, message);
+}
+
+function takeModeFor(next) {
+  if (!connected || mode === next) return;
+  modeByTake = next;
+  modeBy = 'package';
+  sendJson({ cmd: 'overlay.mode', mode: next });
+}
+
+// The take itself: solo, interactive, the window in front, Esc for its page.
+function applyTake() {
+  const t = mouseTake;
+  if (!t || !connected) return;
+  t.waiting = false;
+  t.from = mode;
+  t.wasSolo = soloOwner === t.id;
+  if (!t.wasSolo) {
+    try {
+      setSolo(t.id, true);
+    } catch (err) {
+      log(`Mouse: ${t.id}'s take without solo mode (${err.message})`);
+    }
+  }
+  takeModeFor('interactive');
+  const top = windowsOfPackage(t.id).filter((w) => !w.app.debugger && !windowHidden(w)).pop();
+  if (top) {
+    sendJson({ cmd: 'window.front', window: top.id });
+    if (!top.escapeLock) {
+      setEscapeLock(top, true);
+      t.escape = top;
+    }
+  }
+  log(`Mouse: ${t.id} has the mouse (the overlay was ${t.from})`);
+  tellMouse(t.id, true);
+  stateChanged();
+  notifyLauncher();
+}
+
+// Ends a take. putBack: the mode from before it goes back (a give-back, not the player's own change).
+function endTake(why, { putBack = true } = {}) {
+  const t = mouseTake;
+  if (!t) return;
+  mouseTake = null;
+  if (t.escape && !t.escape.win.isDestroyed()) setEscapeLock(t.escape, false);
+  if (!t.waiting) {
+    if (!t.wasSolo && soloOwner === t.id) setSolo(t.id, false);
+    if (putBack && t.from && t.from !== 'interactive' && mode === 'interactive') takeModeFor(t.from);
+  }
+  log(`Mouse: ${t.id} gave the mouse back (${why})`);
+  tellMouse(t.id, false, why);
+  stateChanged();
+  notifyLauncher();
+}
+
+/** ui.takeMouse(on) from a package: true when taken (or waiting for the game to come to the front). */
+function takeMouseFor(id, on) {
+  if (!on) {
+    if (mouseTake?.id === id) endTake('given back');
+    return true;
+  }
+  const refuse = (why) => {
+    log(`Mouse: ${id} may not take the mouse: ${why}`);
+    if (mods?.has(id)) mods.toMod(id, { event: 'mouse', taken: false, why });
+    return false;
+  };
+  if (!isGranted(id, 'solo')) return refuse('it needs the "solo" permission, allowed in the Mod Manager');
+  if (!connected) return refuse('REDnode is not connected to the game');
+  if (uiState.menu || uiState.pauseMenu || uiState.mainMenu) return refuse('a game menu is open');
+  if (mouseTake?.id === id) return true;
+  if (mouseTake) endTake(`${apps.get(id)?.manifest.name ?? id} took it`, { putBack: false });
+  mouseTake = { id, from: null, waiting: !gameFront, wasSolo: false, escape: null };
+  if (mouseTake.waiting) {
+    log(`Mouse: ${id} takes the mouse when the game comes to the front`);
+    return true;
+  }
+  applyTake();
+  return true;
+}
+
+// The plugin's mode changed: the host's own (a take, a give-back), or the player's (F10, a click away).
+function mouseOnMode(next) {
+  if (modeByTake !== null && next === modeByTake) {
+    modeByTake = null;
+    return;
+  }
+  modeByTake = null;
+  modeBy = 'player';
+  if (mouseTake && !mouseTake.waiting && next !== 'interactive') endTake(`the player went ${next}`, { putBack: false });
+}
+
+// The game came to the front, or left it.
+function onGameFront(front) {
+  gameFront = front;
+  if (front && mouseTake?.waiting) applyTake();
 }
 
 // ---------- the Key binding window ----------
@@ -1827,7 +1947,13 @@ function shouldOpen(entry) {
 // ---------- game state for apps and mods ----------
 
 function gameState() {
-  return { connected, overlay: mode, ...(connected ? uiState : { menu: false, photoMode: false, scene: false, mainMenu: false, world: false, pauseMenu: false }) };
+  return {
+    connected,
+    overlay: mode,
+    overlayBy: modeBy,
+    mouse: mouseTake && !mouseTake.waiting ? mouseTake.id : null,
+    ...(connected ? uiState : { menu: false, photoMode: false, scene: false, mainMenu: false, world: false, pauseMenu: false }),
+  };
 }
 
 // Tells apps and mods when the state changed.
@@ -2084,6 +2210,7 @@ function connect() {
     }
     for (const token of [...testSessions.keys()]) endTestSession(token, "the game's link dropped");
     modeBeforeTestAsk = null;
+    if (mouseTake) endTake("the game's link dropped", { putBack: false });
     connected = false;
     stateChanged();
     pendingFrames.clear();
@@ -2286,6 +2413,9 @@ function onGameMessage(m) {
     case 'screen':
       onScreen(m);
       return;
+    case 'front':
+      onGameFront(!!m.front);
+      return;
     case 'game-window':
       // #56: the game in a window smaller than its screen, and whether the cursor follows the Windows pointer.
       gameWindow = { windowed: m.windowed === true, pointer: m.pointer === 'follows' ? 'follows' : 'raw' };
@@ -2344,6 +2474,10 @@ function onGameMessage(m) {
         modeByKey = null;
         pauseHide = null;
         modeBeforeTestAsk = null; // a new game: the old one's mode is not this one's
+        if (mouseTake) endTake('the game said hello', { putBack: false });
+        modeByTake = null;
+        modeBy = 'player';
+        gameFront = true;
         endKeyView('the game said hello');
         sendAppKeys();
         sendClickAway();
@@ -2358,6 +2492,7 @@ function onGameMessage(m) {
       } else {
         pauseOnMode(mode);
         appKeysOnMode(mode);
+        mouseOnMode(mode);
       }
       if (mode === 'interactive') endStartHold();
       if (mode !== 'interactive') onFocus(0);
@@ -2376,7 +2511,17 @@ function onGameMessage(m) {
       if (!next.world && uiState.world && streamHolder) streamGone(streamHolder, 'the game left the world (a load or the main menu)', { putBack: false });
       // #70: V's held restrictions and aim block went with the world they were set in (not saved).
       if (!next.world && uiState.world) actorsLeftWorld();
+      // #73: a take ends when a game menu opens or a save loads. The pause menu hides the overlay
+      // itself: then the take leaves the mode alone and the pause menu's close gives back the mode
+      // from before the take (two changes of mode at once would race).
+      let fromBeforeTake = null;
+      if (mouseTake && next.pauseMenu && !uiState.pauseMenu && settings.hidePauseMenu !== false) {
+        fromBeforeTake = mouseTake.waiting ? null : mouseTake.from;
+        endTake('a game menu opened', { putBack: false });
+      } else if (mouseTake && ((next.menu && !uiState.menu) || (next.pauseMenu && !uiState.pauseMenu))) endTake('a game menu opened');
+      else if (mouseTake && !next.world && uiState.world) endTake('a save loads');
       if (next.pauseMenu !== uiState.pauseMenu) onPauseMenu(next.pauseMenu);
+      if (fromBeforeTake && pauseHide) pauseHide.from = fromBeforeTake;
       uiState = next;
       saves.onState(next);
       // A window hidden with the game's UI loses its texture in the game. Repaint every
@@ -6222,6 +6367,7 @@ async function bridgeFor(id, op, method, params) {
 
 ipcMain.handle('rednode:pkg:bridge', (event, op, method, params) => bridgeFor(packageOf(event), op, method, params));
 ipcMain.handle('rednode:pkg:solo', (event, on) => setSolo(packageOf(event), !!on));
+ipcMain.handle('rednode:pkg:mouse', (event, on) => takeMouseFor(packageOf(event), !!on));
 // The launcher's End solo button.
 ipcMain.handle('rednode:host:end-solo', (event) => {
   fromLauncher(event);
@@ -8029,6 +8175,7 @@ app.whenReady().then(() => {
       checkSolo();
     },
     soloFor: setSolo,
+    mouseFor: takeMouseFor,
     // A mod's TweakDB changes are undone each time it stops, restarts and hot reloads included.
     // Its sounds stop too.
     stopped: (id) => {

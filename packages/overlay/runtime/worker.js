@@ -56,6 +56,7 @@ globalThis[Symbol.for('rednode.transport')] = {
   bridge: (op, method, params) => request({ t: 'bridge', op, method, params }),
   requires: () => request({ t: 'requires' }),
   solo: (on) => request({ t: 'solo', on }),
+  takeMouse: (on) => request({ t: 'mouse', on }),
   post: (data) => parentPort.postMessage({ t: 'post', data }),
   agent: (msg) => parentPort.postMessage({ t: 'agent', msg }),
   service: (msg) => request({ t: 'service', msg }),

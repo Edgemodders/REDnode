@@ -1338,6 +1338,34 @@ Asked for by the owner on 2026-12-11: REDagent shows in the Mod Manager as an ap
 
 Checked in the mock game: scratchpad `ra/run.sh`, 20 checks on the dev and packaged host, with a real download of REDagent 0.4.6 (the not installed row and its details, the Ask mod's button, Get, Get again with nothing newer, a game folder copy winning with Get and Remove refused, Remove). Its in-game test: docs/testing.md, "Get REDagent in the Mod Manager (0.91.0)".
 
+### A package takes the mouse (#73): built (REDnode 0.102.0)
+
+Asked for by EDGEfab for its Shadow Box (a full-screen package window opened from VS Code through the editor channel), and by the owner on 2026-12-21 after running it: the box showed in passive or hidden mode, so the drum could not be turned until F10, and Esc went to the game, whose pause menu then closed the box.
+
+| Part | What it does |
+|---|---|
+| `ui.takeMouse(true)` | The overlay goes to interactive mode with only the package's windows shown (its solo mode), its newest window in front with the keyboard, and Esc held for that page (Keyboard Lock, #34), so neither clicks nor Esc reach the game. Resolves `true`, or `false` when refused (no `solo` permission, not connected, a game menu open) with the reason in the package's log |
+| The game behind | A take asked for while the game is not in front (the call came from VS Code) waits until it comes to the front: the plugin now says `{ event: "front", front }` at each `WM_ACTIVATEAPP` (an older plugin says nothing, and the take is made at once) |
+| `ui.takeMouse(false)` | Gives back the mode from before the take, unless the player changed it since; solo mode ends (a solo the package had before stays); Esc goes back (a Keyboard Lock the page held itself stays) |
+| The player | F10, Esc's own use and a click away work as always and win: the take ends where the player put the mode |
+| Given back by itself | The package stops or crashes, a save loads, a game menu opens, the game's link drops, or another package takes the mouse. When the pause menu opens, its own hide gives back the mode from before the take when it closes |
+| Packages hear it | `ui.onMouse((taken, why) => …)`; `game.state()` has `overlayBy` (`"package"` for a take or its give-back, `"player"` for the rest) and `mouse` (the package holding it, or null) |
+| Who may | Packages granted `solo` (the Shadow Box asks for it already) |
+
+Code: the section "a package takes the mouse (#73)" in `packages/overlay/main.js` (`takeMouseFor`, `applyTake`, `endTake`, `mouseOnMode`, `onGameFront`), `rednode:pkg:mouse` for pages and `mouse` for mods (`mods.js`, `runtime/worker.js`), `ui.takeMouse` and `ui.onMouse` in `packages/rednode/src/ui.ts`, `overlayBy` and `mouse` in `game.ts`, the `front` event in `native/src/overlay/input.cpp`. Check: scratchpad `tm/check.cjs` (25: main.js's own section in a vm with a stand-in plugin, and the wiring).
+
+### A package takes the mouse: test
+
+REDnode 0.102.0, with EDGEfab's Shadow Box 0.1.4 or later (it calls `ui.takeMouse` when it finds it), in the game on the dev PC. Before: the Shadow Box's **solo** switch on in the Mod Manager.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Load a save. With the overlay passive (F10 closed), in VS Code press EDGEfab's **View in Shadow Box**, then click on the game | The box opens with the mouse at once: the cursor on screen, only the box's windows, and dragging turns the drum, with no F10 |
+| 2 | Press Esc | Esc goes to the box (it does what the box does with it), not to the game: no pause menu |
+| 3 | Close the box | The overlay is passive again, the other windows back where they were |
+| 4 | Open the box again from VS Code, click on the game, then press F10 | The overlay leaves interactive mode where F10 put it; the box closes, as it does when the player leaves interactive mode |
+| 5 | Switch the Shadow Box's **solo** switch off in the Mod Manager, F10 to passive, and open the box from VS Code again | The box opens without the mouse, as before 0.102.0, and EDGEfab says to press F10; switch **solo** on again after |
+
 ### Known limits and research items
 
 | Item | Notes |

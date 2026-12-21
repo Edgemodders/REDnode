@@ -169,6 +169,14 @@ export interface GameState {
   pauseMenu: boolean;
   /** The overlay's input mode, switched with F10. */
   overlay: "passive" | "interactive" | "hidden";
+  /**
+   * Who made the overlay's last change of mode: `"package"` for a package's {@link ui.takeMouse}
+   * and its give-back, `"player"` for F10, Esc, a click away and the rest. From REDnode 0.102.0
+   * (older hosts: `"player"`).
+   */
+  overlayBy: "package" | "player";
+  /** The package that has the mouse through {@link ui.takeMouse} now, or null. From REDnode 0.102.0. */
+  mouse: string | null;
 }
 
 /** The player character, V. */
@@ -589,6 +597,8 @@ function toState(raw: Record<string, unknown> | undefined): GameState {
     world: connected && !!s.world,
     pauseMenu: connected && !!s.pauseMenu,
     overlay: s.overlay ?? "passive",
+    overlayBy: s.overlayBy === "package" ? "package" : "player",
+    mouse: typeof s.mouse === "string" ? s.mouse : null,
   };
 }
 

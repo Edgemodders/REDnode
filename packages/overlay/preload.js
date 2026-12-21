@@ -202,6 +202,8 @@ contextBridge.exposeInMainWorld('rednode', {
     bridge: (op, method, params) => ipcRenderer.invoke('rednode:pkg:bridge', op, method, params),
     requires: () => ipcRenderer.invoke('rednode:pkg:requires'),
     solo: (on) => ipcRenderer.invoke('rednode:pkg:solo', on),
+    /** #73: the mouse, keys and Esc for this package's windows (true), or given back (false). Needs the solo permission. */
+    takeMouse: (on) => ipcRenderer.invoke('rednode:pkg:mouse', on),
     post: (data) => ipcRenderer.send('rednode:pkg:post', data),
   },
   /** Questions to the AI assistant; used by `agent` in the rednode package. Answers arrive as {event: 'agent'}. */
