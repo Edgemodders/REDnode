@@ -136,6 +136,16 @@ async function slotWorld(entity, slot) {
   return null;
 }
 
+// A slot's place and orientation in the world, from the first slot component that has it.
+async function slotTransform(entity, slot) {
+  for (const component of await slotComponents(entity)) {
+    const r = await component.GetSlotTransform(slot, api.$out).catch(() => null);
+    const t = r?.out?.worldTransformOut;
+    if (r?.result && t?.Position) return { p: [fixed(t.Position.x), fixed(t.Position.y), fixed(t.Position.z)], q: t.Orientation };
+  }
+  return null;
+}
+
 async function slotComponents(entity) {
   const out = [];
   const hit = await entity.GetHitRepresantationSlotComponent().catch(() => null);
@@ -231,10 +241,28 @@ async function holder() {
   return a;
 }
 
+// The target's offset from the slot, in the slot's own frame: SURFACE metres from the joint toward
+// the holder's shoulder, so the hand lands on the near surface of the arm instead of at the joint
+// inside it (RN47, 2026-12-21: at the joint the palm sat inside the arm, and up close the fingers
+// went past it, behind the back). Worked out once at the grab; it then moves with the bone.
+let SURFACE = 0.12;
+async function surfaceOffset(who) {
+  if (!SURFACE) return { X: 0, Y: 0, Z: 0, W: 0 };
+  const r = await slotTransform(b.entity, target);
+  const sh = bones?.shoulder ? await boneWorld(who, bones.shoulder).catch(() => null) : null;
+  if (!r || !sh) return { X: 0, Y: 0, Z: 0, W: 0 };
+  const d = [sh[0] - r.p[0], sh[1] - r.p[1], sh[2] - r.p[2]];
+  const len = Math.hypot(d[0], d[1], d[2]) || 1;
+  const world = d.map((x) => (x / len) * SURFACE);
+  const local = rotate({ i: -r.q.i, j: -r.q.j, k: -r.q.k, r: r.q.r }, world);
+  say(`  offset: ${(SURFACE * 100).toFixed(0)} cm toward the holder, in the slot's frame (${local.map((x) => x.toFixed(3)).join(', ')})`);
+  return { X: local[0], Y: local[1], Z: local[2], W: 0 };
+}
+
 async function grabOn(who) {
   const ev = await api.$new('IKTargetAddEvent');
   if (targetKind === 'entity') {
-    await ev.SetEntityTarget(b.entity, target, { X: 0, Y: 0, Z: 0, W: 0 });
+    await ev.SetEntityTarget(b.entity, target, await surfaceOffset(who));
   } else if (targetKind === 'provider') {
     const provider = await api.$static('IPositionProvider', 'CreateSlotPositionProvider', b.entity, target, { X: 0, Y: 0, Z: 0 });
     await ev.SetPositionProvider(provider);
@@ -364,6 +392,7 @@ ui.window({
     ui.select('Target', [{ value: 'entity', label: "the slot, followed by the game (SetEntityTarget)" }, { value: 'provider', label: 'the slot, through a position provider' }, { value: 'static', label: 'a fixed point, moved by this app each read' }], { value: targetKind, onChange: (v) => (targetKind = v) }),
     ui.select('Strength', [1, 0.7, 0.4].map((w) => ({ value: String(w), label: `${w}` })), { value: String(weight), onChange: (v) => (weight = Number(v)) }),
     ui.select('Fade in and out', [0, 0.3, 0.8].map((s) => ({ value: String(s), label: `${s} s` })), { value: String(fade), onChange: (v) => (fade = Number(v)) }),
+    ui.select('Hand from the joint, toward the holder', [0, 0.06, 0.12, 0.18].map((m) => ({ value: String(m), label: m ? `${Math.round(m * 100)} cm` : 'at the joint' })), { value: String(SURFACE), onChange: (v) => (SURFACE = Number(v)) }),
     ui.select('Let go when the target is farther than this from the shoulder', [0, 0.7, 0.8, 0.9].map((m) => ({ value: String(m), label: m ? `${m} m` : 'never' })), { value: String(releaseAt), onChange: (v) => (releaseAt = Number(v)) }),
     ui.row(round(ui.button('Hold round', holdRound)), round(ui.button('Pull away', breakRound)), round(ui.button('V holds the head', vRound))),
     ui.row(ui.button('Hold', () => step('Hold', async () => grabOn(await holder()))), ui.button('Let go', () => step('Let go', () => letGo('pressed'))), ui.button('Measure 3 s', () => step('Measure', async () => { if (!bones) await pickBones(await holder()); await measure(3000, 'now', true); })),
