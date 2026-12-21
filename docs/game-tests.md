@@ -359,6 +359,10 @@ Steps 1 to 7 passed, Claude driving over MCP with the owner allowing the session
 
 Found on the way: `game_saves` got no list from the game within 10 s, twice, in the same session (the `saves.list` event did not come). `game_load` with `last: true` worked. Not looked into yet.
 
+### Step 3 test: steps 8 and on (2026-12-21, dev PC, REDnode 0.102.0)
+
+**Step 8 passed, so the step 3 test is done** (RN46). A 40 s walk played by `test_call` stopped 1.5 s in when the owner opened F10 (`the player opened F10`), and after **End** on the launcher's TEST line the next `test_call` was refused. In the same sitting the test session was asked for again (0.101.3's give-back of the mode and 0.101.4's length field: the owner had used the field the night before with EDGEweb's session), and the archive swaps from a tool with the MCP server off passed (docs/testing.md).
+
 ### Wishes from EDGEweb's picture taking (2026-12-18)
 
 EDGEweb took wiki pictures through these tools in a test session on 0.101.2 and hit four limits. Recorded as wishes, not agreed:
