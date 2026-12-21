@@ -19,17 +19,18 @@
 
 import { api, game, ui, world } from 'rednode';
 
-// The resting clip: arms crossed, since REDcode's animation probe (AnimProbeD.archive, in the dev PC's
-// archive\pc\mod) replaces the plain standing set (2h_on_sides) with a wave facing the other way, which
-// turned both people round in RN47's first run (2026-12-21).
-const IDLE_2H = 'base\\animations\\npc\\generic_characters\\male_average\\interactive_scene\\generic_male_average__stand__arms_crossed_front__01.anims';
-const QUEST = 'base\\animations\\quest_custom\\q001\\q001_00c_rescuing_girl\\q001_00c_trauma_arrives\\q001_00c_trauma_arrives_male_average.anims';
+// The resting clip: the game's plain standing set. (RN47's first run, 2026-12-21: REDcode's animation
+// probe AnimProbeD.archive replaced this set with a wave facing the other way and turned both people
+// round; the owner took it out of archive\pc\mod the same day.)
+const IDLE_2H = 'base\\animations\\npc\\generic_characters\\male_average\\interactive_scene\\generic_male_average__stand__2h_on_sides__01.anims';
+// The moving clip, a step and a turn: the Trauma Team medic's idle drew a weapon in RN47's second run.
+const TRANSITIONS = 'base\\animations\\npc\\generic_characters\\male_average\\interactive_scene\\generic_average_male_transitions.anims';
 const RECORD = 'Character.trauma_team_paramedic';
 const CLIPS = [
-  { set: IDLE_2H, anim: 'stand__arms_crossed_front__01', name: 'stand' },
-  { set: QUEST, anim: 'q001_00c_trauma_arrives___med_1_idle__01', name: 'worried' },
+  { set: IDLE_2H, anim: 'stand__2h_on_sides__01', name: 'stand' },
+  { set: TRANSITIONS, anim: 'stand__2h_on_sides__01__to__walk_0__turn0__01', name: 'moving' },
 ];
-const GAP = 0.75; // metres between the two people
+const GAP = 0.5; // metres between the two people: within reach (0.75 put the other's shoulder 0.89 m away, past the 0.8 m letting go, in RN47's second run)
 const OWN_BONES = ['RightShoulder', 'LeftShoulder', 'Head', 'Neck', 'Spine3', 'RightArm', 'LeftArm'];
 const HIT_SLOTS = ['RightShoulder', 'LeftTorso', 'Chest', 'Head', 'RightArm', 'LeftArm'];
 
@@ -278,7 +279,7 @@ const holdRound = () =>
     const before = await measure(2000, 'before');
     await grabOn(who);
     const held = await measure(4000, 'held, both standing', true);
-    await world.jumpWorkspot(b.id, 'worried');
+    await world.jumpWorkspot(b.id, 'moving');
     const moving = await measure(5000, 'held, the second person in a moving clip', true);
     await letGo('the round');
     await measure(2500, 'after letting go');
