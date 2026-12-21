@@ -19,11 +19,14 @@
 
 import { api, game, ui, world } from 'rednode';
 
-const IDLE_2H = 'base\\animations\\npc\\generic_characters\\male_average\\interactive_scene\\generic_male_average__stand__2h_on_sides__01.anims';
+// The resting clip: arms crossed, since REDcode's animation probe (AnimProbeD.archive, in the dev PC's
+// archive\pc\mod) replaces the plain standing set (2h_on_sides) with a wave facing the other way, which
+// turned both people round in RN47's first run (2026-12-21).
+const IDLE_2H = 'base\\animations\\npc\\generic_characters\\male_average\\interactive_scene\\generic_male_average__stand__arms_crossed_front__01.anims';
 const QUEST = 'base\\animations\\quest_custom\\q001\\q001_00c_rescuing_girl\\q001_00c_trauma_arrives\\q001_00c_trauma_arrives_male_average.anims';
 const RECORD = 'Character.trauma_team_paramedic';
 const CLIPS = [
-  { set: IDLE_2H, anim: 'stand__2h_on_sides__01', name: 'stand' },
+  { set: IDLE_2H, anim: 'stand__arms_crossed_front__01', name: 'stand' },
   { set: QUEST, anim: 'q001_00c_trauma_arrives___med_1_idle__01', name: 'worried' },
 ];
 const GAP = 0.75; // metres between the two people
