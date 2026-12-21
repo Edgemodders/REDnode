@@ -110,6 +110,21 @@ bool IsScriptable(const CClass* aClass)
     return aClass && ScriptableClass() && aClass->IsA(ScriptableClass());
 }
 
+// A class held by handle that is no IScriptable (entITransformBinding and the rest under
+// ISerializable): no reference can name one, so rtti.new returns it by value with its "$type",
+// and a handle field takes that value back and builds the object (REDnode 0.102.1, from the IK
+// spike's entHardTransformBinding).
+CClass* SerializableClass()
+{
+    static CClass* cls = CRTTISystem::Get()->GetClass("ISerializable");
+    return cls;
+}
+
+bool IsSerializableOnly(const CClass* aClass)
+{
+    return aClass && SerializableClass() && aClass->IsA(SerializableClass()) && !IsScriptable(aClass);
+}
+
 // ---------- object references ----------
 
 // Each id counts how often it was handed out; rtti.release counts it down. Apps and
@@ -452,6 +467,8 @@ void ToJson(const rtti::IType* aType, const void* aMem, std::string& aOut, int a
 // ---------- JSON to game values ----------
 
 bool FromJson(const rtti::IType* aType, void* aMem, const Value& aValue, std::string& aError, int aDepth);
+bool SetProps(const CClass* aClass, void* aInstance, const Value& aProps, std::string& aError);
+CClass* FindClass(const std::string& aName);
 
 std::string TypeName(const rtti::IType* aType)
 {
@@ -863,6 +880,47 @@ bool FromJson(const rtti::IType* aType, void* aMem, const Value& aValue, std::st
     {
         if (aValue.IsNull())
             return true; // an empty handle
+        {
+            // A handle to a class no reference can name (no IScriptable): built from a value,
+            // { "$type": "entHardTransformBinding", "bindName": "root" }, as rtti.new returns it.
+            const auto* innerType = aType->GetType() == Kind::Handle ? static_cast<const CRTTIHandleType*>(aType)->innerType
+                                                                      : static_cast<const CRTTIWeakHandleType*>(aType)->innerType;
+            const auto* innerCls = innerType && innerType->GetType() == Kind::Class ? static_cast<const CClass*>(innerType) : nullptr;
+            if (aValue.kind == Value::Kind::Object && !aValue.Get("$ref") && IsSerializableOnly(innerCls))
+            {
+                if (aType->GetType() == Kind::WeakHandle)
+                {
+                    aError = TypeName(innerType) + ": a weak handle needs an object the game already holds";
+                    return false;
+                }
+                const Value* typeName = aValue.Get("$type");
+                CClass* cls = typeName && typeName->kind == Value::Kind::String ? FindClass(typeName->text) : const_cast<CClass*>(innerCls);
+                if (!cls || !cls->IsA(innerCls))
+                {
+                    aError = "\"$type\" must name " + TypeName(innerType) + " or a class based on it";
+                    return false;
+                }
+                if (cls->flags.isAbstract)
+                {
+                    aError = Str(cls->GetName()) + " is abstract: give \"$type\", a class based on it";
+                    return false;
+                }
+                auto* built = static_cast<ISerializable*>(cls->CreateInstance(true));
+                if (!built)
+                {
+                    aError = "the game could not build a " + Str(cls->GetName());
+                    return false;
+                }
+                Handle<ISerializable> held(built);
+                Value props = aValue;
+                props.fields.erase(std::remove_if(props.fields.begin(), props.fields.end(), [](const auto& f) { return f.first == "$type"; }),
+                                   props.fields.end());
+                if (!SetProps(cls, built, props, aError))
+                    return false;
+                *static_cast<Handle<ISerializable>*>(aMem) = held;
+                return true;
+            }
+        }
         Handle<IScriptable> obj = FromRef(aValue, aError);
         if (!obj)
             return false;
@@ -1373,12 +1431,15 @@ std::string New(const Value& aParams, std::string& aError)
 
     if (!IsScriptable(cls))
     {
-        // A struct: built, filled and returned by value.
+        // A struct, or a class under ISerializable that no reference can name: built, filled and
+        // returned by value. The class gets its "$type", so a handle field takes it back.
         Slot slot(cls);
         if (!SetProps(cls, slot.mem, *props, aError))
             return {};
         std::string result;
         ToJson(cls, slot.mem, result, 0);
+        if (IsSerializableOnly(cls) && result.size() >= 2 && result[0] == '{')
+            result.insert(1, "\"$type\":" + JsonString(Str(cls->GetName())) + (result.size() > 2 && result[1] != '}' ? "," : ""));
         return result;
     }
 
