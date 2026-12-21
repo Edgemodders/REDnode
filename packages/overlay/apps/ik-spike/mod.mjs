@@ -53,6 +53,7 @@ let target = 'LeftArm';
 let bindName = 'root';
 let releaseAt = 0.8;
 
+const round = (b) => (roundButtons.push(b), b);
 const status = ui.text('Load a save, stand in an open space, press 1.', { tone: 'dim' });
 const log = ui.list({ keep: 1200 });
 function say(text) {
@@ -63,11 +64,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function checkStop() {
   if (stop) throw new Error('stopped');
 }
+// The buttons that start a round: greyed while one runs, so a press is never silently refused
+// (RN47's runs, 2026-12-21: two presses came while the last round was still running).
+const roundButtons = [];
+function setBusy(label) {
+  for (const b of roundButtons) b.set({ disabled: !!label });
+  status.set(label ? { text: `Running ${label}: wait for Ready before the next button.`, tone: 'accent' } : { text: 'Ready.', tone: 'dim' });
+}
 async function step(label, fn) {
-  if (busy) return say(`${label}: not run, ${busy} is still running`);
+  if (busy) {
+    status.set({ text: `${label} was not run: ${busy} is still running. Wait for Ready.`, tone: 'danger' });
+    return say(`${label}: not run, ${busy} is still running`);
+  }
   busy = label;
   stop = false;
-  status.set({ text: `${label}…` });
+  setBusy(label);
   const started = performance.now();
   try {
     const note = await fn();
@@ -76,7 +87,7 @@ async function step(label, fn) {
     say(`${label} failed: ${err.message}`);
   } finally {
     busy = '';
-    status.set({ text: 'Ready.' });
+    setBusy('');
   }
 }
 
@@ -346,7 +357,7 @@ ui.window({
     status,
     ui.heading('1. Two people, facing'),
     ui.select('Their slot component binds to', [{ value: 'root', label: 'root (the animated component, as in man_base)' }, { value: 'skeleton', label: 'skeleton' }, { value: 'Skeleton', label: 'Skeleton' }], { value: bindName, onChange: (v) => (bindName = v) }),
-    ui.row(ui.button('Spawn and stand', setup)),
+    ui.row(round(ui.button('Spawn and stand', setup))),
     ui.heading('2. What holds what'),
     ui.select('The arm', [{ value: 'ikRightArm', label: 'right arm (ikRightArm)' }, { value: 'ikLeftArm', label: 'left arm (ikLeftArm)' }], { value: chain, onChange: (v) => ((chain = v), (bones = null)) }),
     ui.select('On the second person', [...HIT_SLOTS, ...OWN_BONES.map((n) => `Grab_${n}`)].map((value) => ({ value })), { value: target, onChange: (v) => (target = v) }),
@@ -354,7 +365,7 @@ ui.window({
     ui.select('Strength', [1, 0.7, 0.4].map((w) => ({ value: String(w), label: `${w}` })), { value: String(weight), onChange: (v) => (weight = Number(v)) }),
     ui.select('Fade in and out', [0, 0.3, 0.8].map((s) => ({ value: String(s), label: `${s} s` })), { value: String(fade), onChange: (v) => (fade = Number(v)) }),
     ui.select('Let go when the target is farther than this from the shoulder', [0, 0.7, 0.8, 0.9].map((m) => ({ value: String(m), label: m ? `${m} m` : 'never' })), { value: String(releaseAt), onChange: (v) => (releaseAt = Number(v)) }),
-    ui.row(ui.button('Hold round', holdRound), ui.button('Pull away', breakRound), ui.button('V holds the head', vRound)),
+    ui.row(round(ui.button('Hold round', holdRound)), round(ui.button('Pull away', breakRound)), round(ui.button('V holds the head', vRound))),
     ui.row(ui.button('Hold', () => step('Hold', async () => grabOn(await holder()))), ui.button('Let go', () => step('Let go', () => letGo('pressed'))), ui.button('Measure 3 s', () => step('Measure', async () => { if (!bones) await pickBones(await holder()); await measure(3000, 'now', true); })),
     ),
     ui.row(ui.button('Stop the round', () => { stop = true; say('stopping…'); }, { variant: 'ghost' }), ui.button('Remove the people', removeAll, { variant: 'ghost' })),
