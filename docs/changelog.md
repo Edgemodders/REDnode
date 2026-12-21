@@ -34,6 +34,7 @@ How to keep it:
 
 ### Fixed
 
+- A game object that is no script object (such as `entHardTransformBinding`, a component's `parentTransform`) can now be built with `api.$new` and set into a handle field: `$new` returns it as a value with its `$type`, and a handle field builds the object from that value. Before, setting it failed with "expected an object reference".
 - `world.pauseWorkspot` and `world.jumpWorkspot`'s `at` and `pause` no longer crash the game (they did in 0.100.0 to 0.101.1, never released): REDnode read the game's table of native functions as a pointer where game 2.51 keeps the table itself.
 - A weather that REDnode held when you saved no longer stays stuck after loading that save: the game can bring the save's weather a little after V arrives, so REDnode looks for half a minute after each load, not once. And when a mod sets the weather over such a leftover, giving it back blends back to the weather you had, instead of only letting go.
 
