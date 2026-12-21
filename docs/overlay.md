@@ -1361,10 +1361,14 @@ REDnode 0.102.0, with EDGEfab's Shadow Box 0.1.4 or later (it calls `ui.takeMous
 | # | Do | Should see |
 |---|---|---|
 | 1 | Load a save. With the overlay passive (F10 closed), in VS Code press EDGEfab's **View in Shadow Box**, then click on the game | The box opens with the mouse at once: the cursor on screen, only the box's windows, and dragging turns the drum, with no F10 |
-| 2 | Press Esc | Esc goes to the box (it does what the box does with it), not to the game: no pause menu |
+| 2 | Press Esc | The box closes and you are back in the game, and the game's pause menu does not open (Esc reaches the box, which closes on it, and never the game) |
 | 3 | Close the box | The overlay is passive again, the other windows back where they were |
 | 4 | Open the box again from VS Code, click on the game, then press F10 | The overlay leaves interactive mode where F10 put it; the box closes, as it does when the player leaves interactive mode |
 | 5 | Switch the Shadow Box's **solo** switch off in the Mod Manager, F10 to passive, and open the box from VS Code again | The box opens without the mouse, as before 0.102.0, and EDGEfab says to press F10; switch **solo** on again after |
+
+### A package takes the mouse: results (2026-12-21, dev PC, REDnode 0.102.0)
+
+**Passed, all 5 steps** (RN48), with EDGEfab's Shadow Box. Opened from VS Code, the box came up with the mouse at once, with no F10; Esc closed the box with no pause menu; closing it gave the overlay back; F10 during a take ended it where F10 put it; with the box's solo switch off it opened without the mouse, as before. Step 2's first wording ("Esc goes to the box, not to the game") was unclear to the owner; it now says what is seen.
 
 ### Known limits and research items
 
