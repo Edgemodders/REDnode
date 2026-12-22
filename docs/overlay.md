@@ -1370,6 +1370,36 @@ REDnode 0.102.0, with EDGEfab's Shadow Box 0.1.4 or later (it calls `ui.takeMous
 
 **Passed, all 5 steps** (RN48), with EDGEfab's Shadow Box. Opened from VS Code, the box came up with the mouse at once, with no F10; Esc closed the box with no pause menu; closing it gave the overlay back; F10 during a take ended it where F10 put it; with the box's solo switch off it opened without the mouse, as before. Step 2's first wording ("Esc goes to the box, not to the game") was unclear to the owner; it now says what is seen.
 
+### World pins in a package's solo mode (#75): built (REDnode 0.102.2)
+
+Asked for on 2026-12-22 (#75), from EDGEfab's Shadow Box: REDnode's world pins showed inside the box, drawn over its black room. A package can hide only its own pins (`world.pinSet.show`); the others come from other packages, assistants and the player's own sets, and hiding them is the player's **Hide all** in the Pins window.
+
+The issue's first shape, solo hiding every other pin, would have taken them from EDGEbuilder, which works in solo with the pins (the owner, 2026-12-22). So it is the issue's second shape, opt in:
+
+| Part | What it does |
+|---|---|
+| `ui.hidePins(on)` | In the `rednode` package, pages and Node mods. Needs the `solo` permission. `true` hides every pin but the package's own while it holds solo; `false` shows them again. Resolves `true` when they are hidden now, `false` while it waits for solo |
+| Before solo | The call may come before solo starts (a `ui.takeMouse` waiting for the game to come to the front, as from a desktop tool); it takes effect when solo does |
+| Given back | When that package's solo ends however it ends (the package, the player's End solo, another package taking it over, the permission withdrawn, the package stopping), and when the package stops before solo started |
+| The player's switches | Untouched: Hide all in the Pins window and each set's own switch stay as they were. Nothing about a pin changes, only what is drawn |
+| Host | `pinsHiddenBy`, `applyPinsSolo`, `pinsSoloEnded`, `hidePinsFor` in main.js, called from `applySolo` (every change of solo goes through it); `pins.solo(id)` in pins.js filters what is drawn by owner. Page `rednode:pkg:hidePins`, mod message `hidePins` |
+
+Checks: scratchpad `pins75.cjs` (9, pins.js with stand-ins) and `host75.cjs` (17, main.js's own solo section in a vm with the real pins.js: plain solo keeps every pin, the wish before solo, given back at each kind of end, EDGEbuilder taking solo over, refused without the permission). The Layers test sample 0.3.0 has **Drop my pin here** and **Hide other pins**.
+
+### World pins in a package's solo mode: test
+
+REDnode 0.102.2, Layers test 0.3.0, in the game. Before: the Layers test switched on in the launcher, its **Solo** permission allowed in the Mod Manager, and at least one pin of someone else's in view (one of your own sets in the Pins window, or ask an assistant for one).
+
+1. In the Layers test, press **Drop my pin here**, then walk a few steps so you can see it. Both pins show: its own (Layers test) and the other.
+2. Press **Solo on**. Both pins still show (plain solo leaves the pins).
+3. Switch **Hide other pins** on. Only the Layers test pin shows.
+4. Switch it off. The other pin comes back, solo still on.
+5. Switch it on again, then end solo from the launcher's **End solo**. The other pin comes back, and the switch goes off.
+6. With solo off, switch **Hide other pins** on: the line says the pins hide when solo starts, and nothing hides yet. Press **Solo on**: only the Layers test pin shows. Press **Solo off**: both show.
+7. In EDGEbuilder (solo, Edit mode), look at a pin. It still shows.
+
+After the test, unpin the Layers test pin (the Pins window, or switch the app off).
+
 ### Known limits and research items
 
 | Item | Notes |

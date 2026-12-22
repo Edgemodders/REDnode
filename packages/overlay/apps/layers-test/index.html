@@ -12,26 +12,65 @@
   html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: rgba(25, 243, 255, .04); }
   rn-window { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); width: 460px; }
   .line { font-size: 14px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 </style>
 </head>
 <body>
   <rn-window title="Layers test" draggable closable>
     <div class="line">This page covers the whole screen and takes the mouse. REDnode's tool windows stay above it.</div>
     <div class="line" id="status">Solo: off</div>
-    <div style="display: flex; gap: 8px">
+    <div class="row">
       <rn-button id="on">Solo on</rn-button>
       <rn-button id="off" variant="ghost">Solo off</rn-button>
     </div>
+    <div class="line">World pins in solo (#75): other packages', assistants' and your own sets' pins hide while this page holds solo, its own stay.</div>
+    <div class="row">
+      <rn-button id="pin" variant="ghost">Drop my pin here</rn-button>
+      <rn-toggle id="hide" label="Hide other pins"></rn-toggle>
+    </div>
+    <div class="line" id="pins"></div>
   </rn-window>
 <script type="module">
-  import { ui } from 'rednode';
+  import { ui, world, game } from 'rednode';
 
   const status = document.getElementById('status');
+  const pinsLine = document.getElementById('pins');
   const show = (text) => (status.textContent = text);
-  ui.onSolo((on) => show(on ? 'Solo: on. Other packages are hidden.' : 'Solo: off'));
+  ui.onSolo((on) => {
+    show(on ? 'Solo: on. Other packages are hidden.' : 'Solo: off');
+    // REDnode gives the pins back when solo ends, so the switch follows.
+    if (!on) hide.checked = false;
+  });
 
   document.getElementById('on').addEventListener('click', () => ui.solo(true).catch((e) => show(e.message)));
   document.getElementById('off').addEventListener('click', () => ui.solo(false).catch((e) => show(e.message)));
+
+  document.getElementById('pin').addEventListener('click', async () => {
+    try {
+      const here = await game.player.position();
+      await world.pin({ at: here, title: 'Layers test', text: "this page's own pin" });
+      pinsLine.textContent = 'Dropped a pin of this page at V.';
+    } catch (e) {
+      pinsLine.textContent = e.message;
+    }
+  });
+
+  const hide = document.getElementById('hide');
+  hide.addEventListener('change', async (e) => {
+    const on = !!e.detail?.checked;
+    if (typeof ui.hidePins !== 'function') {
+      pinsLine.textContent = 'This REDnode has no ui.hidePins (0.102.2 or later).';
+      hide.checked = false;
+      return;
+    }
+    try {
+      const now = await ui.hidePins(on);
+      pinsLine.textContent = on ? (now ? 'Other pins hidden.' : 'Other pins hide when solo starts.') : 'Other pins shown.';
+    } catch (err) {
+      pinsLine.textContent = err.message;
+      hide.checked = false;
+    }
+  });
 </script>
 </body>
 </html>

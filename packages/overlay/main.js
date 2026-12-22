@@ -1028,6 +1028,7 @@ function windowLayer(w) {
 }
 
 let soloOwner = null; // the package id in solo mode, or null
+let pinsHiddenBy = null; // the package that asked to hide every pin but its own while it holds solo (#75)
 
 function soloHides(w) {
   return !!soloOwner && windowLayer(w) !== 'tool' && ownerOf(w)?.manifest.id !== soloOwner;
@@ -1042,8 +1043,43 @@ function windowHidden(w) {
 }
 
 function applySolo() {
+  applyPinsSolo();
   if (!connected) return;
   for (const w of windows.values()) sendJson({ cmd: 'window.hidden', window: w.id, hidden: windowHidden(w) });
+}
+
+// #75: the solo package may hide every other pin, other packages', assistants' and the player's
+// (ui.hidePins). Plain solo leaves them, since EDGEbuilder works in solo with the pins. The wish
+// may come before solo starts (a mouse take waiting for the game), and goes when that package's
+// solo ends or the package stops (pinsSoloEnded, checkSolo).
+function applyPinsSolo() {
+  pinsHost.solo(soloOwner && pinsHiddenBy === soloOwner ? soloOwner : null);
+}
+
+function pinsSoloEnded(id) {
+  if (pinsHiddenBy === id) pinsHiddenBy = null;
+}
+
+/** ui.hidePins(on) from a package: true when every other pin is hidden now, false while it waits for solo. */
+function hidePinsFor(id, on) {
+  if (!id) throw new Error('hidePins is for packages');
+  if (on) {
+    if (!isGranted(id, 'solo')) {
+      const entry = apps.get(id);
+      throw new Error(
+        entry?.manifest.permissions.includes('solo')
+          ? `Allow "${entry.manifest.name}" to use solo mode in the Mod Manager first`
+          : 'hidePins goes with solo mode: this package does not ask for the "solo" permission in its rednode-app.json',
+      );
+    }
+    if (pinsHiddenBy !== id) log(`Pins: ${id} hides every other pin while it holds solo mode`);
+    pinsHiddenBy = id;
+  } else if (pinsHiddenBy === id) {
+    pinsHiddenBy = null;
+    log(`Pins: ${id} shows the other pins again`);
+  }
+  applyPinsSolo();
+  return !!on && soloOwner === id;
 }
 
 // Solo mode of a package ended: the windows it hid come back above that package's (#65), so a
@@ -1309,6 +1345,7 @@ function setSolo(id, on) {
     if (soloOwner !== id) return;
     soloOwner = null;
     log(`Solo mode of ${id} ended by the package`);
+    pinsSoloEnded(id);
     soloBehind(id);
   }
   applySolo();
@@ -1321,6 +1358,7 @@ function endSolo(why) {
   const id = soloOwner;
   soloOwner = null;
   log(`Solo mode of ${id} ended: ${why}`);
+  pinsSoloEnded(id);
   soloBehind(id);
   applySolo();
   tellSolo(id, false);
@@ -1348,6 +1386,8 @@ function checkSolo() {
   checkSurfaces();
   if (keyView && !packageRunning(keyView)) endKeyView('the app stopped');
   for (const id of [...keyPanels]) if (!packageRunning(id)) keyPanels.delete(id);
+  if (pinsHiddenBy && !packageRunning(pinsHiddenBy)) pinsSoloEnded(pinsHiddenBy); // #75, before solo
+
   if (!soloOwner) return;
   if (!packageRunning(soloOwner)) endSolo('the package stopped');
 }
@@ -6368,6 +6408,7 @@ async function bridgeFor(id, op, method, params) {
 ipcMain.handle('rednode:pkg:bridge', (event, op, method, params) => bridgeFor(packageOf(event), op, method, params));
 ipcMain.handle('rednode:pkg:solo', (event, on) => setSolo(packageOf(event), !!on));
 ipcMain.handle('rednode:pkg:mouse', (event, on) => takeMouseFor(packageOf(event), !!on));
+ipcMain.handle('rednode:pkg:hidePins', (event, on) => hidePinsFor(packageOf(event), !!on));
 // The launcher's End solo button.
 ipcMain.handle('rednode:host:end-solo', (event) => {
   fromLauncher(event);
@@ -8176,6 +8217,7 @@ app.whenReady().then(() => {
     },
     soloFor: setSolo,
     mouseFor: takeMouseFor,
+    hidePinsFor,
     // A mod's TweakDB changes are undone each time it stops, restarts and hot reloads included.
     // Its sounds stop too.
     stopped: (id) => {

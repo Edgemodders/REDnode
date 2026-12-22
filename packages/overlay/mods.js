@@ -290,6 +290,13 @@ function createMods(host) {
           reply(p, id, msg.rid, undefined, err.message);
         }
         return;
+      case 'hidePins':
+        try {
+          reply(p, id, msg.rid, host.hidePinsFor(id, !!msg.on));
+        } catch (err) {
+          reply(p, id, msg.rid, undefined, err.message);
+        }
+        return;
       case 'mouse':
         try {
           reply(p, id, msg.rid, host.mouseFor(id, !!msg.on));

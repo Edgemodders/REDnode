@@ -102,9 +102,12 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
   let fullLogged = false;
   let hideAll = false;
   let clicks = false;
+  let soloOnly = null; // the package in solo mode (#75): only its pins show while it lasts
 
-  // The pin Drop where I click moves with the cursor shows under Hide all too.
-  const visible = () => [...pins.values()].filter((p) => p.place || (!hideAll && !p.hidden));
+  // The pin Drop where I click moves with the cursor shows under Hide all too, but not in
+  // another package's solo mode.
+  const visible = () =>
+    [...pins.values()].filter((p) => (soloOnly === null || p.owner === soloOnly) && (p.place || (!hideAll && !p.hidden)));
 
   const styleFor = (p) => ({ ...BASE, ...(defaults.get(p.owner) ?? {}), ...p.style });
   const distanceOf = (p) => {
@@ -299,6 +302,18 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
         shown = '';
         refresh();
       }
+    },
+
+    /**
+     * Solo mode (#75): while a package holds it, only that package's pins show; null shows every
+     * pin again as it was. Nothing about a pin changes, so its own hidden state and Hide all stay.
+     */
+    solo(id) {
+      const next = id ?? null;
+      if (next === soloOnly) return;
+      soloOnly = next;
+      shown = '';
+      refresh();
     },
 
     /** An owner's pins (one set's, if named) as a set file keeps them: own style, a place. */

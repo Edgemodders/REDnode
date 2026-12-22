@@ -197,10 +197,11 @@ export const NOTES = {
   'layers-test': {
     group: 'tests',
     summary: 'A page covering the whole screen that takes the mouse everywhere, and solo mode, which hides every other package.',
-    teaches: ['ui.solo', 'ui.onSolo', '"solo" permission'],
+    teaches: ['ui.solo', 'ui.onSolo', 'ui.hidePins', 'world.pin', '"solo" permission'],
     how: [
       'Solo mode is for full-screen tools such as editors: other packages hide while it is on, and REDnode\'s own tool windows stay above.',
       'The page fills the game view ("fill": "screen"), and its window moves inside it, the tint staying put; the preview shrinks it to fit.',
+      'Hide other pins (ui.hidePins) hides every world pin but the page\'s own while it holds solo, for a room of its own; plain solo leaves the pins. REDnode gives them back when solo ends.',
     ],
   },
   'pointer-test': {

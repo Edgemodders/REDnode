@@ -743,6 +743,39 @@ export const ui = {
   },
 
   /**
+   * Hides every world pin but this package's own while it holds solo mode (#75): other packages'
+   * pins, assistants' and the player's own sets, for a package whose solo view is a room of its
+   * own (EDGEfab's Shadow Box). Plain solo leaves the pins, since a world editor in solo needs them.
+   * `hidePins(false)` shows them again; they also come back by themselves when this package's solo
+   * ends, however it ends, or the package stops. Nothing about a pin changes: the Pins window's
+   * Hide all and each set's own switch stay as the player left them.
+   *
+   * May be called before solo starts (a {@link ui.takeMouse} that waits for the game to come to the
+   * front): it takes effect when solo does. Needs the `"solo"` permission. Resolves `true` when the
+   * pins are hidden now, `false` while it waits for solo or after `hidePins(false)`. From REDnode
+   * 0.102.2.
+   *
+   * @example
+   * ```ts
+   * import { ui } from "rednode";
+   *
+   * await ui.takeMouse(true);
+   * if (typeof ui.hidePins === "function") await ui.hidePins(true); // only the box's own pins
+   * ```
+   */
+  async hidePins(on = true): Promise<boolean> {
+    const t = transport() as Transport & { hidePins?(on: boolean): Promise<unknown> };
+    const page = (globalThis as { rednode?: { pkg?: { hidePins?(on: boolean): Promise<unknown> } } }).rednode?.pkg;
+    const hide = t.hidePins ? (v: boolean) => t.hidePins!(v) : page?.hidePins;
+    if (!hide) throw new Error("rednode: hidePins needs REDnode 0.102.2 or later");
+    try {
+      return (await hide(!!on)) === true;
+    } catch (err) {
+      throw cleanError(err);
+    }
+  },
+
+  /**
    * Hears this package's mouse take (#73): `taken` true when it starts (also after waiting for
    * the game to come to the front), false when it ends, with `why`: "given back", "the player
    * went passive" (or hidden), "a game menu opened", "a save loads", "the package stopped",
