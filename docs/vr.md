@@ -105,6 +105,43 @@ A short haptic pulse on controllers confirms each press. Pages and the UI kit an
 
 OpenXR's action system: actions (point, select, grab, menu, move, turn) bound to each controller's buttons by interaction profiles, a pose per hand (grip and aim), and haptics. The references: the OpenXR specification, REFramework (MIT), and the CyberpunkVR Port's `cvr-xr` module (MIT, the owner's decision above). REDnode already reads gamepads (`input.onGamepad`); motion controllers would add poses and a pointer.
 
+## What the CyberpunkVR Port teaches (MIT, read 2026-12-23)
+
+Read at commit f5a2684, its OpenXR setup, input, controller poses, haptics and panels only (`src/Runtimes/OpenXRManager.cpp`, `rust/crates/cvr-xr`, `src/Runtimes/Haptics.cpp`, the menu's CET script and `src/Natives/VrMenu.cpp`), none of its stereo code. Anything taken keeps its MIT notice ("Copyright (c) 2026 dariulone") and names its source.
+
+### Quirks to reuse
+
+| Quirk | What to do |
+|---|---|
+| SteamVR's LOCAL space | Track in the STAGE space: LOCAL had the head 1.17 m below the origin and the world upside down until the player recentred (SteamVR 2.18.4, a Quest over Link). LOCAL as a fallback, VIEW for head-locked things |
+| Choosing SteamVR | `XR_RUNTIME_JSON` names a runtime, found from `%LOCALAPPDATA%\openvr\openvrpaths.vrpath`; the loader ignores it in a process run as administrator |
+| HTC's hand-tracking layer | Set `DISABLE_XR_APILAYER_VIVE_HAND_TRACKING_1=1` before creating the instance, or hands read inactive for seconds even with Index controllers |
+| Bindings | One `xrSuggestInteractionProfileBindings` call per profile, the haptic output in the same call (a second call replaces the first) |
+| Haptics | From the thread that syncs actions only; amplitude and length shape an effect, frequency left unspecified (most Touch controllers go weak off their own band) |
+| Head pose timing | Locate the head with `xrLocateSpace` at the moment the camera is written, at that frame's predicted display time; a pose cached elsewhere ages by a varying amount, which judders |
+| The queue | The port binds the session to a high-priority direct queue of its own, ordered against the game's by a fence, so the runtime's copies are not stuck behind the game's GPU work; except SteamVR on AMD Radeon, which wants the game's queue |
+| Focus lost | Clear held buttons, so a stale press does not fire later; recentre when the headset comes back on |
+
+### Patterns for panels and hands
+
+| Pattern | The port's way |
+|---|---|
+| A quad-layer panel | Drawn into a canvas, copied into the panel's own swapchain, `XrCompositionLayerQuad` in the tracking space with source alpha; a 3 mm quad as the pointer beam |
+| Hitting a panel | The aim ray into the panel's frame, met with its plane (in front, within 10 m), scaled to pixels |
+| The trigger as a click | Armed below 0.3, pressed above 0.65, released below 0.35 (hysteresis); the stick scrolls; the grip carries the panel, kept upright and facing the head |
+| A panel that follows the head | Opens 1.5 m ahead, turned by yaw only; still while the head turns within a cone, easing back after 3 s or past the cone; holds its pose when tracking drops |
+| **A menu touched with a fingertip** | An engine-drawn plane (`WorldWidgetComponent` with an ink canvas, 1 x 0.5 m) at real depth, hidden behind things in front of it; the plugin reports where each fingertip and pointer meets the plane; a fingertip presses by crossing it from the front; a grip held while the hand sweeps down calls it |
+| Aim and grip poses | The aim pose decides where the player points; poses used only when position and orientation are both valid, kept relative to the head |
+
+The fingertip menu is close to the owner's picture. The two ways compare:
+
+| | REDnode's own HUD layer (recommended above) | An engine-drawn plane |
+|---|---|---|
+| Depth | Its own stereo; drawn over the scene (or tested against the game's depth, with `XR_KHR_composition_layer_depth`, to check) | Real depth, hidden by what stands in front |
+| Timing | The headset's rate | The game's frame rate |
+| Stereo | Its own, even over a mono landscape | Only as good as the landscape's stereo method |
+| Fits | The HUD and the hand | Labels that belong to the level |
+
 ## Comfort rules for levels
 
 | Rule | Detail |
