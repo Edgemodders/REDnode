@@ -1400,6 +1400,10 @@ REDnode 0.102.2, Layers test 0.3.0, in the game. Before: the Layers test switche
 
 After the test, unpin the Layers test pin (the Pins window, or switch the app off).
 
+### World pins in a package's solo mode: results (2026-12-23, dev PC, REDnode 0.102.2)
+
+**Passed, all 7 steps** (RN49), with Layers test 0.3.0: plain solo kept every pin; Hide other pins left only the Layers test's own; the pins came back with the switch off, at End solo (the switch going off with it), and after a wish made before solo; EDGEbuilder in solo still showed its pins. #75 closed.
+
 ### Known limits and research items
 
 | Item | Notes |
