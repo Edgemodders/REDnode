@@ -57,6 +57,8 @@ nav:
     url: /vats.html
   - title: Maps
     url: /maps.html
+  - title: VR
+    url: /vr.html
   - title: Quest API
     url: /quests.html
   - title: Quickhack functions
