@@ -8,6 +8,8 @@ title: VR
 
 REDnode's part is the runtime: OpenXR in the plugin, head tracking, the stereo view, panels and controllers. EDGEspace's part is the levels that use it (how a level asks for VR, its movement, its comfort settings).
 
+**The design built on this research:** [VR design](vr-design.html) (draft 1, 2026-12-25): the decisions, the calls for apps, what EDGEspace provides, phases XR0 to XR6.
+
 ## What exists, and what we take from it
 
 | Mod | What it does | Licence | What we may take |

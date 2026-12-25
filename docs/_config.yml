@@ -59,6 +59,8 @@ nav:
     url: /maps.html
   - title: VR
     url: /vr.html
+  - title: VR design
+    url: /vr-design.html
   - title: Quest API
     url: /quests.html
   - title: Quickhack functions
