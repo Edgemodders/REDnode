@@ -986,7 +986,7 @@ function createMcp(host) {
         inputSchema: {
           mesh: z.string().optional().describe('A .mesh depot path'),
           meshAppearance: z.string().optional().describe('The mesh appearance, default "default"'),
-          template: z.string().optional().describe('An .ent depot path'),
+          template: z.string().optional().describe('An .ent depot path. Not a vehicle\'s: a car\'s .ent alone crashed the game, so a vehicle is spawned by its Vehicle.* record'),
           record: z.string().optional().describe('A TweakDB record, such as Character.CitizenRichFemale'),
           appearance: z.string().optional().describe('The entity appearance'),
           position: POINT.optional(),

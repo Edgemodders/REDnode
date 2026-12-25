@@ -4063,3 +4063,37 @@ Read from the 2.51 exe beside 2.5's (`Cyberpunk 2077.bak`), with the helpers in 
 | The depot's lock | none known | a spin lock at depot +0xC0 (RED4ext.SDK's 2.51 `ResourceDepot::lock`), held by the depot's archive loading (`+0x3835da0`) from its start to its end |
 
 So REDswap 1.1.0 accepts either start, and holds the depot's lock while it puts the loaded archives into the mod group (the loader itself runs outside the lock, into REDswap's own group, as before). Whether 2.51's resource lookup keeps an index of the groups' archives that a swap would leave stale (the depot gained four unnamed lists, +0x28 to +0x58, and the mods list at +0xB0) was the open question; G3 answered it: each swapped version showed at once, so none does for these swaps. A swap that only replaces archives already in the mod group changes no list length; an added archive grows the list.
+
+## Effects on a person or at a place (#76; REDnode 0.103.0)
+
+Asked for by EDGEhack on 2026-12-24 for its Visuals (H7.3), and for EDGEfx's own app: one call that plays an `.effect` on a person or at a place, keeps its handle and ends it, so each mod EDGEhack writes does not carry its own copy of that code and its clean-up. Built on 2026-12-24 in EDGEweb's nightly run, from EDGEhack's H7.1 spike (passed in the game on 2026-12-23, all 12 steps; EDGEhack's docs/testing.md, "H7.1 Visuals spike"), whose code worked for every part. Not yet run in the game.
+
+| Part | What it does |
+|---|---|
+| `world.playEffect(path, options)` | `packages/rednode/src/effects.ts`. Spawns the empty, invisible `mq061_empty_entity.ent` at the place (one of the package's own spawns), makes a `PlayEffectDeviceOperation` with the effect in its `VFXs`, `Execute(owner)`, and keeps the handle from `GetFxInstance(name)` (a handle the effects system gives directly is lost before the next call, EDGEfx's finding). Answers `{ path, stop(), ended }`, or rejects with the reason (no such entity, no handle for the path) after removing its owner |
+| `on` and `where` | On an entity: `where: "target"` (the default) attaches it with `AttachToSlot(entity, "Transform", slot)`, `"Chest"` by default (the only slot tried in the game), so it moves with them; `"spot"` plays it where they stood, `height` metres up (1 by default) |
+| `at` | A place, `height` metres up (0 by default) |
+| `until` | `"own"` (its own length, ended after 30 s in case it loops; the default), `{ seconds }`, or a status effect's tag (`"Overheat"`: ended when `StatusEffectSystem.ObjectHasStatusEffectWithTag` turns false) |
+| `atDeath` | With `on`: seconds it plays on after `IsDead()` (at least 1; 1 by default), or `"on"` to keep its other ending |
+| Watching | Four times a second for `on`: a person not found for a whole second has left the world (the game's lookup once missed a person for a moment, in the spike) |
+| Clean-up | Each end kills the effect and removes its owner. A save load ends them all (the spike saw nothing left). When the package stops, REDnode removes its spawns, the owners included; whether that also ends an effect still playing is unverified (step 5 below) |
+| `target.playEffect(path, options)` | In a quickhack's `onLand`: the same with `on` set to the target |
+
+Check: scratchpad `fx76/check.mjs` (17, the module bundled with stand-ins for `world` and `api`: the refusals, a set time, stop() twice, a spot, a status tag going, a death a second later, a short miss and a second of misses, a failed start removing its owner, stopping all).
+
+### Effects: test
+
+REDnode 0.103.0, in the game, in REDnode's Console (F10, the launcher's **Console**). The effect is the base game's `base\fx\_library\fire\lib_fire_small.effect`.
+
+1. `const fx = await world.playEffect("base\\fx\\_library\\fire\\lib_fire_small.effect", { at: await game.player.position(), until: { seconds: 5 } })`. A small fire at V's feet; five seconds later it goes. `await fx.ended` answers `"time"`.
+2. `const p = await world.spawn({ record: "Character.CitizenRichFemale" })`, then `const f2 = await world.playEffect("base\\fx\\_library\\fire\\lib_fire_small.effect", { on: p.id })`. The fire on her chest. **Look:** is it on her, not at her feet?
+3. `const v = await game.player.position(); await world.move(p.id, { x: v.x + 4, y: v.y, z: v.z })`. **Look:** does the fire go with her?
+4. `await f2.stop()`. The fire goes at once.
+5. A fire with no end: `await world.playEffect("base\\fx\\_library\\fire\\lib_fire_small.effect", { at: await game.player.position() })`, then press the Console's **Stop** (it restarts the Console's mod, as a package stopping). **Look:** does the fire go?
+6. `await world.spawn({ template: "base\\vehicles\\sport\\v_sport1_quadra_turbo__basic_01.ent" })`. Refused with a message to spawn the vehicle by its record (#72); the game goes on.
+
+After: `await world.remove(p.id)`. EDGEhack's own Visuals test covers the status tag and a death on a quickhack's target.
+
+## A vehicle's template refused (#72; REDnode 0.103.0)
+
+REDcode's session saw `world_spawn` with `base\vehicles\sport\v_sport1_quadra_turbo__basic_01.ent` crash the game on 2026-12-16 (an access violation the same second its `vehicleCarBaseObject` initialised; seen once). The likely cause, unverified: a vehicle made from its template alone has no TweakDB record, which its vehicle code reads as it starts. Since 0.103.0, `world.spawn` (world.ts) and the MCP tool's `spawnForAgent` (main.js) refuse an `.ent` under a `vehicles` folder (where the game's own vehicles live) with a message to spawn the vehicle by its `Vehicle.*` record; `world_spawn`'s description says the same. A mod's vehicle template stored elsewhere is not caught. Whether a record spawn of a car is safe is unverified; its test is step 6 above plus a record spawn when someone needs one.

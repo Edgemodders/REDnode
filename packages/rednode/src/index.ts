@@ -48,6 +48,7 @@ export { quickhacks } from "./quickhacks.js";
 export { input } from "./input.js";
 export type { GamepadButton, GamepadState } from "./input.js";
 export type { QuickhackTarget, QuickhackUse, QuickhackFunctions, QuickhackDefine } from "./quickhacks.js";
+export type { PlayEffectOptions, PlayingEffect } from "./effects.js";
 export { t, LocalText, languageTag, loc } from "./i18n.js";
 export type { Language, TextParams, Loc } from "./i18n.js";
 export type { InkAnchor, InkColor, InkTone, InkTextStyle, InkAlign, InkSource, InkProps, InkTextProps, InkContainerProps, InkImageProps, InkBarProps, InkListProps, InkNode, InkMount, InkMountOptions, InkView, InkBox, InkLayerInfo, InkTreeNode, InkReadResult, InkWidgetInfo, InkHit, InkTryProp, InkTryValue } from "./ink.js";

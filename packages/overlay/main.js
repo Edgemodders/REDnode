@@ -3404,6 +3404,11 @@ async function spawnForAgent(o) {
   };
   try {
     if ([o.template, o.record, o.mesh].filter(Boolean).length !== 1) throw new Error('Give one of template, record and mesh');
+    // #72: a car spawned from its .ent alone crashed the game (likely its vehicle code wants its TweakDB record).
+    // The game's vehicles live under a "vehicles" folder; a mod's elsewhere is not caught.
+    if (o.template && /(^|[\\/])vehicles[\\/]/i.test(o.template)) {
+      throw new Error(`${o.template} is a vehicle's template, which crashed the game when spawned on its own (#72): spawn the vehicle by its record instead, such as Vehicle.v_sport1_quadra_turbo_r_player`);
+    }
     let position = o.position;
     let orientation = o.orientation;
     const v = await call('rtti.call', { fn: 'GetPlayer', args: [{}] });

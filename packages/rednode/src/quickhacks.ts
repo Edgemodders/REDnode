@@ -24,6 +24,7 @@ import { api } from "./api.js";
 import { game, type GameEvent } from "./game.js";
 import { pkg } from "./pkg.js";
 import { tweakdb } from "./tweakdb.js";
+import type { PlayEffectOptions, PlayingEffect } from "./effects.js";
 
 /** The enemy a quickhack function is about, as it was when the game asked. */
 export interface QuickhackTarget {
@@ -50,6 +51,20 @@ export interface QuickhackTarget {
   damage(amount: number): Promise<boolean>;
   /** Puts a status effect on it with V as the one who applied it, such as `"BaseStatusEffect.Burning"`. Resolves false when the enemy is gone. */
   addEffect(effect: string): Promise<boolean>;
+  /**
+   * Plays a visual effect (an `.effect` file) on it, attached to its `"Chest"` slot by default, as
+   * {@link world.playEffect} with `on` set to this enemy (#76, experimental, from REDnode 0.103.0).
+   *
+   * @example
+   * ```ts
+   * quickhacks.define(["Items.OverheatProgram"], {
+   *   async onLand(target) {
+   *     await target.playEffect("mymod\\fx\\blue_fire.effect", { until: "Overheat" });
+   *   },
+   * });
+   * ```
+   */
+  playEffect(path: string, options?: Omit<PlayEffectOptions, "at" | "on">): Promise<PlayingEffect>;
 }
 
 /** Which quickhack it is. */
@@ -241,6 +256,9 @@ function targetOf(e: GameEvent): { target: QuickhackTarget; key: number; byV: bo
     },
     async addEffect(effect: string) {
       return (await script("AddEffect", { hash: id }, effect)) === true;
+    },
+    async playEffect(path: string, options?: Omit<PlayEffectOptions, "at" | "on">) {
+      return (await import("./effects.js")).playEffect(path, { ...options, on: { hash: id } });
     },
   };
   return { target, key, byV: parts[5] === "V" };

@@ -1278,6 +1278,11 @@ export const world = {
     if ((options.template ? 1 : 0) + (options.record ? 1 : 0) + (options.mesh && !options.template ? 1 : 0) !== 1) {
       throw new Error("world.spawn needs one of template, record and mesh");
     }
+    // #72: a car spawned from its .ent alone crashed the game as its vehicle code started (likely it wants
+    // its TweakDB record). The game's vehicles live under a "vehicles" folder; a mod's elsewhere is not caught.
+    if (options.template && /(^|[\\/])vehicles[\\/]/i.test(options.template)) {
+      throw new Error(`world.spawn: ${options.template} is a vehicle's template, which crashed the game when spawned on its own (#72): spawn the vehicle by its record instead, such as record: "Vehicle.v_sport1_quadra_turbo_r_player"`);
+    }
     listen();
     options = withPersonTag(options);
     // #59: a person (or anything asked to) goes on the ground under the place given.
@@ -2299,6 +2304,30 @@ export const world = {
    */
   async speak(person: EntityId | string, line: import("./speak.js").SpeakLine, options?: import("./speak.js").SpeakOptions): Promise<import("./speak.js").SpeakResult> {
     return (await import("./speak.js")).speakLine(person, line, options);
+  },
+
+  /**
+   * Plays an effect (an `.effect` file in a mounted archive, one swapped in with `archives.reload` too) on an
+   * entity or at a place, holds it, and ends it as asked (#76, experimental, from REDnode 0.103.0). On an
+   * entity it attaches to a slot (`"Chest"` by default) and moves with them, or with `where: "spot"` stays
+   * where they stood; it ends by itself after its own length (30 s at most), a set time, or when a status
+   * effect's tag goes (`until: "Overheat"`), and a second after the entity dies unless `atDeath` says otherwise.
+   * A save load ends every effect. Its owner, an empty entity REDnode spawns, goes when the package stops.
+   * Rejects with the reason when it cannot start (the entity is gone, no handle for the path).
+   *
+   * In a quickhack's `onLand`, `target.playEffect(path, options)` does the same on the target.
+   *
+   * @example
+   * ```ts
+   * const fx = await world.playEffect("mymod\\fx\\blue_fire.effect", { at: { x, y, z }, until: { seconds: 5 } });
+   * console.log(await fx.ended); // "time"
+   *
+   * const burn = await world.playEffect("mymod\\fx\\blue_fire.effect", { on: event.entityId, until: "Overheat" });
+   * await burn.stop();
+   * ```
+   */
+  async playEffect(path: string, options: import("./effects.js").PlayEffectOptions): Promise<import("./effects.js").PlayingEffect> {
+    return (await import("./effects.js")).playEffect(path, options);
   },
 
   /**
