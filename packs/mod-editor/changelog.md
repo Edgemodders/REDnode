@@ -4,6 +4,10 @@ What changed in each release of the Mod Editor pack, for its Nexus page and its 
 
 ## Unreleased
 
+### Changed
+
+- The paths the Mod Editor shows (its status line, the line over the files, the copy question) start at your user folder, as `Documents\REDnode\Mods\...`, so your Windows user name stays out of pictures of it. The full path is in the tooltip of the line over the files.
+
 ## 0.3.1 (2026-12-14)
 
 <!-- nexus

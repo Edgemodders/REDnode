@@ -21,6 +21,10 @@ const status = (text, bad = false) => {
   $('status').classList.toggle('bad', bad);
   if (text) console.log(`[mod-editor] ${text}`);
 };
+// A path as the page shows it: from the user's folder on (Documents\REDnode\Mods\...), so the
+// Windows user name never shows in the status line or a picture of it. The full path stays in the
+// tooltip of the line over the files, and in the log.
+const shortPath = (p) => String(p ?? '').replace(/^[A-Za-z]:[\\/]Users[\\/][^\\/]+[\\/]/i, '');
 const ADMIN_NOTE =
   'The Mod Editor needs the admin permission: allow it in the Mod Manager (Mod Editor, Permissions), then open it again.';
 const needsAdmin = (err) => {
@@ -423,7 +427,7 @@ async function openPackage(p, { copyNow = false } = {}) {
   let target = p;
   if (!p.dev) {
     const copy = copyNow || await ask(
-      `${p.name} is installed. Copy it to ${root}\\${p.id} to edit it? The copy runs instead of the installed one, which stays as it is.`,
+      `${p.name} is installed. Copy it to ${shortPath(root)}\\${p.id} to edit it? The copy runs instead of the installed one, which stays as it is.`,
       'Copy and edit',
       'Only read it',
     );
@@ -434,8 +438,8 @@ async function openPackage(p, { copyNow = false } = {}) {
         target = await waitForPackage(p.id, made.dir);
         status(
           made.existed
-            ? `Opened your copy of ${p.name}, made before, in ${made.dir}: it runs instead of the installed one`
-            : `Copied ${p.name} to ${made.dir}: your copy runs now instead of the installed one; delete or switch off the copy to go back`,
+            ? `Opened your copy of ${p.name}, made before, in ${shortPath(made.dir)}: it runs instead of the installed one`
+            : `Copied ${p.name} to ${shortPath(made.dir)}: your copy runs now instead of the installed one; delete or switch off the copy to go back`,
         );
       } catch (err) {
         status(needsAdmin(err), true);
@@ -476,8 +480,10 @@ async function loadTree() {
   const t = await files.tree(cur.dir);
   tree = t.files;
   renderFiles();
-  $('where').textContent = `${cur.dev ? 'Development copy' : 'Installed, read only'}: ${cur.dir}${t.cut ? ' (only the first 2,000 files listed)' : ''}`;
-  $('where').title = $('where').textContent;
+  const kind = cur.dev ? 'Development copy' : 'Installed, read only';
+  const cut = t.cut ? ' (only the first 2,000 files listed)' : '';
+  $('where').textContent = `${kind}: ${shortPath(cur.dir)}${cut}`;
+  $('where').title = `${kind}: ${cur.dir}${cut}`; // the full path, for whoever needs it
   $('where').classList.toggle('dev', !!cur.dev);
 }
 
@@ -795,12 +801,12 @@ async function makeMod() {
     const made = await files.create(root, kind, name, packages.map((p) => p.id));
     $('newName').value = '';
     $('newBox').classList.remove('on');
-    status(`Made ${made.name} in ${made.dir}...`);
+    status(`Made ${made.name} in ${shortPath(made.dir)}...`);
     const p = await waitForPackage(made.id, made.dir);
     if (!p.enabled) await admin.setOpen(made.id, true);
     await readPackages();
     await openPackage(packages.find((x) => x.id === made.id) ?? p);
-    status(`Made ${made.name} in ${made.dir}. It runs now: edit it, then Save to see the change.`);
+    status(`Made ${made.name} in ${shortPath(made.dir)}. It runs now: edit it, then Save to see the change.`);
   } catch (err) {
     status(needsAdmin(err), true);
   }
@@ -905,7 +911,7 @@ async function start() {
     });
     const p = await files.takeEdit();
     if (p) await openEdit(p);
-    else status(`Mods you make or copy go to ${root}, which REDnode watches.`);
+    else status(`Mods you make or copy go to ${shortPath(root)}, which REDnode watches.`);
   } catch (err) {
     status(needsAdmin(err), true);
   }
