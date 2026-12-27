@@ -42,6 +42,7 @@ How to keep it:
 
 ### Fixed
 
+- `world.spawn` without a `position` says it needs one, instead of "Cannot read properties of undefined (reading 'x')".
 - **A vehicle's template no longer crashes the game when spawned** (#72: https://github.com/Edgemodders/REDnode/issues/72): `world.spawn` and the MCP tool `world_spawn` refuse an `.ent` from the game's vehicles folders and say to spawn the vehicle by its `Vehicle.*` record instead.
 
 - A game object that is no script object (such as `entHardTransformBinding`, a component's `parentTransform`) can now be built with `api.$new` and set into a handle field: `$new` returns it as a value with its `$type`, and a handle field builds the object from that value. Before, setting it failed with "expected an object reference".

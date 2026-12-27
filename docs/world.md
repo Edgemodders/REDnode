@@ -4086,7 +4086,7 @@ Check: scratchpad `fx76/check.mjs` (17, the module bundled with stand-ins for `w
 REDnode 0.103.0, in the game, in REDnode's Console (F10, the launcher's **Console**). The effect is the base game's `base\fx\_library\fire\lib_fire_small.effect`.
 
 1. `const fx = await world.playEffect("base\\fx\\_library\\fire\\lib_fire_small.effect", { at: await game.player.position(), until: { seconds: 5 } })`. A small fire at V's feet; five seconds later it goes. `await fx.ended` answers `"time"`.
-2. `const p = await world.spawn({ record: "Character.CitizenRichFemale" })`, then `const f2 = await world.playEffect("base\\fx\\_library\\fire\\lib_fire_small.effect", { on: p.id })`. The fire on her chest. **Look:** is it on her, not at her feet?
+2. `const v0 = await game.player.position(); const p = await world.spawn({ record: "Character.CitizenRichFemale", position: { x: v0.x + 2, y: v0.y, z: v0.z } })`, then `const f2 = await world.playEffect("base\\fx\\_library\\fire\\lib_fire_small.effect", { on: p.id })`. The fire on her chest. **Look:** is it on her, not at her feet?
 3. `const v = await game.player.position(); await world.move(p.id, { x: v.x + 4, y: v.y, z: v.z })`. **Look:** does the fire go with her?
 4. `await f2.stop()`. The fire goes at once.
 5. A fire with no end: `await world.playEffect("base\\fx\\_library\\fire\\lib_fire_small.effect", { at: await game.player.position() })`, then press the Console's **Stop** (it restarts the Console's mod, as a package stopping). **Look:** does the fire go?

@@ -1463,8 +1463,8 @@ REDnode 0.104.0, Surface spike 0.2.0, in the game. Before: switch on **Surface s
 3. Point at the feed on the gun's page and turn the wheel. The feed scrolls.
 4. Click the page's switch on the gun. The log says it is on; click again, off.
 5. Click the right side of the screen, where the page used to be flat. The overlay closes as on empty screen, and Taps stays at 3.
-6. Open F10 again and turn V away until the gun's page is out of view. Click where it was: nothing reaches the page.
-7. Set **Follow** to **A suitcase in front of V**, press **Start**, walk to one side so you see the page at a slant, and click **Tap** on it. The count goes up by one.
+6. Set **Follow** to **A suitcase in front of V** and press **Start**. With F10 open, walk round behind the suitcase (or turn until its page is off screen) and click where the page is: nothing reaches the page. (The gun stays in the middle of the screen, so it cannot be turned away: the owner's run of 2026-12-27.)
+7. Walk to one side so you see the suitcase's page at a slant, and click **Tap** on it. The count goes up by one.
 8. Switch **Input on the face** off and click **Tap** on the suitcase's page. Nothing happens (input is back with the window's flat place, as before 0.104.0). Press **Stop** and **Remove the suitcase**.
 
 ### Known limits and research items

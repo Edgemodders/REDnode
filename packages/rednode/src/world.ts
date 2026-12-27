@@ -1287,6 +1287,10 @@ export const world = {
     if ((options.template ? 1 : 0) + (options.record ? 1 : 0) + (options.mesh && !options.template ? 1 : 0) !== 1) {
       throw new Error("world.spawn needs one of template, record and mesh");
     }
+    const at = options.position as { x?: unknown; y?: unknown; z?: unknown } | undefined;
+    if (!at || ![at.x, at.y, at.z].every((n) => typeof n === "number" && Number.isFinite(n))) {
+      throw new Error("world.spawn needs a position: { x, y, z } in metres, such as V's own from game.player.position()");
+    }
     // #72: a car spawned from its .ent alone crashed the game as its vehicle code started (likely it wants
     // its TweakDB record). The game's vehicles live under a "vehicles" folder; a mod's elsewhere is not caught.
     if (options.template && /(^|[\\/])vehicles[\\/]/i.test(options.template)) {
