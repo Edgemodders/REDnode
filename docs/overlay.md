@@ -1436,6 +1436,10 @@ REDnode 0.104.0, Hotkey test 0.1.0, in the game. Before: switch on **Hotkey test
 7. Press **Remove** beside Count, close F10 and press F7: Count does not count it. Press **Default** beside Say hello: it is Ctrl+Shift+H again.
 8. Quit the game and start it again with Hotkey test on. Count still has no key (your choice was kept). Press **Default** beside it to give F7 back.
 
+### A key a package hears while you play: results (2026-12-27, dev PC)
+
+**Passed, all 8 steps** (RN51a; steps 1 to 7 on REDnode 0.105.0, step 8 after a restart on 0.105.1): both keys listed with their kinds, presses counted with the overlay closed and not with F10 open or in the pause menu, the Key binding window said what a package's key does, a new key saved and heard, Remove and Default worked, and the removed key stayed removed across a restart. #77 closed.
+
 ### Clicks on a surface (#78): built (REDnode 0.104.0)
 
 Asked for on 2026-12-26 (#78) by EDGEmobile, following #67's route C: with the phone in V's hand, EDGEphone's screen is drawn on the phone (`world.surface`) and not flat, but input stayed with the window's flat place, so the player's clicks landed on an invisible window and the phone could not be used.
@@ -1466,6 +1470,10 @@ REDnode 0.104.0, Surface spike 0.2.0, in the game. Before: switch on **Surface s
 6. Set **Follow** to **A suitcase in front of V** and press **Start**. With F10 open, walk round behind the suitcase (or turn until its page is off screen) and click where the page is: nothing reaches the page. (The gun stays in the middle of the screen, so it cannot be turned away: the owner's run of 2026-12-27.)
 7. Walk to one side so you see the suitcase's page at a slant, and click **Tap** on it. The count goes up by one.
 8. Switch **Input on the face** off and click **Tap** on the suitcase's page. Nothing happens (input is back with the window's flat place, as before 0.104.0). Press **Stop** and **Remove the suitcase**.
+
+### Clicks on a surface: results (2026-12-27, dev PC, REDnode 0.105.0)
+
+**Passed, all 8 steps** (RN51b): taps, the wheel and the switch on the page drawn on the gun reached the window; a click on the page's old flat place did nothing to it; the page seen from behind the suitcase took nothing (step 6 rewritten: the gun stays in the middle of the screen, so it cannot be turned away); a slanted page took its tap; with `input` off the face was a picture only. #78 closed.
 
 ### Known limits and research items
 
