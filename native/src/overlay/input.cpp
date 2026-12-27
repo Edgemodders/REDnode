@@ -8,6 +8,10 @@
 // those held). In every mode, a press of one is kept from the game and the pages and sent as
 // {"event":"app-key","vk":66,"mods":4}; the host shows or hides the app, and sets the mode with
 // {"cmd":"overlay.mode","mode":"interactive"}.
+// Packages' keys (#77, ui.hotkey) ride the same list with "kinds":[...]: 0 an app's key as above,
+// 1 a package's key that reaches the game too, 2 one kept from the game. Kinds 1 and 2 count only
+// outside interactive mode (there the key goes to the overlay as any key does) and are sent as
+// {"event":"hotkey","vk":75,"mods":0}; the host checks the game's state and tells the package.
 // In interactive mode mouse and keyboard messages go to windows.cpp, which
 // routes them to the right overlay window, and are not passed to the game.
 // The game hides and locks the cursor, so the overlay keeps a virtual cursor
@@ -38,11 +42,13 @@ struct AppKey
 {
     UINT vk;
     uint8_t mods;
+    uint8_t kind; // 0 an app's key, 1 a package's key passed on to the game, 2 one kept from it
 };
 std::mutex g_appKeysMutex;
 std::vector<AppKey> g_appKeys;
 std::vector<UINT> g_appKeysDown; // window thread only: pressed apps' keys, whose release is kept too
 bool g_appKeyChar = false;        // window thread only: the character a pressed app's key makes is kept too
+std::vector<UINT> g_passKeysDown; // window thread only: pressed package keys the game gets too (their repeats are not sent)
 
 // Hide on a click in the game (0.69.0, the launcher's switch): a press on empty screen in
 // interactive mode goes to hidden mode instead of passive. {"cmd":"overlay.clickAway","hide":true}
@@ -51,6 +57,8 @@ std::atomic_bool g_clickAwayHides{false};
 // Load modded saves without the mod check (0.75.0, the launcher's switch, off by default): the
 // scripts in REDnodeSaves.reds read it when a save is loaded. {"cmd":"saves.plainModded","on":true}
 std::atomic_bool g_plainModdedLoad{false};
+
+std::atomic_int g_mode{static_cast<int>(Mode::Passive)};
 
 uint8_t HeldMods()
 {
@@ -69,8 +77,11 @@ uint8_t HeldMods()
 bool AppKeyEvent(UINT aVk, bool aDown, bool aSend)
 {
     const auto held = std::find(g_appKeysDown.begin(), g_appKeysDown.end(), aVk);
+    const auto passHeld = std::find(g_passKeysDown.begin(), g_passKeysDown.end(), aVk);
     if (!aDown)
     {
+        if (passHeld != g_passKeysDown.end() && aSend)
+            g_passKeysDown.erase(passHeld); // the game gets its release, as it got the press
         if (held == g_appKeysDown.end())
             return false;
         if (aSend)
@@ -79,11 +90,34 @@ bool AppKeyEvent(UINT aVk, bool aDown, bool aSend)
     }
     if (held != g_appKeysDown.end())
         return true; // a repeat
+    if (passHeld != g_passKeysDown.end())
+        return false; // a repeat of a package's key: the game gets it, the host does not
     const uint8_t mods = HeldMods();
+    int kind = -1;
     {
         std::scoped_lock lock(g_appKeysMutex);
-        if (std::none_of(g_appKeys.begin(), g_appKeys.end(), [&](const AppKey& k) { return k.vk == aVk && k.mods == mods; }))
+        const auto it = std::find_if(g_appKeys.begin(), g_appKeys.end(), [&](const AppKey& k) { return k.vk == aVk && k.mods == mods; });
+        if (it == g_appKeys.end())
             return false;
+        kind = it->kind;
+    }
+    if (kind != 0)
+    {
+        // A package's key (#77): with the overlay taking input, the key is the overlay's.
+        if (static_cast<Mode>(g_mode.load()) == Mode::Interactive)
+            return false;
+        if (aSend)
+        {
+            if (kind == 1)
+                g_passKeysDown.push_back(aVk);
+            else
+            {
+                g_appKeysDown.push_back(aVk);
+                g_appKeyChar = true;
+            }
+            SendJson("{\"event\":\"hotkey\",\"vk\":" + std::to_string(aVk) + ",\"mods\":" + std::to_string(mods) + "}");
+        }
+        return kind == 2;
     }
     if (aSend)
     {
@@ -97,7 +131,6 @@ bool AppKeyEvent(UINT aVk, bool aDown, bool aSend)
 
 HWND g_window = nullptr;
 WNDPROC g_origProc = nullptr;
-std::atomic_int g_mode{static_cast<int>(Mode::Passive)};
 
 // Virtual cursor in reference pixels. Written by the window thread, read by the compositor.
 std::atomic<float> g_cursorX{0};
@@ -733,21 +766,27 @@ bool HandleInputCommand(const std::string& aJson)
     }
     if (aJson.find("\"cmd\":\"keys.bind\"") != std::string::npos)
     {
-        std::vector<double> vks, mods;
+        std::vector<double> vks, mods, kinds;
         json::Numbers(aJson, "vks", vks);
         json::Numbers(aJson, "mods", mods);
+        json::Numbers(aJson, "kinds", kinds); // #77; an older host sends none: all apps' keys
         std::vector<AppKey> keys;
-        for (size_t i = 0; i < vks.size() && i < mods.size() && keys.size() < 64; ++i)
+        size_t packageKeys = 0;
+        for (size_t i = 0; i < vks.size() && i < mods.size() && keys.size() < 128; ++i)
         {
             const UINT vk = UINT(vks[i]);
+            const uint8_t kind = i < kinds.size() && kinds[i] >= 1 && kinds[i] <= 2 ? uint8_t(kinds[i]) : 0;
             // Never F10 or Esc: the overlay's own keys.
             if (vk > 0 && vk < 256 && vk != ToggleKey && vk != VK_ESCAPE)
-                keys.push_back({vk, uint8_t(uint32_t(mods[i]) & 7)});
+            {
+                keys.push_back({vk, uint8_t(uint32_t(mods[i]) & 7), kind});
+                packageKeys += kind != 0;
+            }
         }
         {
             std::scoped_lock lock(g_appKeysMutex);
             g_appKeys = std::move(keys);
-            Log("Overlay: %zu app keys", g_appKeys.size());
+            Log("Overlay: %zu app keys, %zu package keys", g_appKeys.size() - packageKeys, packageKeys);
         }
         return true;
     }

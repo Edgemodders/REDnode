@@ -77,6 +77,8 @@ export type {
   ImageSetProps,
   UiImage,
   UiList,
+  Hotkey,
+  HotkeyOptions,
 } from "./ui.js";
 export { defineInterceptor, interceptor } from "./interceptor.js";
 export type {

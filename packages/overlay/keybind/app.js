@@ -10,6 +10,12 @@ function show(a) {
   ask = a;
   if (!a) return;
   $('app').textContent = a.name;
+  // A package's key (#77) does something else than an app's key: say what.
+  $('what').textContent = a.hotkey
+    ? a.hotkey.keep
+      ? 'The mod hears it while you play with the overlay closed; the game does not get the key.'
+      : 'The mod hears it while you play with the overlay closed; the game gets the key too.'
+    : 'The key shows only it, with the cursor; press it again to hide it.';
   $('current').textContent = a.current ? `Now: ${a.current}` : 'No key yet';
   $('clear').hidden = !a.current;
   const key = $('key');

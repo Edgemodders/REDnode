@@ -194,6 +194,17 @@ export const NOTES = {
     how: ['The plugin and the host measure themselves and send a `perf` event every second to pages that listen.'],
     preview: 'The numbers are made up, in the range REDnode measured in game.',
   },
+  'hotkey-test': {
+    group: 'tests',
+    summary: 'Two keys a Node mod hears while you play with the overlay closed: one the game gets too, one kept from it. The window counts each press.',
+    teaches: ['ui.hotkey', 'on("down")', 'onChange', 'keep'],
+    how: [
+      '`ui.hotkey(id, { name, default })` returns a handle at once; `on("down", fn)` runs at each press. REDnode hears the key only with the overlay closed and a save loaded, with no menu, scene or photo mode open: with F10 open the key goes to the overlay as any key does.',
+      'The game gets the key too, unless `keep: true`: then the key may not be one the game uses, and REDnode says so in `problem` instead of giving it.',
+      'The player sees both keys in the Mod Manager (Hotkey test, its details) and may change, remove or reset them; `onChange` tells the mod, and `key` holds the key now.',
+    ],
+    tryThis: ['In the game, close the overlay and press Ctrl+Shift+H, then open F10 and read the count.'],
+  },
   'layers-test': {
     group: 'tests',
     summary: 'A page covering the whole screen that takes the mouse everywhere, and solo mode, which hides every other package.',

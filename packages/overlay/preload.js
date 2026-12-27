@@ -130,6 +130,8 @@ contextBridge.exposeInMainWorld('rednode', {
     role: (role, id) => ipcRenderer.invoke('rednode:apps:role', role, id),
     /** An app's key (title-bar Key binding): op 'ask' opens the Key binding window for it, 'clear' removes its key. */
     appKey: (id, op) => ipcRenderer.invoke('rednode:apps:app-key', id, op),
+    /** A package's own key (#77, ui.hotkey): 'ask' opens the Key binding window, 'clear' leaves it with none, 'default' goes back to the package's. */
+    hotkey: (id, hotkey, op) => ipcRenderer.invoke('rednode:apps:hotkey', id, hotkey, op),
     /** Gets the kernel MCP server's switch, or turns it on or off. */
     mcp: (on) => ipcRenderer.invoke('rednode:host:mcp', on),
     mcpStatus: () => ipcRenderer.invoke('rednode:host:mcp-status'),

@@ -390,6 +390,40 @@ function collect(spec: Spec, out: string[]): void {
   for (const c of spec.children ?? []) collect(c, out);
 }
 
+/** Options of {@link ui.hotkey}. */
+export interface HotkeyOptions {
+  /** What the key does, as players read it in the Mod Manager: "Take out the phone". */
+  name: string;
+  /**
+   * The key until the player picks another, written as players read it: `"K"`, `"F7"`,
+   * `"Ctrl+Shift+K"`, `"Num 5"`. Leave it out for no key until the player sets one.
+   */
+  default?: string;
+  /**
+   * Keep the key from the game. Off by default: the game gets the key too, as it would
+   * without the package. A kept key may not be one the game uses.
+   */
+  keep?: boolean;
+}
+
+/** A key a package listens for, from {@link ui.hotkey}. */
+export interface Hotkey {
+  /** Its id in the package. */
+  readonly id: string;
+  /** Its key now, as players read it (`"K"`), or null: none yet, or not given (see `problem`). */
+  readonly key: string | null;
+  /** Why it has no key, when it has none: taken by another mod, refused, or removed by the player. */
+  readonly problem: string | null;
+  /** Settles once REDnode has the key: then `key` and `problem` are known. */
+  readonly ready: Promise<Hotkey>;
+  /** Calls the handler at each press. Returns a function that stops it. */
+  on(type: "down", handler: () => void): () => void;
+  /** Calls the handler when its key changes (the player picked another, or removed it). */
+  onChange(handler: (key: string | null, problem: string | null) => void): () => void;
+  /** Stops listening and gives the key up until `ui.hotkey` asks again. */
+  remove(): Promise<void>;
+}
+
 /**
  * Builds overlay windows from a Node mod.
  *
@@ -849,5 +883,96 @@ export const ui = {
     return transport().listen((m) => {
       if (m.event === "app-key") handler(!!(m as { shown?: boolean }).shown, (m as { panels?: boolean }).panels === true);
     });
+  },
+
+  /**
+   * A key this package listens for while the player plays: heard with the overlay closed
+   * (passive or hidden mode) while a save is loaded, and not while the game shows a menu, a
+   * scene, photo mode or the main menu. A press with the overlay open goes to the overlay, as
+   * any key does. The game gets the key too, unless `keep` is set.
+   *
+   * The player sees each package's keys in the Mod Manager (the package's details, while it
+   * runs) and may pick another or remove it; the choice is kept. A key that is already an app's
+   * key or another package's is not given: then `key` is null and `problem` says why, and the
+   * Mod Manager asks the player to pick one. Call it again with the same id to change the name
+   * or the default; a package has at most 16 keys. Works in Node mods and in overlay apps.
+   * From REDnode 0.104.0.
+   *
+   * @example
+   * ```ts
+   * import { ui } from "rednode";
+   *
+   * const phone = ui.hotkey("phone", { name: "Take out the phone", default: "K" });
+   * phone.on("down", () => togglePhone());
+   * await phone.ready;
+   * if (!phone.key) console.log(`No key for the phone: ${phone.problem}`);
+   * ```
+   */
+  hotkey(id: string, options: HotkeyOptions): Hotkey {
+    const t = transport();
+    const downs = new Set<() => void>();
+    const changes = new Set<(key: string | null, problem: string | null) => void>();
+    const state = { key: null as string | null, problem: null as string | null };
+    const set = (key: string | null, problem: string | null) => {
+      const changed = key !== state.key || problem !== state.problem;
+      state.key = key;
+      state.problem = problem;
+      if (changed) for (const fn of changes) fn(key, problem);
+    };
+    const stop = t.listen((m) => {
+      const h = m as { event?: string; type?: string; hotkey?: string; keys?: { hotkey: string; key: string | null; problem: string | null }[] };
+      if (h.event !== "hotkey") return;
+      if (h.type === "down" && h.hotkey === id) for (const fn of downs) fn();
+      if (h.type === "keys") {
+        const mine = h.keys?.find((k) => k.hotkey === id);
+        if (mine) set(mine.key, mine.problem);
+      }
+    });
+    const handle: Hotkey = {
+      id,
+      get key() {
+        return state.key;
+      },
+      get problem() {
+        return state.problem;
+      },
+      ready: undefined as unknown as Promise<Hotkey>,
+      on(type, handler) {
+        if (type !== "down") throw new Error(`rednode: a hotkey has no "${String(type)}" event (only "down")`);
+        downs.add(handler);
+        return () => downs.delete(handler);
+      },
+      onChange(handler) {
+        changes.add(handler);
+        return () => changes.delete(handler);
+      },
+      async remove() {
+        stop();
+        downs.clear();
+        changes.clear();
+        try {
+          await t.call("hotkey.remove", { hotkey: id });
+        } catch (err) {
+          throw cleanError(err);
+        }
+      },
+    };
+    (handle as { ready: Promise<Hotkey> }).ready = t
+      .call("hotkey.set", { hotkey: id, name: options?.name, default: options?.default, keep: options?.keep === true })
+      .then(
+        (r) => {
+          const a = r as { key?: string | null; problem?: string | null };
+          set(a?.key ?? null, a?.problem ?? null);
+          return handle;
+        },
+        (err) => {
+          // An older REDnode, or a default that names no key: said, never thrown at the package.
+          const e = cleanError(err);
+          set(null, /unknown|not a function|no method/i.test(e.message) ? "ui.hotkey needs REDnode 0.104.0 or later" : e.message);
+          console.warn(`rednode: ui.hotkey("${id}"): ${state.problem}`);
+          return handle;
+        },
+      );
+    return handle;
   },
 };

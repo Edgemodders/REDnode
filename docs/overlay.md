@@ -1404,6 +1404,37 @@ After the test, unpin the Layers test pin (the Pins window, or switch the app of
 
 **Passed, all 7 steps** (RN49), with Layers test 0.3.0: plain solo kept every pin; Hide other pins left only the Layers test's own; the pins came back with the switch off, at End solo (the switch going off with it), and after a wish made before solo; EDGEbuilder in solo still showed its pins. #75 closed.
 
+### A key a package hears while you play (#77): built (REDnode 0.104.0)
+
+Asked for on 2026-12-26 (#77) by EDGEmobile, for EDGEphone's phone in V's hand: a key to take the phone out and put it away with the overlay closed. Until now a page heard keys only while its window had focus, and a Node mod heard none. App keys (0.67.0) show or hide an app; this is a key the package itself acts on.
+
+| Part | What it does |
+|---|---|
+| `ui.hotkey(id, { name, default, keep })` | In the `rednode` package, pages and Node mods, no permission. Returns a handle at once: `on('down', fn)`, `onChange(fn)`, `key`, `problem`, `ready`, `remove()`. At most 16 a package; the same id again changes its name or default |
+| When it is heard | Passive or hidden mode, a save loaded, and no game menu, pause menu, scene, photo mode or main menu. In interactive mode the key goes to the overlay as any key does (the plugin does not even send it) |
+| The game | Gets the key too, as without the package. With `keep: true` the key is kept from the game, and then it may not be a key the game uses |
+| Keys refused | F10, Esc, Print Screen and Windows' own (Alt+Tab and the rest); a key already an app's key or another package's. A bare letter is fine (nothing types into the overlay while it is closed). A key the game uses is a note for a passed-on key, a refusal for a kept one. A key that is not given leaves the package's key with none, `problem` saying why |
+| The player | The Mod Manager lists a running package's keys in its details, with **Change** (REDnode's Key binding window, its text saying what the key does), **Remove** and **Default**. The choice is kept in `settings.hotkeys`; an app's key may not take a package's key either |
+| Forgotten | When the package stops (its page closed and its mod stopped); the player's choices stay for its next start |
+| Plugin | `keys.bind` takes `kinds` beside `vks` and `mods`: 0 an app's key, 1 a package's key passed on, 2 one kept. Kinds 1 and 2 are sent as `{"event":"hotkey","vk","mods"}` outside interactive mode; a passed-on key's repeats are not sent (input.cpp) |
+| Host | `packageKeys`, `hotkeyTable`, `setPackageHotkey`, `setHotkeyChoice`, `onHotkey`, `askHotkey` in main.js; `parseKey` and `checkHotkey` in appkeys.js; the package's `hotkey.set` and `hotkey.remove` calls; `rednode:apps:hotkey` for the Mod Manager |
+
+Not handled: a text field in the game itself (the game's own naming boxes) is not known to REDnode, so a passed-on key still reaches the package there (unverified that any such field is open outside a menu).
+
+Checks: scratchpad `hk/run.sh` (33, the mock game with the dev host: both kinds bound, presses heard, not heard in each game state or interactive mode, a taken key, a kept key the game uses refused, a passed-on one allowed with its note, a default that names no key said and not thrown, the Mod Manager's list, Remove, Default, the Key binding window for a package's key, the keys gone when the package stops). Sample **Hotkey test** 0.1.0 (`apps/hotkey-test`, not in the player zip): **Say hello** on Ctrl+Shift+H (passed on) and **Count** on F7 (kept).
+
+### A key a package hears while you play: test
+
+REDnode 0.104.0, Hotkey test 0.1.0, in the game. Before: switch on **Hotkey test** in the launcher, and load a save.
+
+1. Open the Mod Manager, then **Hotkey test** and its details. Two keys show: **Say hello** on Ctrl+Shift+H and **Count** on F7, with "The game does not get this key." under Count. If Count shows no key, the line under it says why (the game uses F7): note it, and use **Set a key** to give it a key the window allows.
+2. Close the overlay (F10 until it is hidden or passive). Walk, and press Ctrl+Shift+H three times and F7 twice. Open F10: the Hotkey test window counts 3 and 2.
+3. With F10 open (the cursor showing), press Ctrl+Shift+H. The count stays at 3.
+4. Close F10, open the pause menu (Esc), press Ctrl+Shift+H, close the pause menu. Open F10: still 3.
+5. In the Mod Manager, press **Change** beside Say hello. Look: does the Key binding window say the mod hears it while you play and the game gets the key too? Press Ctrl+Shift+J, then **Save**. Close F10, press Ctrl+Shift+J: the count goes to 4.
+6. Press **Remove** beside Count, close F10 and press F7: Count does not count it. Press **Default** beside Say hello: it is Ctrl+Shift+H again.
+7. Quit the game and start it again with Hotkey test on. Count still has no key (your choice was kept). Press **Default** beside it to give F7 back.
+
 ### Known limits and research items
 
 | Item | Notes |

@@ -1,0 +1,9 @@
+{
+  "id": "hotkey-test",
+  "name": "Hotkey test",
+  "version": "0.1.0",
+  "author": "Edgemodders",
+  "description": "Two keys a Node mod hears while you play with the overlay closed (ui.hotkey, REDnode 0.104.0): one the game gets too, one kept from it. Its window counts the presses; the Mod Manager shows and changes the keys.",
+  "main": "mod.mjs",
+  "open": true
+}

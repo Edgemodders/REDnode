@@ -1380,6 +1380,7 @@ function checkSolo() {
   if (streamHolder && !packageRunning(streamHolder)) streamGone(streamHolder, 'the package stopped');
   if (weatherHolder && !packageRunning(weatherHolder)) weatherGone(weatherHolder, 'the package stopped');
   if (mouseTake && !packageRunning(mouseTake.id)) endTake('the package stopped');
+  for (const id of [...packageKeys.keys()]) if (!packageRunning(id)) packageKeysGone(id, 'the package stopped');
   checkSounds();
   checkInk();
   checkPins();
@@ -1496,8 +1497,10 @@ function appKeyHides(w) {
 function sendAppKeys() {
   if (!connected) return;
   // While the Key binding window listens, no app's key fires: the player may press one to take it.
-  const list = bindAsk ? [] : Object.values(appKeys()).filter((k) => k && k.vk);
-  sendJson({ cmd: 'keys.bind', vks: list.map((k) => k.vk | 0), mods: list.map((k) => (k.mods | 0) & 7) });
+  // Kinds: 0 an app's key, 1 a package's key that reaches the game too, 2 one kept from it (#77).
+  const list = bindAsk ? [] : Object.values(appKeys()).filter((k) => k && k.vk).map((k) => ({ vk: k.vk, mods: k.mods, kind: 0 }));
+  if (!bindAsk) for (const r of hotkeyTable()) if (r.key) list.push({ ...r.key, kind: r.keep ? 2 : 1 });
+  sendJson({ cmd: 'keys.bind', vks: list.map((k) => k.vk | 0), mods: list.map((k) => (k.mods | 0) & 7), kinds: list.map((k) => k.kind) });
 }
 
 function setModeByKey(next) {
@@ -1589,6 +1592,143 @@ function onAppKey(vk, keyMods) {
     tellAppKey(id, true);
   }
   notifyLauncher();
+}
+
+// ---------- packages' keys (#77) ----------
+//
+// ui.hotkey(id, { name, default, keep }): a key a package listens for while the overlay does not
+// have the cursor (passive or hidden mode) and the game is in its world with no menu, scene, photo
+// mode or main menu open. A press in interactive mode goes to the overlay as any key does. The key
+// reaches the game too, unless the package asks to keep it ("keep": then it may not be a key the
+// game uses). The plugin watches for them beside the apps' keys ({cmd:'keys.bind'}, kind 1 passes
+// the key on, kind 2 keeps it) and says {event:'hotkey'}; the host checks the game's state and
+// tells the package {event:'hotkey', hotkey, type:'down'}.
+// The player sees and changes each package's keys in the Mod Manager (settings.hotkeys:
+// { packageId: { hotkeyId: { vk, mods } or null for none } }; nothing saved means the default).
+// A key already an app's key, or another package's, is not given: that package's key has none,
+// says why, and the player picks one. A package's keys are forgotten when it stops (its next start
+// asks again); the player's choices stay.
+
+const packageKeys = new Map(); // package id -> Map(hotkey id -> { name, def: {vk, mods} | null, keep })
+const savedHotkeys = () => (settings.hotkeys && typeof settings.hotkeys === 'object' ? settings.hotkeys : {});
+
+function hotkeyWanted(pkg, hid, k) {
+  const saved = savedHotkeys()[pkg];
+  return saved && Object.prototype.hasOwnProperty.call(saved, hid) ? { key: saved[hid], mine: true } : { key: k.def, mine: false };
+}
+
+// Every package key with the key it has now, or none and why: apps' keys first, then packages' in
+// the order they asked. `except` leaves one out (the one the Key binding window is choosing for).
+function hotkeyTable(except = null) {
+  const taken = Object.entries(appKeys())
+    .filter(([, k]) => k?.vk)
+    .map(([id, k]) => ({ id, name: apps.get(id)?.manifest.name ?? id, key: k }));
+  const rows = [];
+  for (const [pkg, keys] of packageKeys) {
+    for (const [hid, k] of keys) {
+      if (except && except.pkg === pkg && except.hotkey === hid) continue;
+      const want = hotkeyWanted(pkg, hid, k);
+      const label = `${apps.get(pkg)?.manifest.name ?? pkg}: ${k.name}`;
+      const row = { pkg, hotkey: hid, name: k.name, label, keep: k.keep, key: null, keyName: null, problem: null, notes: [], mine: want.mine, hasDefault: !!k.def };
+      if (want.key?.vk) {
+        const c = appKeysRules.checkHotkey(want.key, { gameDir: GAME_DIR, others: taken, keep: k.keep });
+        if (c.ok) {
+          row.key = { vk: want.key.vk | 0, mods: (want.key.mods | 0) & 7 };
+          row.keyName = c.name;
+          row.notes = c.notes;
+          taken.push({ id: `${pkg}/${hid}`, name: label, key: row.key });
+        } else row.problem = c.problem.includes(c.name) ? c.problem : `${c.name}: ${c.problem}`;
+      } else row.problem = want.mine ? 'The player removed its key' : 'No default key: set one';
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
+const hotkeyRowsOf = (pkg) =>
+  hotkeyTable()
+    .filter((r) => r.pkg === pkg)
+    .map((r) => ({ hotkey: r.hotkey, name: r.name, key: r.keyName, keep: r.keep, problem: r.problem, notes: r.notes, mine: r.mine, hasDefault: r.hasDefault }));
+
+// After any change: the plugin's list, the Mod Manager, and each package's own keys.
+function hotkeysChanged() {
+  sendAppKeys();
+  const rows = hotkeyTable();
+  for (const pkg of packageKeys.keys()) {
+    const message = { event: 'hotkey', type: 'keys', keys: rows.filter((r) => r.pkg === pkg).map((r) => ({ hotkey: r.hotkey, key: r.keyName, problem: r.problem })) };
+    for (const w of windowsOfPackage(pkg)) toPage(w, message);
+    if (mods?.has(pkg)) mods.toMod(pkg, message);
+  }
+  notifyLauncher();
+}
+
+// The package's ui.hotkey: { hotkey, name, default, keep }. Answers its key now.
+function setPackageHotkey(pkg, params) {
+  const hid = String(params?.hotkey ?? '').trim();
+  if (!pkg || !apps.has(pkg)) throw new Error('ui.hotkey is for packages');
+  if (!/^[\w.-]{1,40}$/.test(hid)) throw new Error('ui.hotkey: the id is 1 to 40 letters, digits, dots, dashes or underscores');
+  const name = String(params?.name ?? hid).trim().slice(0, 60) || hid;
+  let def = null;
+  if (params?.default != null && params.default !== '') {
+    def = appKeysRules.parseKey(String(params.default));
+    if (!def) throw new Error(`ui.hotkey: "${params.default}" names no key (write it as "K", "F7" or "Ctrl+Shift+K")`);
+  }
+  const keys = packageKeys.get(pkg) ?? new Map();
+  if (!keys.has(hid) && keys.size >= 16) throw new Error('ui.hotkey: a package has at most 16 keys');
+  keys.set(hid, { name, def, keep: params?.keep === true });
+  packageKeys.set(pkg, keys);
+  hotkeysChanged();
+  const row = hotkeyTable().find((r) => r.pkg === pkg && r.hotkey === hid);
+  log(`Package key: ${pkg} "${name}" ${row?.keyName ? `is ${row.keyName}` : `has no key (${row?.problem})`}`);
+  return { hotkey: hid, key: row?.keyName ?? null, problem: row?.problem ?? null };
+}
+
+function removePackageHotkey(pkg, hid) {
+  const keys = packageKeys.get(pkg);
+  if (!keys?.delete(String(hid))) return false;
+  if (!keys.size) packageKeys.delete(pkg);
+  hotkeysChanged();
+  return true;
+}
+
+function packageKeysGone(pkg, why) {
+  if (!packageKeys.delete(pkg)) return;
+  log(`Package key: ${pkg}'s keys forgotten (${why})`);
+  hotkeysChanged();
+}
+
+// The player's choice for a package's key, from the Key binding window or the Mod Manager:
+// a key, null for none, or undefined to go back to the package's default.
+function setHotkeyChoice(pkg, hid, key) {
+  const all = { ...savedHotkeys() };
+  const mine = { ...(all[pkg] ?? {}) };
+  if (key === undefined) delete mine[hid];
+  else mine[hid] = key ? { vk: key.vk | 0, mods: (key.mods | 0) & 7 } : null;
+  if (Object.keys(mine).length) all[pkg] = mine;
+  else delete all[pkg];
+  settings.hotkeys = all;
+  writeJson('settings.json', settings);
+  log(`Package key: ${pkg}/${hid} ${key === undefined ? 'back to its default' : key ? `set to ${appKeysRules.keyName(key)}` : 'has no key'}`);
+  hotkeysChanged();
+}
+
+function onHotkey(vk, keyMods) {
+  const row = hotkeyTable().find((r) => r.key && r.key.vk === vk && r.key.mods === keyMods);
+  if (!row) return;
+  const s = uiState;
+  const away = mode === 'interactive' ? 'the overlay has the cursor'
+    : !s.world || s.mainMenu ? 'no save is loaded'
+    : s.menu || s.pauseMenu ? 'a game menu is open'
+    : s.photoMode ? 'photo mode is on'
+    : s.scene ? 'a scene is playing'
+    : null;
+  if (away) {
+    log(`Package key: ${row.keyName} for ${row.pkg} not passed on (${away})`);
+    return;
+  }
+  const message = { event: 'hotkey', hotkey: row.hotkey, type: 'down' };
+  for (const w of windowsOfPackage(row.pkg)) toPage(w, message);
+  if (mods?.has(row.pkg)) mods.toMod(row.pkg, message);
 }
 
 // The plugin's mode changed: one the host asked for, or the player's own (F10, Esc, a click).
@@ -1723,19 +1863,37 @@ function onGameFront(front) {
 // ---------- the Key binding window ----------
 
 function appKeyOthers(id) {
-  return Object.entries(appKeys())
-    .filter(([other, k]) => other !== id && k?.vk)
-    .map(([other, k]) => ({ id: other, name: apps.get(other)?.manifest.name ?? other, key: k }));
+  return [
+    ...Object.entries(appKeys())
+      .filter(([other, k]) => other !== id && k?.vk)
+      .map(([other, k]) => ({ id: other, name: apps.get(other)?.manifest.name ?? other, key: k })),
+    // Packages' keys (#77) are taken too.
+    ...hotkeyTable().filter((r) => r.key).map((r) => ({ id: `${r.pkg}/${r.hotkey}`, name: r.label, key: r.key })),
+  ];
+}
+
+// What a key would be in the Key binding window: an app's key, or a package's (#77).
+function bindAskCheck(c) {
+  if (!bindAsk.hotkey) return appKeysRules.checkAppKey(c, { gameDir: GAME_DIR, others: appKeyOthers(bindAsk.id) });
+  const others = [
+    ...Object.entries(appKeys()).filter(([, k]) => k?.vk).map(([other, k]) => ({ id: other, name: apps.get(other)?.manifest.name ?? other, key: k })),
+    ...hotkeyTable({ pkg: bindAsk.id, hotkey: bindAsk.hotkey }).filter((r) => r.key).map((r) => ({ id: `${r.pkg}/${r.hotkey}`, name: r.label, key: r.key })),
+  ];
+  return appKeysRules.checkHotkey(c, { gameDir: GAME_DIR, others, keep: bindAsk.keep });
 }
 
 function bindAskView() {
   if (!bindAsk) return null;
-  const current = appKeys()[bindAsk.id] ?? null;
+  const current = bindAsk.hotkey
+    ? hotkeyTable().find((r) => r.pkg === bindAsk.id && r.hotkey === bindAsk.hotkey)?.key ?? null
+    : appKeys()[bindAsk.id] ?? null;
   const c = bindAsk.candidate;
-  const check = c ? appKeysRules.checkAppKey(c, { gameDir: GAME_DIR, others: appKeyOthers(bindAsk.id) }) : null;
+  const check = c ? bindAskCheck(c) : null;
   return {
     id: bindAsk.id,
     name: bindAsk.name,
+    // A package's key: the window says what the key does, not what an app's key does.
+    hotkey: bindAsk.hotkey ? { keep: bindAsk.keep } : null,
     current: current ? appKeysRules.keyName(current) : null,
     holding: bindAsk.holding ? appKeysRules.keyName({ vk: 0, mods: bindAsk.holding }).replace(/Key 0$/, '…') : null,
     candidate: check ? { name: check.name, ok: check.ok, problem: check.problem, notes: check.notes } : null,
@@ -1771,11 +1929,28 @@ function endBindAsk() {
 // The Key binding window's Save: the key shown, if the rules allow it.
 function saveBindAsk() {
   if (!bindAsk?.candidate) throw new Error('Press the key first');
-  const check = appKeysRules.checkAppKey(bindAsk.candidate, { gameDir: GAME_DIR, others: appKeyOthers(bindAsk.id) });
+  const check = bindAskCheck(bindAsk.candidate);
   if (!check.ok) throw new Error(check.problem);
-  setAppKey(bindAsk.id, bindAsk.candidate);
+  if (bindAsk.hotkey) setHotkeyChoice(bindAsk.id, bindAsk.hotkey, bindAsk.candidate);
+  else setAppKey(bindAsk.id, bindAsk.candidate);
   endBindAsk();
   return true;
+}
+
+// A package's key from the Mod Manager (#77): the Key binding window asks the player for it.
+function askHotkey(pkg, hid) {
+  const k = packageKeys.get(pkg)?.get(hid);
+  if (!k) throw new Error('That key is not asked for now: start the package first');
+  bindAsk = { id: pkg, hotkey: hid, keep: k.keep, name: `${apps.get(pkg)?.manifest.name ?? pkg}: ${k.name}`, candidate: null, holding: 0 };
+  sendAppKeys();
+  const ask = apps.get('keybind');
+  if (ask) {
+    openApp(ask);
+    const w = windowOfApp('keybind');
+    if (w && connected) sendJson({ cmd: 'window.front', window: w.id });
+  }
+  showBindAsk();
+  log(`Package key: asking the player for ${pkg}/${hid}`);
 }
 
 function setAppKey(id, key) {
@@ -2447,6 +2622,9 @@ function onGameMessage(m) {
     case 'app-key':
       onAppKey(m.vk | 0, (m.mods | 0) & 7);
       return;
+    case 'hotkey':
+      onHotkey(m.vk | 0, (m.mods | 0) & 7);
+      return;
     case 'capture':
       onCapture(m);
       return;
@@ -2813,6 +2991,9 @@ async function packageCallNow(id, method, params) {
     return true;
   }
   if (method === 'archives.reload') return reloadArchives({ id }, params);
+  // ui.hotkey (#77): a key the package hears with the overlay closed.
+  if (method === 'hotkey.set') return setPackageHotkey(id, params);
+  if (method === 'hotkey.remove') return removePackageHotkey(id, params?.hotkey);
   // ink (I2a): a package touches only its own trees; the plugin keeps them per package.
   if (method === 'ink.apply' || method === 'ink.clear') {
     if (!id) throw new Error('ink is for packages');
@@ -5171,6 +5352,8 @@ function packageList() {
         // Its key (the title bar's Key binding): its name, or null.
         appKey: appKeys()[m.id] ? appKeysRules.keyName(appKeys()[m.id]) : null,
         canKey: m.kind !== 'hud',
+        // Its own keys (#77, ui.hotkey), while it runs.
+        hotkeys: packageKeys.has(m.id) ? hotkeyRowsOf(m.id) : [],
         // Its space: set for the package, else the one its open windows share, else null.
         space: (() => {
           const s = spaces();
@@ -5546,6 +5729,16 @@ ipcMain.handle('rednode:apps:app-key', (event, id, op) => {
   return appList();
 });
 
+// A package's own key from the Mod Manager (#77): 'ask' opens the Key binding window, 'clear'
+// leaves it with none, 'default' goes back to the package's own.
+ipcMain.handle('rednode:apps:hotkey', (event, id, hotkey, op) => {
+  fromLauncher(event);
+  if (op === 'clear') setHotkeyChoice(String(id), String(hotkey), null);
+  else if (op === 'default') setHotkeyChoice(String(id), String(hotkey), undefined);
+  else askHotkey(String(id), String(hotkey));
+  return appList();
+});
+
 // REDnode's Key binding window, never a package's.
 function fromKeyBind(event) {
   const w = windowFor(event.sender);
@@ -5561,7 +5754,8 @@ ipcMain.handle('rednode:keybind:save', (event) => {
 });
 ipcMain.handle('rednode:keybind:clear', (event) => {
   fromKeyBind(event);
-  if (bindAsk) setAppKey(bindAsk.id, null);
+  if (bindAsk?.hotkey) setHotkeyChoice(bindAsk.id, bindAsk.hotkey, null);
+  else if (bindAsk) setAppKey(bindAsk.id, null);
   endBindAsk();
   return true;
 });
@@ -8232,6 +8426,8 @@ app.whenReady().then(() => {
       // V out of the package's workspot before its device (one of its spawns) goes.
       Promise.resolve(actorGone(id, 'the mod stopped')).finally(() => removeSpawns(id, 'the mod stopped'));
       releaseQuickhacks(id, 'the mod stopped');
+      // Its keys, unless its page is still open (that page may have asked for them).
+      if (!windowsOfPackage(id).length) packageKeysGone(id, 'the mod stopped');
       worldNodesGone(id, 'the mod stopped');
       weatherGone(id, 'the mod stopped');
       stopSounds(id);

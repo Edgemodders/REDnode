@@ -217,4 +217,75 @@ function checkAppKey(key, { gameDir = null, others = [] } = {}) {
   return { name, ok: true, problem: null, notes };
 }
 
-module.exports = { CTRL, SHIFT, ALT, MODIFIER_VKS, keyName, checkAppKey, gameBindings };
+// ---------- packages' keys (#77) ----------
+//
+// A key a package listens for with ui.hotkey: heard only while the overlay does not have the
+// cursor and the game shows no menu, scene, photo mode or main menu (main.js). So, unlike an app's
+// key, a bare letter is fine (nothing types into the overlay then). A key that still reaches the
+// game may be one the game uses too (both happen: a note); a key the package keeps from the game
+// may not, since the player would lose that action.
+
+const NAME_VKS = new Map([...VK_NAMES].map(([vk, name]) => [name.toLowerCase(), vk]));
+NAME_VKS.set('escape', 0x1b).set('return', 0x0d).set('spacebar', 0x20).set('del', 0x2e).set('ins', 0x2d).set('pgup', 0x21).set('pgdn', 0x22);
+
+/**
+ * A key written as the player reads it, "K", "Ctrl+Shift+F7", "Num 5", to { vk, mods }; null when
+ * it names no key.
+ * @param {string} text
+ */
+function parseKey(text) {
+  if (typeof text !== 'string') return null;
+  let rest = text.trim();
+  // "Num +" holds the separator itself: take it off the end before splitting.
+  const numPlus = /(^|\+)\s*num\s*\+\s*$/i.exec(rest);
+  if (numPlus) rest = rest.slice(0, numPlus.index);
+  const parts = rest.split('+').map((p) => p.trim()).filter(Boolean);
+  if (numPlus) parts.push('num +');
+  if (!parts.length) return null;
+  let mods = 0;
+  for (const p of parts.slice(0, -1)) {
+    const m = p.toLowerCase();
+    if (m === 'ctrl' || m === 'control') mods |= CTRL;
+    else if (m === 'shift') mods |= SHIFT;
+    else if (m === 'alt') mods |= ALT;
+    else return null;
+  }
+  const last = parts[parts.length - 1].toLowerCase();
+  const vk = NAME_VKS.get(last);
+  return vk ? { vk, mods } : null;
+}
+
+/**
+ * Checks a key for a package's ui.hotkey: its default, or one the player picks.
+ * @param {{vk: number, mods: number}} key
+ * @param {{gameDir?: string|null, others?: {id: string, name: string, key: {vk: number, mods: number}}[], keep?: boolean}} o
+ * @returns {{name: string, ok: boolean, problem: string|null, notes: string[]}}
+ */
+function checkHotkey(key, { gameDir = null, others = [], keep = false } = {}) {
+  const vk = Number(key?.vk) | 0;
+  const mods = (Number(key?.mods) | 0) & 7;
+  const name = keyName({ vk, mods });
+  const refuse = (problem) => ({ name, ok: false, problem, notes: [] });
+  if (!vk || MODIFIER_VKS.has(vk)) return refuse('Press a key, holding Ctrl, Shift or Alt with it if you like');
+  if (vk === 0x79) return refuse('F10 opens and closes the overlay');
+  if (vk === 0x1b) return refuse('Esc is the game\'s pause menu');
+  if ((mods & ALT && [0x09, 0x73, 0x1b, 0x20].includes(vk)) || (mods & CTRL && vk === 0x1b)) return refuse(`Windows uses ${name}`);
+  if (vk === 0x2c) return refuse('Windows uses Print Screen');
+  const other = others.find((o) => o.key && o.key.vk === vk && ((o.key.mods | 0) & 7) === mods);
+  if (other) return refuse(`${name} is already the key of ${other.name}`);
+  const game = gameBindings(gameDir);
+  const notes = [];
+  if (game) {
+    const taken = game.get(vk);
+    if (taken?.size) {
+      const what = [...taken].slice(0, 3).join(', ');
+      if (keep) return refuse(`The game uses ${VK_NAMES.get(vk) ?? name} for ${what}, and this key is kept from the game`);
+      notes.push(`The game also uses ${VK_NAMES.get(vk) ?? name} for ${what}: a press does both`);
+    }
+  } else {
+    notes.push('The game\'s own key bindings could not be read, so they were not checked');
+  }
+  return { name, ok: true, problem: null, notes };
+}
+
+module.exports = { CTRL, SHIFT, ALT, MODIFIER_VKS, keyName, parseKey, checkAppKey, checkHotkey, gameBindings };

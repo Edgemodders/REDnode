@@ -603,6 +603,21 @@ function renderDetails() {
     if (i.appKey) row.append(button('Remove', () => act(i.name, () => window.rednode.apps.appKey(i.id, 'clear')), 'ghost'));
     parts.push(row);
   }
+  if (i.hotkeys?.length) {
+    // Its own keys (#77, ui.hotkey): heard while the player plays with the overlay closed.
+    parts.push(el('p', 'dim', `Keys ${i.name} listens for while you play (the overlay closed):`));
+    for (const k of i.hotkeys) {
+      const row = el('div', 'row');
+      row.append(el('span', 'dim', k.name));
+      row.append(el('span', 'mono', k.key ?? 'none'));
+      row.append(button(k.key ? 'Change' : 'Set a key', () => act(i.name, () => window.rednode.apps.hotkey(i.id, k.hotkey, 'ask'))));
+      if (k.key) row.append(button('Remove', () => act(i.name, () => window.rednode.apps.hotkey(i.id, k.hotkey, 'clear')), 'ghost'));
+      if (k.mine && k.hasDefault) row.append(button('Default', () => act(i.name, () => window.rednode.apps.hotkey(i.id, k.hotkey, 'default')), 'ghost'));
+      parts.push(row);
+      const said = [k.problem, ...(k.key ? k.notes : []), k.keep ? 'The game does not get this key.' : null].filter(Boolean);
+      if (said.length) parts.push(el('p', 'dim', said.join(' ')));
+    }
+  }
   if (i.mod) {
     parts.push(
       // A mod being debugged runs alone, so the switch waits until Debug is off.
