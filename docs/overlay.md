@@ -1421,7 +1421,7 @@ Asked for on 2026-12-26 (#77) by EDGEmobile, for EDGEphone's phone in V's hand: 
 
 Not handled: a text field in the game itself (the game's own naming boxes) is not known to REDnode, so a passed-on key still reaches the package there (unverified that any such field is open outside a menu).
 
-Checks: scratchpad `hk/run.sh` (33, the mock game with the dev host: both kinds bound, presses heard, not heard in each game state or interactive mode, a taken key, a kept key the game uses refused, a passed-on one allowed with its note, a default that names no key said and not thrown, the Mod Manager's list, Remove, Default, the Key binding window for a package's key, the keys gone when the package stops). Sample **Hotkey test** 0.1.0 (`apps/hotkey-test`, not in the player zip): **Say hello** on Ctrl+Shift+H (passed on) and **Count** on F7 (kept).
+Checks: scratchpad `hk/run.sh` (28, the mock game with the dev host and the packaged host: both kinds bound, presses heard, not heard in each game state or interactive mode, a taken key, a kept key the game uses refused, a passed-on one allowed with its note, a default that names no key said and not thrown, the Mod Manager's list, Remove, Default, the Key binding window for a package's key, the keys gone when the package stops). Sample **Hotkey test** 0.1.0 (`apps/hotkey-test`, not in the player zip): **Say hello** on Ctrl+Shift+H (passed on) and **Count** on F7 (kept).
 
 ### A key a package hears while you play: test
 
