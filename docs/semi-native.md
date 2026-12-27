@@ -1,6 +1,6 @@
 # Semi-native apps
 
-Status: **design agreed with the owner on 2026-11-12; spike S1 built in REDnode 0.105.0 (2026-12-27), its test not run.** Raised by the owner on 2026-11-10 with EDGEhack's Netrunner bench add-on, and on the schedule after [#24](https://github.com/Edgemodders/REDnode/issues/24). The spikes come first, and the cursor spike (S1) decides whether the rest goes ahead as drawn here.
+Status: **design agreed with the owner on 2026-11-12; spike S1 passed in game on 2026-12-27 (REDnode 0.105.0): the copy sits on the game's cursor and keeps up, but drifts near the corners where the game bends its menus (round 2, S1b).** Raised by the owner on 2026-11-10 with EDGEhack's Netrunner bench add-on, and on the schedule after [#24](https://github.com/Edgemodders/REDnode/issues/24). The spikes come first, and the cursor spike (S1) decides whether the rest goes ahead as drawn here.
 
 ## What they are
 
@@ -165,6 +165,21 @@ REDnode 0.105.0, Cursor spike 0.1.0, in the game. Claude can take pictures with 
 7. With F10, switch on **Hide the game's cursor**, close F10 with the inventory open: only the copy shows. Switch it off again: the game's cursor is back.
 8. Try the copy over the pause menu and the map. Note where it lines up and where it does not.
 9. F10, **Copy the log**, and paste it to Claude.
+
+### S1 test: results (2026-12-27, dev PC, REDnode 0.105.0)
+
+**Passed, all 9 steps** (RN52), on the dev PC with the inventory, the pause menu and the map:
+
+| Question | Answer |
+|---|---|
+| Where is the game's cursor? | Where `CursorGameController.OnSetCursorPosition` puts it: the margin in its layer's units. **Scale from the cursor layer** (1080 over the layer's height) put the copy on the cursor with no offset needed |
+| Does the copy keep up? | Yes: moved quickly in circles, it stayed on the game's cursor (no trailing seen). So the plugin reads the place the game draws in the same frame, or close enough not to see |
+| Contexts | Logged as they changed while pointing at items (Default, Hover and the rest) |
+| Over a REDnode panel | The copy read as the game's own cursor, the game's going under the panel; **Only over REDnode windows** showed it only while its tip was over the panel (way B's hand-over) |
+| Hiding the game's cursor | Works: only the copy showed, and the game's came back when switched off |
+| **What does not line up** | Near the screen's corners the copy drifts a little from the game's cursor. The owner's reading, likely right: the game draws its menus with a bowed, curved look, so the cursor seen near a corner is moved off its flat place, while the copy is placed flat (unverified which effect the game uses) |
+
+What it decides: the place and the lag are good enough for way A or B; the cursor's images were not needed to see that. Round 2 (S1b) is the bend: measure the game cursor against the copy at the corners and edges (MCP `game_image` at a grid of points), find or fit the curve the game applies, and draw the copy (and later a semi-native app's own picture, or at least its hit test) through the same curve. A panel drawn flat near a corner would otherwise sit off the game's bent UI around it. Then the cursor's own images (REDbridge) and the copy clipped to the app's opaque pixels (way A).
 
 ## Plan
 
