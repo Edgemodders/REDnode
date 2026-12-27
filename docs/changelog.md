@@ -42,6 +42,7 @@ How to keep it:
 
 ### Fixed
 
+- An effect a mod played at a place with `world.playEffect` now ends when the mod stops (a crash, a restart, the Console's **Stop**). Before, removing the mod's hidden object left the effect burning.
 - `world.spawn` without a `position` says it needs one, instead of "Cannot read properties of undefined (reading 'x')".
 - **A vehicle's template no longer crashes the game when spawned** (#72: https://github.com/Edgemodders/REDnode/issues/72): `world.spawn` and the MCP tool `world_spawn` refuse an `.ent` from the game's vehicles folders and say to spawn the vehicle by its `Vehicle.*` record instead.
 

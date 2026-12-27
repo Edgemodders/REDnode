@@ -9,8 +9,11 @@
 // every effect with nothing left behind, and the game's lookup can miss a person who is still there for a moment.
 //
 // The empty entity is one of the package's own spawns, so REDnode removes it when the package stops, crashes or is
-// hot reloaded. Whether removing it also ends an effect still playing is unverified: stop() kills the effect first.
+// hot reloaded. Removing it does not end an effect still playing (the owner's test, 2026-12-27: a fire with no end
+// stayed after the Console stopped), so each effect is also told to the host (fx.track), which kills a stopped
+// package's effects itself through the operation's handle.
 import { api } from "./api.js";
+import { transport } from "./transport.js";
 
 /** A live game object whose methods are called by name (the game's own: GetWorldPosition, GetFxInstance, Kill and the rest). */
 type GameRef = { [method: string]: (...args: any[]) => Promise<any> };
@@ -98,6 +101,7 @@ export async function playEffect(path: string, options: PlayEffectOptions): Prom
       clearTimeout(timer);
       clearInterval(watch);
       playing.delete(one);
+      void transport().call("fx.untrack", { name }).catch(() => undefined);
       const h = await handle();
       if (h) await h.Kill().catch(() => undefined);
       await world.remove(ownerId).catch(() => false);
@@ -112,6 +116,8 @@ export async function playEffect(path: string, options: PlayEffectOptions): Prom
       VFXs: [{ vfxName: name, vfxResource: { effect: path }, size: 1, operationType: "START" }],
     })) as GameRef;
     await op.Execute(owner);
+    // The host ends it if this package stops before it does (a stopped package cannot run end()).
+    void transport().call("fx.track", { name, op: (op as unknown as { $ref: number }).$ref }).catch(() => undefined);
     if (target && where === "target") {
       const h = await handle();
       if (!h) throw new Error("the game gave no handle for the effect (is the path right, and its archive installed?)");

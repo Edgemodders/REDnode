@@ -1382,6 +1382,7 @@ function checkSolo() {
   if (mouseTake && !packageRunning(mouseTake.id)) endTake('the package stopped');
   for (const id of [...packageKeys.keys()]) if (!packageRunning(id)) packageKeysGone(id, 'the package stopped');
   if (cursorProber && !packageRunning(cursorProber)) cursorProbeGone(cursorProber);
+  for (const id of [...effectsOf.keys()]) if (!packageRunning(id)) effectsGone(id, 'the package stopped');
   checkSounds();
   checkInk();
   checkPins();
@@ -1593,6 +1594,50 @@ function onAppKey(vk, keyMods) {
     tellAppKey(id, true);
   }
   notifyLauncher();
+}
+
+// ---------- effects played by packages (#76) ----------
+//
+// world.playEffect tells the host each effect it starts: its name and the handle of the game's
+// PlayEffectDeviceOperation that owns it (a game object the plugin keeps). When the package stops (a
+// crash, a restart, the Console's Stop), it cannot end them itself, and removing the empty object it
+// spawned for them does not end them, so the host asks the operation for each effect and kills it.
+const effectsOf = new Map(); // package id -> Map(effect name -> the operation's $ref)
+function trackEffect(id, params) {
+  const name = String(params?.name ?? '');
+  const op = Number(params?.op);
+  if (!id || !name || !Number.isInteger(op)) return false;
+  if (!effectsOf.has(id)) effectsOf.set(id, new Map());
+  effectsOf.get(id).set(name, op);
+  return true;
+}
+function untrackEffect(id, name) {
+  const mine = effectsOf.get(id);
+  if (!mine?.delete(String(name ?? ''))) return false;
+  if (!mine.size) effectsOf.delete(id);
+  return true;
+}
+function effectsGone(id, why, { kill = true } = {}) {
+  const mine = effectsOf.get(id);
+  if (!mine) return;
+  effectsOf.delete(id);
+  for (const [name, op] of mine) {
+    const release = (ref) => (ref ? bridgeCall('rtti.release', { refs: [ref] }).catch(() => {}) : null);
+    if (!kill || !connected) {
+      release(op);
+      continue;
+    }
+    bridgeCall('rtti.call', { self: { $ref: op }, fn: 'GetFxInstance', args: [name] })
+      .then(async (fx) => {
+        if (fx?.$ref) {
+          await bridgeCall('rtti.call', { self: { $ref: fx.$ref }, fn: 'Kill', args: [] }).catch(() => {});
+          release(fx.$ref);
+        }
+      })
+      .catch(() => {})
+      .finally(() => release(op));
+  }
+  log(`Effects: ${mine.size} of ${id}'s ended (${why})`);
 }
 
 // ---------- spike S1: the game's own cursor (semi-native apps, docs/semi-native.md) ----------
@@ -2758,6 +2803,8 @@ function onGameMessage(m) {
       if (!next.world && uiState.world && streamHolder) streamGone(streamHolder, 'the game left the world (a load or the main menu)', { putBack: false });
       // #70: V's held restrictions and aim block went with the world they were set in (not saved).
       if (!next.world && uiState.world) actorsLeftWorld();
+      // #76: a save load ends every effect itself; only the handles are let go.
+      if (!next.world && uiState.world) for (const id of [...effectsOf.keys()]) effectsGone(id, 'the game left the world', { kill: false });
       // #73: a take ends when a game menu opens or a save loads. The pause menu hides the overlay
       // itself: then the take leaves the mode alone and the pause menu's close gives back the mode
       // from before the take (two changes of mode at once would race).
@@ -3020,6 +3067,9 @@ async function packageCallNow(id, method, params) {
     return true;
   }
   if (method === 'archives.reload') return reloadArchives({ id }, params);
+  // #76: world.playEffect's effects, ended by the host when their package stops (removing their owner does not).
+  if (method === 'fx.track') return trackEffect(id, params);
+  if (method === 'fx.untrack') return untrackEffect(id, params?.name);
   // Spike S1 of the semi-native apps: a copy of the game's own cursor drawn where the game draws it.
   if (method === 'cursor.probe') return cursorProbe(id, params);
   // ui.hotkey (#77): a key the package hears with the overlay closed.
@@ -8460,6 +8510,7 @@ app.whenReady().then(() => {
       // V out of the package's workspot before its device (one of its spawns) goes.
       Promise.resolve(actorGone(id, 'the mod stopped')).finally(() => removeSpawns(id, 'the mod stopped'));
       releaseQuickhacks(id, 'the mod stopped');
+      effectsGone(id, 'the mod stopped');
       // Its keys, unless its page is still open (that page may have asked for them).
       if (!windowsOfPackage(id).length) packageKeysGone(id, 'the mod stopped');
       worldNodesGone(id, 'the mod stopped');
