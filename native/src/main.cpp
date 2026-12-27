@@ -189,6 +189,42 @@ void REDnode_TitleMenu(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFr
     }
 }
 
+// Spike S1 of the semi-native apps (docs/semi-native.md): the game's own cursor controller, kept
+// weakly as it moves the cursor, and each new position (REDnodeCursor.reds wraps its
+// OnSetCursorPosition). Emptied in OnRunningExit, as the other game references are.
+RED4ext::WeakHandle<RED4ext::IScriptable>* g_gameCursor = new RED4ext::WeakHandle<RED4ext::IScriptable>();
+
+// redscript: public static native func REDnode_GameCursor(cursor: wref<IScriptable>, x: Float, y: Float) -> Void
+void REDnode_GameCursor(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, const RED4ext::rtti::IType* a4)
+{
+    RED4EXT_UNUSED_PARAMETER(aContext);
+    RED4EXT_UNUSED_PARAMETER(aOut);
+    RED4EXT_UNUSED_PARAMETER(a4);
+
+    RED4ext::WeakHandle<RED4ext::IScriptable> cursor;
+    float x = 0, y = 0;
+    RED4ext::GetParameter(aFrame, &cursor);
+    RED4ext::GetParameter(aFrame, &x);
+    RED4ext::GetParameter(aFrame, &y);
+    aFrame->code++; // skip ParamEnd
+    if (g_gameCursor->instance != cursor.instance)
+        *g_gameCursor = cursor;
+    rednode::overlay::detail::NoteGameCursor(x, y);
+}
+
+// redscript: public static native func REDnode_GameCursorController() -> wref<IScriptable>
+void REDnode_GameCursorController(RED4ext::IScriptable* aContext, RED4ext::CStackFrame* aFrame, void* aOut, const RED4ext::rtti::IType* a4)
+{
+    RED4EXT_UNUSED_PARAMETER(aContext);
+    RED4EXT_UNUSED_PARAMETER(a4);
+
+    aFrame->code++; // skip ParamEnd
+    if (aOut)
+    {
+        *static_cast<RED4ext::WeakHandle<RED4ext::IScriptable>*>(aOut) = *g_gameCursor;
+    }
+}
+
 void PostRegisterTypes()
 {
     auto rtti = RED4ext::CRTTISystem::Get();
@@ -224,6 +260,18 @@ void PostRegisterTypes()
     entityText->AddParam("entEntityID", "entityID");
     entityText->AddParam("String", "text");
     rtti->RegisterFunction(entityText);
+
+    auto gameCursor = RED4ext::CGlobalFunction::Create("REDnode_GameCursor", "REDnode_GameCursor", &REDnode_GameCursor);
+    gameCursor->flags = flags;
+    gameCursor->AddParam("whandle:IScriptable", "cursor");
+    gameCursor->AddParam("Float", "x");
+    gameCursor->AddParam("Float", "y");
+    rtti->RegisterFunction(gameCursor);
+
+    auto gameCursorController = RED4ext::CGlobalFunction::Create("REDnode_GameCursorController", "REDnode_GameCursorController", &REDnode_GameCursorController);
+    gameCursorController->flags = flags;
+    gameCursorController->SetReturnType("whandle:IScriptable");
+    rtti->RegisterFunction(gameCursorController);
 
     auto keepTitle = RED4ext::CGlobalFunction::Create("REDnode_KeepTitleMenu", "REDnode_KeepTitleMenu", &REDnode_KeepTitleMenu);
     keepTitle->flags = flags;
@@ -333,6 +381,7 @@ bool OnRunningExit(RED4ext::CGameApplication* aApp)
     // loaded; at DLL unload some of them are not (0.27.1 crashed at quit).
     rednode::overlay::ClearGameRefs();
     *g_titleMenu = RED4ext::WeakHandle<RED4ext::IScriptable>();
+    *g_gameCursor = RED4ext::WeakHandle<RED4ext::IScriptable>();
     rednode::overlay::detail::ClearInk();
     rednode::overlay::detail::ClearInkRead();
     rednode::overlay::detail::ClearPins();

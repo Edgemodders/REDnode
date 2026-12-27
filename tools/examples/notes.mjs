@@ -194,6 +194,18 @@ export const NOTES = {
     how: ['The plugin and the host measure themselves and send a `perf` event every second to pages that listen.'],
     preview: 'The numbers are made up, in the range REDnode measured in game.',
   },
+  'cursor-spike': {
+    group: 'tests',
+    summary: 'Spike S1 of the semi-native apps: a copy of the game\'s own cursor drawn where the game draws it, with a borderless panel in the game\'s colours for the cursor to cross.',
+    teaches: ['cursor.probe (experimental)', 'REDnodeGameCursor.State', 'hideWith: []', 'Pin to HUD'],
+    how: [
+      'REDnode\'s scripts hand the plugin each place the game moves its cursor to; while the probe is on, the plugin draws its own arrow there, turned into page pixels by the scale and offset.',
+      'Pinned to the HUD with an empty `hideWith`, the page shows over the game\'s menus with F10 closed, so the game\'s cursor can cross its panel.',
+      'It answers what the design needs before the rest is built: where the game\'s cursor is, whether a copy keeps up with it, and its contexts (Default, Hover).',
+    ],
+    tryThis: ['In the game, pin it to the HUD, switch on Draw the copy, and open the inventory.'],
+    preview: 'In the preview there is no game cursor: the switches do nothing.',
+  },
   'hotkey-test': {
     group: 'tests',
     summary: 'Two keys a Node mod hears while you play with the overlay closed: one the game gets too, one kept from it. The window counts each press.',

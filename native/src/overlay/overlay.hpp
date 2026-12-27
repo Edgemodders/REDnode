@@ -427,6 +427,15 @@ struct SurfaceInput
     float m[8]{};
 };
 std::vector<SurfaceInput> SurfaceInputs();
+
+// gamecursor.cpp: spike S1 of the semi-native apps, the game's own cursor (docs/semi-native.md).
+void NoteGameCursor(float aX, float aY); // from REDnode_GameCursor (REDnodeCursor.reds), the game thread
+bool HandleGameCursorCommand(const std::string& aJson); // {"cmd":"cursor.probe",...}
+bool GameCursorProbeOn();
+// The copy of the game's cursor to draw now, in reference pixels, and its opacity; false: none.
+bool GameCursorCopy(float& aRefX, float& aRefY, float& aAlpha);
+void UpdateGameCursor(uint64_t aFrame); // the game thread: {"event":"game-cursor"} every 15 frames
+void ClearGameCursor();
 void ClearSurfaces();
 } // namespace detail
 namespace pins

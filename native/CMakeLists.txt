@@ -57,6 +57,7 @@ add_library(REDnode SHARED
   src/overlay/inkread.cpp
   src/overlay/pins.cpp
   src/overlay/surfaces.cpp
+  src/overlay/gamecursor.cpp
   src/overlay/gamepad.cpp
   src/overlay/worldnodes.cpp
   src/overlay/weather.cpp

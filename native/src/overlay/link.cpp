@@ -211,6 +211,8 @@ void Dispatch(uint32_t aType, std::vector<uint8_t>&& aPayload)
             return;
         if (HandleSurfaceCommand(json)) // windows on a surface in the world (#67)
             return;
+        if (HandleGameCursorCommand(json)) // S1: the game's own cursor (semi-native apps)
+            return;
         if (HandleInputCommand(json)) // apps' keys and the overlay's mode
             return;
         if (json.find("\"cmd\":") != std::string::npos)
@@ -292,6 +294,7 @@ void ReaderLoop()
             InkHostGone(); // the host's packages are gone: so are their ink widgets
             ClearPins();   // and their world pins
             ClearSurfaces(); // and windows on surfaces
+            ClearGameCursor(); // and the S1 probe
             Log("Overlay: host disconnected");
         }
 

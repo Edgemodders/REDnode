@@ -98,6 +98,7 @@ void Update(uint64_t aFrame)
     detail::UpdateInk(aFrame);
     detail::UpdatePins(aFrame);
     detail::UpdateSurfaces(aFrame);
+    detail::UpdateGameCursor(aFrame);
     detail::UpdateWorldNodes();
     detail::UpdateGamepad(aFrame);
 }

@@ -1,6 +1,6 @@
 # Semi-native apps
 
-Status: **design agreed with the owner on 2026-11-12; nothing built yet.** Raised by the owner on 2026-11-10 with EDGEhack's Netrunner bench add-on, and on the schedule after [#24](https://github.com/Edgemodders/REDnode/issues/24). The spikes come first, and the cursor spike (S1) decides whether the rest goes ahead as drawn here.
+Status: **design agreed with the owner on 2026-11-12; spike S1 built in REDnode 0.105.0 (2026-12-27), its test not run.** Raised by the owner on 2026-11-10 with EDGEhack's Netrunner bench add-on, and on the schedule after [#24](https://github.com/Edgemodders/REDnode/issues/24). The spikes come first, and the cursor spike (S1) decides whether the rest goes ahead as drawn here.
 
 ## What they are
 
@@ -137,6 +137,34 @@ Each spike is a test app and a small plugin change, run in game, before the buil
 | **S4 Listening on a game button** | Register a `REDnodeInkListener` on a game widget found with `ink.at` or `ink.read` (a button in the crafting menu), and hear its clicks. Find it again after the menu rebuilds | Whether "show on a game button's click" needs no redscript from the modder |
 | **S6 Pause with the cursor** | From the world, a test app pauses the game and takes all input: P1 (the time system's pause and interactive mode's input for one app) against P2 (an empty game screen). Does the world stop fully (NPCs, cars, timers, sounds)? Can the player save, or open the pause menu, while it shows? Does the game resume cleanly on close, on a crash of the app, and when the package stops? | Which way paused apps go. P1 needs no unverified game entry, so it is the likely first try |
 | **S5 The game's font and textures** (can wait for the build) | Read the game's font and a few frames and icons through REDbridge into the cache, and draw a game button in HTML beside the game's own | Whether the look can be exact, or close |
+
+### S1: built (REDnode 0.105.0)
+
+Built on 2026-12-27 at the owner's word, to test beside REDagent's OpenCode spike. Round 1 answers where the game's cursor is and whether a copy can sit on it; the images (REDbridge) and drawing the copy clipped to the app's opaque pixels (way A) wait for round 2, once the place and lag are known.
+
+| Part | What it does |
+|---|---|
+| `native/scripts/REDnodeCursor.reds` | Wraps the game's `CursorGameController.OnSetCursorPosition`, the one place the game moves its cursor (it sets the cursor widget's margin), and hands each new position to the plugin. Adds `REDnodeCursorState` (the context, such as Hover, whether it shows, its type, the margin, the layer's and the cursor's sizes) and `REDnodeCursorHide` (the cursor image's opacity) to that class, and `REDnodeGameCursor.State()` and `.Hide(bool)` for `rtti.call`. Only wraps and adds |
+| `REDnode_GameCursor`, `REDnode_GameCursorController` (main.cpp) | The position into the plugin, and the cursor controller kept weakly (emptied at quit) |
+| `native/src/overlay/gamecursor.cpp` | `{"cmd":"cursor.probe"}` (on, over, scaleX, scaleY, offX, offY, alpha): while on, the compositor draws REDnode's arrow, a copy, at the game cursor's place turned into reference pixels by the scale and offset, in every mode but hidden, over everything or (with `over`) only while its tip is over an overlay window. Every 15 frames `{"event":"game-cursor"}` with the place, how many moves came and how long ago the last one was |
+| Host | `cursor.probe` from one package at a time (`cursorProbe` in main.js), the events passed to it, the probe off when it stops |
+| Sample **Cursor spike (S1)** | `apps/cursor-spike` (not in the player zip): a page pinned to the HUD with `hideWith` empty, so it shows over the game's menus with F10 closed; switches, scale and offset sliders, **Scale from the cursor layer** (1080 over the layer's height), the cursor's contexts logged as they change, **Hide the game's cursor**, and a borderless panel in the game's colours for the cursor to cross |
+
+Checks: the script compiles with redscript-cli alone and beside Codeware, and with the game's own compiler (scratchpad `s1/check-scripts.ps1`, copied from VATS's); the plugin builds and its tests pass; mock check scratchpad `s1m/run.sh` (6: the switch and a slider reach the plugin, the layer's size fits the scale, the plugin's events and the contexts show on the page, the probe off when the package stops). Not checkable outside the game: where the game's cursor really is, the scale, the lag.
+
+### S1 test
+
+REDnode 0.105.0, Cursor spike 0.1.0, in the game. Claude can take pictures with MCP `game_image` while you move the mouse, if the rednode MCP server is on. Before: switch on **Cursor spike (S1)** in the launcher; in the Mod Manager, its details, **Pin to HUD**; load a save.
+
+1. F10, and in the spike switch on **Draw the copy**. Close F10 and open the inventory. Move the mouse: a lighter arrow (REDnode's copy) moves with the game's cursor. Note where it sits against the game's cursor's tip.
+2. F10, press **Scale from the cursor layer** (the log names the layer's size), close F10, and look again. Look: does the copy's tip sit on the game cursor's tip? If not, with F10 open move **Offset across** and **Offset down** (and the scales) until it does, check with F10 closed, then press **Note this fit**.
+3. With the inventory open, move the mouse quickly in circles. Look: does the copy stay on the game's cursor, or trail behind it?
+4. Point at a few items, then open F10: the log shows the cursor's contexts as they changed (Default, Hover and the rest).
+5. Close F10 and move the game's cursor onto the spike's panel and back off. Look: over the panel, does the copy read as the game's own cursor (the game's own goes under the panel)?
+6. With F10, switch on **Only over REDnode windows**, then close F10 and move across the panel's edge: the copy shows only while its tip is over the panel or the spike's window.
+7. With F10, switch on **Hide the game's cursor**, close F10 with the inventory open: only the copy shows. Switch it off again: the game's cursor is back.
+8. Try the copy over the pause menu and the map. Note where it lines up and where it does not.
+9. F10, **Copy the log**, and paste it to Claude.
 
 ## Plan
 

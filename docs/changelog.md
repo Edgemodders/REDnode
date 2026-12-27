@@ -36,6 +36,10 @@ How to keep it:
 - REDnode and REDswap are built on RED4ext.SDK's official game 2.51 support (merged 2026-12-17) instead of a fork of it. They load and call the game as before.
 - The experimental bridge methods of 0.97.0's input spike (`input.devices`, `input.inject`, `input.state`, `input.stop`) are gone for mods, and so is the Input spike sample: only `game_input` plays input into the game, so no mod can do it without you knowing.
 
+### Other
+
+- The Cursor spike sample (not in the player zip) tries a copy of the game's own cursor drawn where the game draws it, the first step toward apps that look like part of the game's menus (semi-native apps). Experimental: `cursor.probe` and the script class `REDnodeGameCursor` may change.
+
 ### Fixed
 
 - **A vehicle's template no longer crashes the game when spawned** (#72: https://github.com/Edgemodders/REDnode/issues/72): `world.spawn` and the MCP tool `world_spawn` refuse an `.ent` from the game's vehicles folders and say to spawn the vehicle by its `Vehicle.*` record instead.

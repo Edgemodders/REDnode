@@ -1250,7 +1250,7 @@ void RenderFrame(IDXGISwapChain* aSwapChain)
     const Mode mode = GetMode();
     const std::vector<WindowView> views = SnapshotWindows();
     SyncWindows(views);
-    if (mode == Mode::Hidden || (views.empty() && mode != Mode::Interactive))
+    if (mode == Mode::Hidden || (views.empty() && mode != Mode::Interactive && !GameCursorProbeOn()))
     {
         // Nothing is drawn: give every shared texture back now, both those waiting
         // and those copied in the last frames, once the GPU is done with them.
@@ -1436,6 +1436,19 @@ void RenderFrame(IDXGISwapChain* aSwapChain)
         g.list->SetGraphicsRoot32BitConstants(0, sizeof(Constants) / 4, &c, 0);
         g.list->SetGraphicsRootDescriptorTable(1, SrvGpu(w->srvIndex));
         g.list->DrawInstanced(4, 1, 0, 0);
+    }
+
+    // S1 (semi-native apps): a copy of the game's own cursor where the game draws it, to compare.
+    if (float gx, gy, ga; mode != Mode::Hidden && GameCursorCopy(gx, gy, ga))
+    {
+        const float keep = c.alpha;
+        ToNdc(gx, gy, CursorWidth, CursorHeight, scale, c.rect);
+        c.kind = g.cursorUploaded ? 0.0f : 1.0f;
+        c.alpha = ga;
+        g.list->SetGraphicsRoot32BitConstants(0, sizeof(Constants) / 4, &c, 0);
+        g.list->SetGraphicsRootDescriptorTable(1, SrvGpu(MaxWindows));
+        g.list->DrawInstanced(4, 1, 0, 0);
+        c.alpha = keep;
     }
 
     // The cursor, on top of everything.

@@ -1381,6 +1381,7 @@ function checkSolo() {
   if (weatherHolder && !packageRunning(weatherHolder)) weatherGone(weatherHolder, 'the package stopped');
   if (mouseTake && !packageRunning(mouseTake.id)) endTake('the package stopped');
   for (const id of [...packageKeys.keys()]) if (!packageRunning(id)) packageKeysGone(id, 'the package stopped');
+  if (cursorProber && !packageRunning(cursorProber)) cursorProbeGone(cursorProber);
   checkSounds();
   checkInk();
   checkPins();
@@ -1592,6 +1593,28 @@ function onAppKey(vk, keyMods) {
     tellAppKey(id, true);
   }
   notifyLauncher();
+}
+
+// ---------- spike S1: the game's own cursor (semi-native apps, docs/semi-native.md) ----------
+//
+// One package at a time asks the plugin for a copy of the game's cursor drawn where the game draws
+// it ({cmd:'cursor.probe'}: on, over, scaleX, scaleY, offX, offY, alpha), and hears where the game's
+// cursor is ({event:'game-cursor'} every 15 frames). Off when that package stops.
+let cursorProber = null;
+function cursorProbe(id, params) {
+  if (!id) throw new Error('cursor.probe is for packages');
+  if (cursorProber && cursorProber !== id && packageRunning(cursorProber)) throw new Error(`${cursorProber} has the cursor probe now`);
+  const on = params?.on === true;
+  const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  cursorProber = on ? id : null;
+  sendJson({ cmd: 'cursor.probe', on, over: params?.over === true, scaleX: num(params?.scaleX, 0.5), scaleY: num(params?.scaleY, 0.5), offX: num(params?.offX, 0), offY: num(params?.offY, 0), alpha: num(params?.alpha, 0.75) });
+  return on;
+}
+function cursorProbeGone(id) {
+  if (cursorProber !== id) return;
+  cursorProber = null;
+  if (connected) sendJson({ cmd: 'cursor.probe', on: false });
+  log(`Game cursor: the probe is off (${id} stopped)`);
 }
 
 // ---------- packages' keys (#77) ----------
@@ -2625,6 +2648,12 @@ function onGameMessage(m) {
     case 'hotkey':
       onHotkey(m.vk | 0, (m.mods | 0) & 7);
       return;
+    case 'game-cursor':
+      if (cursorProber) {
+        for (const w of windowsOfPackage(cursorProber)) toPage(w, m);
+        if (mods?.has(cursorProber)) mods.toMod(cursorProber, m);
+      }
+      return;
     case 'capture':
       onCapture(m);
       return;
@@ -2991,6 +3020,8 @@ async function packageCallNow(id, method, params) {
     return true;
   }
   if (method === 'archives.reload') return reloadArchives({ id }, params);
+  // Spike S1 of the semi-native apps: a copy of the game's own cursor drawn where the game draws it.
+  if (method === 'cursor.probe') return cursorProbe(id, params);
   // ui.hotkey (#77): a key the package hears with the overlay closed.
   if (method === 'hotkey.set') return setPackageHotkey(id, params);
   if (method === 'hotkey.remove') return removePackageHotkey(id, params?.hotkey);

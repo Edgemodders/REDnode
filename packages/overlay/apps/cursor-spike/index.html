@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cursor spike (S1)</title>
+<script src="rednode://ui/rednode-ui.js"></script>
+<style>
+  html, body { margin: 0; width: 560px; height: 900px; overflow: hidden; background: transparent; }
+  rn-window { position: absolute; left: 0; top: 0; width: 560px; height: 600px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
+  .dim { color: var(--rn-dim); font-size: 13px; margin: 0 0 8px; }
+  #read { font: 13px var(--rn-mono); color: var(--rn-accent-2); margin: 0 0 8px; min-height: 2.6em; white-space: pre-wrap; }
+  #log { font: 12px var(--rn-mono); height: 120px; overflow: auto; border: 1px solid var(--rn-line); padding: 4px 6px; white-space: pre-wrap; }
+  rn-slider { display: block; margin: 0 0 4px; }
+  /* The test panel: borderless, in the game's own colours, for the game's cursor to cross. */
+  .panel { position: absolute; left: 0; top: 620px; width: 560px; height: 270px; box-sizing: border-box;
+    background: rgba(8, 11, 15, 0.94); border-left: 3px solid #ff6458; padding: 18px 22px;
+    font-family: Rajdhani, "Segoe UI", sans-serif; color: #e8d5c4; }
+  .panel h2 { margin: 0 0 6px; font: 700 26px/1 Rajdhani, "Segoe UI", sans-serif; letter-spacing: .06em; color: #ff6458; text-transform: uppercase; }
+  .panel p { margin: 0 0 14px; font-size: 16px; color: #9fb3c2; }
+  .panel .opt { display: block; margin: 0 0 8px; padding: 9px 14px; border: 1px solid #5ef6ff55; color: #5ef6ff; font: 600 18px Rajdhani, "Segoe UI", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+  .panel .opt.warm { border-color: #ff645866; color: #ff6458; }
+</style>
+</head>
+<body>
+<rn-window id="win" title="Cursor spike (S1)" draggable closable>
+  <p class="dim">Pin this app to the HUD (Mod Manager) so it shows with F10 closed, over the game's menus. Set things here with F10, then close F10 and open the inventory: move the game's cursor over the panel below.</p>
+  <div class="row">
+    <rn-toggle id="probe" label="Draw the copy"></rn-toggle>
+    <rn-toggle id="over" label="Only over REDnode windows"></rn-toggle>
+    <rn-toggle id="hide" label="Hide the game's cursor"></rn-toggle>
+  </div>
+  <rn-slider id="scaleX" label="Scale across" min="0.1" max="2" step="0.005" value="0.5"></rn-slider>
+  <rn-slider id="scaleY" label="Scale down" min="0.1" max="2" step="0.005" value="0.5"></rn-slider>
+  <rn-slider id="offX" label="Offset across" min="-200" max="200" step="1" value="0" unit="px"></rn-slider>
+  <rn-slider id="offY" label="Offset down" min="-200" max="200" step="1" value="0" unit="px"></rn-slider>
+  <rn-slider id="alpha" label="Copy's opacity" min="10" max="100" step="5" value="75" unit="%"></rn-slider>
+  <div class="row">
+    <rn-button id="state" variant="ghost">Read the cursor's state</rn-button>
+    <rn-button id="fit" variant="ghost">Scale from the cursor layer</rn-button>
+    <rn-button id="note" variant="ghost">Note this fit</rn-button>
+    <rn-button id="copy" variant="ghost">Copy the log</rn-button>
+  </div>
+  <div id="read">No position from the game yet.</div>
+  <div id="log"></div>
+</rn-window>
+<div class="panel" id="panel">
+  <h2>Semi-native panel</h2>
+  <p>Drawn by REDnode. Move the game's cursor across this edge and back.</p>
+  <span class="opt">Upgrade the cyberdeck</span>
+  <span class="opt">Quickhack preview</span>
+  <span class="opt warm">Leave the bench</span>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

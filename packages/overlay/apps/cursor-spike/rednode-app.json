@@ -1,0 +1,19 @@
+{
+  "id": "cursor-spike",
+  "name": "Cursor spike (S1)",
+  "version": "0.1.0",
+  "author": "Edgemodders",
+  "description": "Spike S1 of the semi-native apps (docs/semi-native.md): REDnode draws a copy of the game's own cursor where the game draws it, so the two can be compared over a game screen such as the inventory, with a borderless panel in the game's colours for the cursor to cross. Scale and offset to line the copy up, the cursor's state (its context, such as Hover), and hiding the game's cursor. Pin it to the HUD so it shows over the game's menus.",
+  "entry": "index.html",
+  "kind": "window",
+  "width": 560,
+  "height": 900,
+  "anchor": "top-left",
+  "x": 60,
+  "y": 80,
+  "hideWith": [],
+  "open": false,
+  "requires": {
+    "rednode": ">=0.105.0"
+  }
+}
