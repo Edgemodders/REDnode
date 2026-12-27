@@ -172,9 +172,9 @@ REDnode 0.105.0, Cursor spike 0.1.0, in the game. Claude can take pictures with 
 
 | Question | Answer |
 |---|---|
-| Where is the game's cursor? | Where `CursorGameController.OnSetCursorPosition` puts it: the margin in its layer's units. **Scale from the cursor layer** (1080 over the layer's height) put the copy on the cursor with no offset needed |
+| Where is the game's cursor? | Where `CursorGameController.OnSetCursorPosition` puts it: the margin in its layer's units. The default scale, 0.5 (reference pixels 1080 high over an ink layer 2160 high, assumed), put the copy on the cursor with no offset, and was never changed. **Scale from the cursor layer** answered nothing: `State` gave `{}` twice (9:16:19), with F10 open just after a save load, before the game had moved its cursor again, since the plugin learns of the controller only when the game moves it. S1b also keeps it from the cursor's creation (`OnInitialize`, `OnCursorSpawned`) and reads the layer's size to confirm the 2160 |
 | Does the copy keep up? | Yes: moved quickly in circles, it stayed on the game's cursor (no trailing seen). So the plugin reads the place the game draws in the same frame, or close enough not to see |
-| Contexts | Logged as they changed while pointing at items (Default, Hover and the rest) |
+| Contexts | Logged as they changed: **Default**, **Hover** (pointing at an item), **Show** and **Hide** (the cursor shown and hidden as menus open and close), and **HoldToComplete** (the hold-to-confirm cursor, seen at 9:19:02). The type was always `mouse`. A copy that matches the game's look has these five to draw |
 | Over a REDnode panel | The copy read as the game's own cursor, the game's going under the panel; **Only over REDnode windows** showed it only while its tip was over the panel (way B's hand-over) |
 | Hiding the game's cursor | Works: only the copy showed, and the game's came back when switched off |
 | **What does not line up** | Near the screen's corners the copy drifts a little from the game's cursor. The owner's reading, likely right: the game draws its menus with a bowed, curved look, so the cursor seen near a corner is moved off its flat place, while the copy is placed flat (unverified which effect the game uses) |
