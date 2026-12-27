@@ -6,6 +6,7 @@
 
 #include "../src/overlay/overlay.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -63,6 +64,11 @@ std::vector<uint32_t> g_surfaceWindows;
 std::vector<uint32_t> SurfaceWindows()
 {
     return g_surfaceWindows; // surfaces.cpp: windows on a surface in the world (#67)
+}
+std::vector<SurfaceInput> g_surfaceInputs;
+std::vector<SurfaceInput> SurfaceInputs()
+{
+    return g_surfaceInputs; // surfaces.cpp: faces whose window takes the mouse there (#78)
 }
 bool g_clickAwayHides = false;
 bool ClickAwayHides()
@@ -444,6 +450,53 @@ int main()
     g_sent.clear();
     OnLeaveInteractive();
     Check(!PointerLocked() && SentContains(R"("why":"the overlay left interactive mode")"), "leaving interactive mode ends the lock");
+    CloseAllWindows();
+
+    // #78: a window drawn on a face in the world that takes the mouse. A screen 1920 x 1024 and a face
+    // straight on (an affine map) from (1200, 256) to (1500, 768) reference pixels, NDC x 0.25 to
+    // 0.5625 and y 0.5 to -0.5, so every point below lands exactly. The window is 300 x 512, its flat
+    // place at (100, 100), its bottom 100 rows transparent.
+    SetScreen({1.0f, 1920, 1024, 1920, 1024});
+    HandleWindowCommand(R"({"cmd":"window.open","window":40,"x":100,"y":100,"width":300,"height":512})");
+    SubmitFrame(40, 300, 512, Frame(300, 512, 0, 412, 300, 100));
+    SurfaceInput face;
+    face.window = 40;
+    face.live = true;
+    face.depth = 2;
+    const float m[8] = {0.3125f, 0, 0.25f, 0, -1, 0.5f, 0, 0};
+    std::copy(m, m + 8, face.m);
+    g_surfaceInputs = {face};
+    g_sent.clear();
+    OnMouseMove(1350, 512); // the face's middle
+    Check(SentContains(R"("window":40,"type":"mouseMove","x":150,"y":256)"), "#78: a move on the face reaches the window at the matching point");
+    g_sent.clear();
+    OnMouseMove(250, 356); // the window's flat place
+    Check(!SentContains(R"("window":40,"type":"mouseMove")"), "#78: its flat place takes no input while it is drawn only on the face");
+    g_sent.clear();
+    OnMouseMove(1350, 750); // on the face, over the picture's transparent bottom
+    Check(!SentContains(R"("window":40,"type":"mouseMove")"), "#78: a transparent part of the picture lets the mouse through");
+    g_sent.clear();
+    OnMouseMove(1230, 286);
+    OnMouseButton(true, "left");
+    Check(SentContains(R"("window":40,"type":"mouseDown","x":30,"y":30,"button":"left")"), "#78: a press on the face reaches the window");
+    OnMouseMove(1650, 286); // off the face while held: a drag
+    Check(SentContains(R"("window":40,"type":"mouseMove","x":450,"y":30)"), "#78: a held press keeps going to the window off the face, mapped on");
+    OnMouseButton(false, "left");
+    Check(SentContains(R"("window":40,"type":"mouseUp","x":450,"y":30)"), "#78: and the release too");
+    g_sent.clear();
+    OnMouseMove(1350, 512);
+    OnWheel(-120);
+    Check(SentContains(R"("window":40,"type":"mouseWheel","x":150,"y":256,"delta":-120)"), "#78: the wheel on the face reaches the window");
+    g_surfaceInputs[0].live = false; // turned away, or not drawn this frame
+    g_sent.clear();
+    OnMouseMove(1350, 512);
+    Check(!SentContains(R"("window":40,"type":"mouseMove")"), "#78: a face turned away or out of view takes nothing");
+    g_surfaceInputs[0].live = true;
+    g_surfaceInputs[0].flat = true; // drawn flat too: its flat place takes input as well
+    g_sent.clear();
+    OnMouseMove(250, 356);
+    Check(SentContains(R"("window":40,"type":"mouseMove","x":150,"y":256)"), "#78: drawn flat too, its flat place takes input again");
+    g_surfaceInputs.clear();
     CloseAllWindows();
 
     std::printf("\n%s: %d failure(s)\n", g_failures ? "FAILED" : "PASSED", g_failures);

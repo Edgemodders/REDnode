@@ -1435,6 +1435,37 @@ REDnode 0.104.0, Hotkey test 0.1.0, in the game. Before: switch on **Hotkey test
 6. Press **Remove** beside Count, close F10 and press F7: Count does not count it. Press **Default** beside Say hello: it is Ctrl+Shift+H again.
 7. Quit the game and start it again with Hotkey test on. Count still has no key (your choice was kept). Press **Default** beside it to give F7 back.
 
+### Clicks on a surface (#78): built (REDnode 0.104.0)
+
+Asked for on 2026-12-26 (#78) by EDGEmobile, following #67's route C: with the phone in V's hand, EDGEphone's screen is drawn on the phone (`world.surface`) and not flat, but input stayed with the window's flat place, so the player's clicks landed on an invisible window and the phone could not be used.
+
+| Part | What it does |
+|---|---|
+| `world.surface({ ..., input: true })` | While the overlay takes the mouse (F10, or a package's `ui.takeMouse`), a move, a click or the wheel over the drawn face goes to the window at the matching point of its picture. A press held there keeps going to the window off the face too (a drag), mapped on past its edges, until let go |
+| The flat place | Takes no input while the window is drawn only on the face; with `flat: true` too, both take it |
+| What takes the mouse first | A flat window over the face (windows are drawn above surfaces); then the nearest face under the cursor; a transparent part of the picture lets the mouse through, as on a flat window |
+| Turned away, out of view | Takes nothing: the face must have been drawn this frame and be turned toward the camera |
+| The cursor | The overlay's own, as in interactive mode anywhere |
+| Not on a face | Dragging a window by its title bar (the window's place is the face's) |
+| The map | A flat rectangle seen in perspective is a homography of the unit square: the four projected corners fix it, and its inverse takes the cursor back to the picture's point, exactly as the GPU drew it (`FaceMap`, `ToFace`, `FacesCamera` in surface.hpp) |
+| Plugin | `surface.set` takes `input`; `SurfaceInputs()` in surfaces.cpp gives each such face's map from the last frame; windows.cpp reads them before its own lock (`ProbeFaces`) and routes moves, presses, releases and the wheel, and `WindowUnder` (a pin placed with the mouse) counts a face too |
+| Host | `input` passed through in `surfaceCall` (main.js); `SurfaceOptions.input` in world.ts |
+
+Checks: `REDnode_surface_tests` (a point and its picture point both ways, straight on and tilted with perspective, off the face, turned away, edge on) and `REDnode_tests` (windows.cpp's routing: a move, a press, a drag off the face, the release and the wheel at the right point; the flat place refusing; a transparent part passing through; a face not live taking nothing; drawn flat too). Not checkable in the mock game, which draws no world. Sample **Surface spike** 0.2.0 has **Input on the face**, and its drawn page has a **Tap** button, a switch and a feed to scroll.
+
+### Clicks on a surface: test
+
+REDnode 0.104.0, Surface spike 0.2.0, in the game. Before: switch on **Surface spike** in the launcher, load a save, and draw a weapon (the spike follows the right hand).
+
+1. Press **Start**. The page "EDGEphone test" shows on the gun, not on the right side of the screen.
+2. Switch on **Input on the face**. With F10 open, point at **Tap** on the page on the gun and click it three times. Look: does the page on the gun say "Taps: 3", and the spike's log "Tapped on the page" three times?
+3. Point at the feed on the gun's page and turn the wheel. The feed scrolls.
+4. Click the page's switch on the gun. The log says it is on; click again, off.
+5. Click the right side of the screen, where the page used to be flat. The overlay closes as on empty screen, and Taps stays at 3.
+6. Open F10 again and turn V away until the gun's page is out of view. Click where it was: nothing reaches the page.
+7. Set **Follow** to **A suitcase in front of V**, press **Start**, walk to one side so you see the page at a slant, and click **Tap** on it. The count goes up by one.
+8. Switch **Input on the face** off and click **Tap** on the suitcase's page. Nothing happens (input is back with the window's flat place, as before 0.104.0). Press **Stop** and **Remove the suitcase**.
+
 ### Known limits and research items
 
 | Item | Notes |

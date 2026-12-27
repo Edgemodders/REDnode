@@ -699,6 +699,15 @@ export interface SurfaceOptions {
   fov?: number;
   /** Also draw the window where it is on the screen. Off: only on the surface. */
   flat?: boolean;
+  /**
+   * The mouse on the drawn face reaches the window (#78): while the overlay takes the mouse (F10,
+   * or `ui.takeMouse`), a click, the wheel or a move over the face goes to the window at the
+   * matching point of its picture, and a press held there keeps going to it (a drag) until let go.
+   * The window's flat place takes no input then, unless `flat` draws it there too. A face turned
+   * away or out of view takes none, and a window drawn flat over the face is in front of it.
+   * Off by default: input stays with the window where it is on the screen. From REDnode 0.104.0.
+   */
+  input?: boolean;
 }
 
 /** What {@link world.pin} takes (#43). */
@@ -1399,7 +1408,8 @@ export const world = {
   /**
    * Draws a window of this package as a picture on a rectangle in the world that follows an
    * entity, each frame (#67, experimental). The overlay draws it, so nothing in the game covers it
-   * and the game does not light it; input stays with the window where it is on the screen. Call it
+   * and the game does not light it; input stays with the window where it is on the screen, unless
+   * `input: true` lets the mouse use the drawn face (#78). Call it
    * again to change the rectangle or the entity; {@link world.clearSurface} ends it, and it ends
    * when the package stops.
    *

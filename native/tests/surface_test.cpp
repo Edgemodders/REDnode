@@ -131,6 +131,79 @@ int main()
               "a face crossing the near plane is not drawn");
     }
 
+    // #78: a point on screen back to the point of the picture, for clicks on the face.
+    {
+        // A point of the face in the world: u across from the top left, v down from it.
+        auto onFace = [](const std::array<Vec, 4>& c, float u, float v) {
+            return Vec{c[0].x + u * (c[1].x - c[0].x) + v * (c[2].x - c[0].x), c[0].y + u * (c[1].y - c[0].y) + v * (c[2].y - c[0].y),
+                       c[0].z + u * (c[1].z - c[0].z) + v * (c[2].z - c[0].z)};
+        };
+        auto roundTrip = [&](const Face& f, const Vec& at, float u, float v, float& gotU, float& gotV) {
+            const auto corners = Corners(at, {}, f);
+            std::array<Clip, 4> clip;
+            Homography m;
+            if (!Project(Straight(), corners, 0, pins::FovMode::Vertical, clip) || !FaceMap(clip, m))
+                return false;
+            const Vec p = onFace(corners, u, v);
+            const auto s = pins::Project(Straight(), p.x, p.y, p.z, pins::FovMode::Vertical);
+            return ToFace(m, s.ndcX, s.ndcY, gotU, gotV);
+        };
+        float u = -1, v = -1;
+        Check(roundTrip(face, {0, 2, 0}, 0.5f, 0.5f, u, v) && Near(u, 0.5f) && Near(v, 0.5f), "a face straight on: its centre is (0.5, 0.5)");
+        Check(roundTrip(face, {0, 2, 0}, 0, 0, u, v) && Near(u, 0) && Near(v, 0), "its top left is (0, 0)");
+        Check(roundTrip(face, {0, 2, 0}, 1, 1, u, v) && Near(u, 1) && Near(v, 1), "its bottom right is (1, 1)");
+        Check(roundTrip(face, {0, 2, 0}, 0.25f, 0.8f, u, v) && Near(u, 0.25f) && Near(v, 0.8f), "a point a quarter across and 0.8 down maps back");
+
+        // Tilted away with perspective: the map is not linear on screen, and still lands exactly.
+        Face tilted = face;
+        tilted.rotation = FromEuler(25, -60, 10);
+        Check(roundTrip(tilted, {0.3f, 3, -0.2f}, 0.5f, 0.5f, u, v) && Near(u, 0.5f) && Near(v, 0.5f), "tilted: its centre is (0.5, 0.5)");
+        Check(roundTrip(tilted, {0.3f, 3, -0.2f}, 0.9f, 0.15f, u, v) && Near(u, 0.9f) && Near(v, 0.15f), "tilted: a point near its top right maps back");
+        {
+            // The screen half-way between the top and bottom edges is not the face's middle row.
+            const auto corners = Corners({0, 3, 0}, {}, tilted);
+            std::array<Clip, 4> clip;
+            Homography m;
+            Project(Straight(), corners, 0, pins::FovMode::Vertical, clip);
+            FaceMap(clip, m);
+            const float midX = (clip[0].x / clip[0].w + clip[1].x / clip[1].w + clip[2].x / clip[2].w + clip[3].x / clip[3].w) / 4;
+            const float midY = (clip[0].y / clip[0].w + clip[1].y / clip[1].w + clip[2].y / clip[2].w + clip[3].y / clip[3].w) / 4;
+            ToFace(m, midX, midY, u, v);
+            Check(!Near(v, 0.5f, 0.01f), "tilted: the corners' average on screen is not the face's centre (perspective)");
+        }
+
+        // Off the face: outside 0 to 1.
+        {
+            const auto corners = Corners({0, 2, 0}, {}, face);
+            std::array<Clip, 4> clip;
+            Homography m;
+            Project(Straight(), corners, 0, pins::FovMode::Vertical, clip);
+            FaceMap(clip, m);
+            ToFace(m, 0.9f, 0.9f, u, v);
+            Check(u > 1 || v < 0, "a point beside the face falls outside 0 to 1");
+        }
+
+        // Turned toward the camera or away from it.
+        {
+            std::array<Clip, 4> clip;
+            Project(Straight(), Corners({0, 2, 0}, {}, face), 0, pins::FovMode::Vertical, clip);
+            Check(FacesCamera(clip), "a face whose picture faces -Y, in front of a camera looking along +Y, faces it");
+            Project(Straight(), Corners({0, 2, 0}, AboutZ(180), face), 0, pins::FovMode::Vertical, clip);
+            Check(!FacesCamera(clip), "the same face turned half round shows its back");
+        }
+
+        // Seen edge on: no map.
+        {
+            std::array<Clip, 4> clip{};
+            clip[0] = {0, 0, 1};
+            clip[1] = {0, 0, 1};
+            clip[2] = {0, 0, 1};
+            clip[3] = {0, 0, 1};
+            Homography m;
+            Check(!FaceMap(clip, m), "a face seen edge on has no map");
+        }
+    }
+
     std::printf(g_failed ? "%d failed\n" : "all passed\n", g_failed);
     return g_failed ? 1 : 0;
 }

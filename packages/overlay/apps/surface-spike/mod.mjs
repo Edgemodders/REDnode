@@ -7,6 +7,9 @@
 // and how it looks: the picture's perspective, lag behind the hand, and the cost a frame (the
 // plugin logs "Surfaces:" lines with the microseconds a frame every 600 frames).
 //
+// 0.2.0 (#78): **Input on the face** passes the mouse on the drawn face to the window: its Tap
+// button counts taps, its toggle flips, and its feed scrolls with the wheel, all on the face.
+//
 // What it follows: the item in V's right or left hand slot (the phone clip puts Items.crowd_cellphone
 // in AttachmentSlots.WeaponRight; V's own gun is there when drawn, which tests the same path), a
 // suitcase spawned in front of V, or V.
@@ -36,6 +39,7 @@ let follow = 'right';
 let face = structuredClone(STARTS.right); // offset metres, euler degrees, size centimetres
 let fov = 0; // 0: the camera's own
 let flat = false;
+let input = false; // #78: the mouse on the face reaches the window
 let running = false;
 let entity = null; // the followed entity's id hash, as text
 let box = null; // { id } of the spawned suitcase
@@ -53,6 +57,10 @@ const status = ui.text('Press Start. Draw a weapon first to follow the right han
 const clock = ui.heading('--:--:--');
 const counter = ui.text('frame 0');
 const bars = ui.list({ keep: 6 });
+let taps = 0;
+const tapLine = ui.text('Taps: 0');
+const feed = ui.list({ keep: 60, height: 160 });
+for (let n = 1; n <= 40; n++) feed.push(`Feed line ${n}: scroll me with the wheel`);
 ui.window({
   id: 'screen',
   title: 'EDGEphone test',
@@ -69,6 +77,17 @@ ui.window({
     counter,
     ui.text('TOP LEFT', { tone: 'accent' }),
     bars,
+    // #78: things to use on the face.
+    ui.row(
+      ui.button('Tap', () => {
+        taps += 1;
+        tapLine.set({ text: `Taps: ${taps}` });
+        say(`Tapped on the page (${taps})`);
+      }),
+      tapLine,
+    ),
+    ui.toggle('A switch on the page', (on) => say(`The page's switch is ${on ? 'on' : 'off'}`)),
+    feed,
     ui.text('BOTTOM', { tone: 'danger' }),
   ],
 });
@@ -119,13 +138,14 @@ function spec() {
     size: [face.size[0] / 100, face.size[1] / 100],
     fov: fov || undefined,
     flat,
+    input,
   };
 }
 
 async function send(why) {
   if (!running || !entity) return;
   await world.surface(spec());
-  if (why) say(`${why}: the face ${JSON.stringify({ follow, offset: face.offset, euler: face.euler, size: face.size, fov: fov || 'camera', flat })}`);
+  if (why) say(`${why}: the face ${JSON.stringify({ follow, offset: face.offset, euler: face.euler, size: face.size, fov: fov || 'camera', flat, input })}`);
 }
 
 // Every 250 ms: the item in the hand may change (drawn, holstered, the clip's phone_on).
@@ -243,8 +263,14 @@ ui.window({
       flat = on;
       send().catch(() => {});
     }),
+    // #78: the mouse on the drawn face reaches the window (F10 open).
+    ui.toggle('Input on the face', (on) => {
+      input = on;
+      say(on ? 'Input on the face: with F10 open, click and scroll the page where it is drawn' : 'Input back to the window where it is on the screen');
+      send().catch(() => {});
+    }),
     ui.row(ui.button('Log the face', () => send('Asked').catch((e) => say(e.message)), { variant: 'ghost' }), ui.button('Remove the suitcase', () => removeBox(), { variant: 'ghost' })),
     log,
   ],
 });
-say('Surface spike 0.1.2 ready: draw a weapon, then Start');
+say('Surface spike 0.2.0 ready: draw a weapon, then Start');

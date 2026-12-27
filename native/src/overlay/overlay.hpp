@@ -415,6 +415,18 @@ void UpdateSurfaces(uint64_t aFrame);
 void CollectSurfaceDraws(std::vector<SurfaceDraw>& aOut);
 // The windows on a surface: shown in passive mode like the HUD, as pins are (0.87.1).
 std::vector<uint32_t> SurfaceWindows();
+// #78: the faces whose window takes the mouse there ("input": true), from the last game frame:
+// `live` when drawn this frame and turned toward the camera; `m` the face's map from the picture
+// (u, v) to the screen in NDC (surface::Homography's a to h); `depth` the corners' mean w.
+struct SurfaceInput
+{
+    uint32_t window = 0;
+    bool flat = false;
+    bool live = false;
+    float depth = 0;
+    float m[8]{};
+};
+std::vector<SurfaceInput> SurfaceInputs();
 void ClearSurfaces();
 } // namespace detail
 namespace pins

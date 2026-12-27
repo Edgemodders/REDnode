@@ -4,7 +4,9 @@
 // UpdateSurfaces reads the camera and each entity's transform, and keeps the corners in clip
 // space; the compositor draws each window's picture onto them (CollectSurfaceDraws).
 //
-// Picture only: input stays with the window where it is on the screen.
+// With "input": true (#78), the mouse over the drawn face goes to the window at the matching point
+// of its picture (windows.cpp asks SurfaceInputs), and its flat place takes none unless it is drawn
+// flat too. Without it, picture only: input stays with the window where it is on the screen.
 
 #include "surface.hpp"
 
@@ -12,6 +14,7 @@
 #include "jvalue.hpp"
 #include "overlay.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -30,6 +33,7 @@ struct Surface
     surface::Face face;
     float fovDeg = 0; // 0: the camera's own
     bool flat = false;
+    bool input = false; // #78: the mouse on the face reaches the window
     // From the last game frame.
     bool shown = false;
     std::array<surface::Clip, 4> clip{};
@@ -107,6 +111,8 @@ bool HandleSurfaceCommand(const std::string& aJson)
             s.fovDeg = NumberOr(item.Get("fov"), 0);
             const json::Value* flat = item.Get("flat");
             s.flat = flat && flat->kind == json::Value::Kind::Bool && flat->boolean;
+            const json::Value* input = item.Get("input");
+            s.input = input && input->kind == json::Value::Kind::Bool && input->boolean;
             list.push_back(s);
         }
     }
@@ -200,6 +206,27 @@ void CollectSurfaceDraws(std::vector<SurfaceDraw>& aOut)
         }
         aOut.push_back(d);
     }
+}
+
+std::vector<SurfaceInput> SurfaceInputs()
+{
+    std::vector<SurfaceInput> out;
+    std::scoped_lock lock(g_mutex);
+    for (const auto& s : g_list)
+    {
+        if (!s.input)
+            continue;
+        SurfaceInput in;
+        in.window = s.window;
+        in.flat = s.flat;
+        surface::Homography m;
+        in.live = s.shown && surface::FacesCamera(s.clip) && surface::FaceMap(s.clip, m);
+        in.depth = (s.clip[0].w + s.clip[1].w + s.clip[2].w + s.clip[3].w) / 4;
+        const float parts[8] = {m.a, m.b, m.c, m.d, m.e, m.f, m.g, m.h};
+        std::copy(parts, parts + 8, in.m);
+        out.push_back(in);
+    }
+    return out;
 }
 
 std::vector<uint32_t> SurfaceWindows()

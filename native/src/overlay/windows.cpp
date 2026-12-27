@@ -51,6 +51,7 @@
 
 #include "json.hpp"
 #include "overlay.hpp"
+#include "surface.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -149,27 +150,92 @@ struct Hit
     bool onDragHandle = false;
 };
 
-Hit HitTest(float aX, float aY)
+// #78: the faces in the world whose window takes the mouse, and the cursor in NDC. Read before the
+// windows' lock (the surfaces have a lock of their own).
+struct FaceProbe
+{
+    std::vector<SurfaceInput> faces;
+    float ndcX = 0, ndcY = 0;
+};
+
+FaceProbe ProbeFaces(float aX, float aY)
+{
+    FaceProbe p;
+    p.faces = SurfaceInputs();
+    if (p.faces.empty())
+        return p;
+    const Screen s = GetScreen();
+    if (s.width > 0 && s.height > 0)
+    {
+        p.ndcX = aX / s.width * 2 - 1;
+        p.ndcY = 1 - aY / s.height * 2;
+    }
+    return p;
+}
+
+const SurfaceInput* FaceOf(const FaceProbe* aProbe, uint32_t aWindow)
+{
+    if (!aProbe)
+        return nullptr;
+    for (const auto& f : aProbe->faces)
+    {
+        if (f.window == aWindow)
+            return &f;
+    }
+    return nullptr;
+}
+
+// The point of the face's picture under the cursor (0 to 1 on the face, beyond it outside).
+bool FacePoint(const SurfaceInput& aFace, const FaceProbe& aProbe, float& aU, float& aV)
+{
+    if (!aFace.live)
+        return false;
+    const surface::Homography m{aFace.m[0], aFace.m[1], aFace.m[2], aFace.m[3], aFace.m[4], aFace.m[5], aFace.m[6], aFace.m[7]};
+    return surface::ToFace(m, aProbe.ndcX, aProbe.ndcY, aU, aV);
+}
+
+// Where a window that holds the mouse (a press not yet let go) gets a move or the release: on its
+// face's picture when it is on a face that takes the mouse and is not drawn flat, else in its flat place.
+void LocalPoint(const Window& aWindow, const FaceProbe* aProbe, float aX, float aY, float& aLocalX, float& aLocalY)
+{
+    aLocalX = aX - aWindow.x;
+    aLocalY = aY - aWindow.y;
+    const SurfaceInput* f = FaceOf(aProbe, aWindow.id);
+    float u, v;
+    if (f && !f->flat && FacePoint(*f, *aProbe, u, v))
+    {
+        aLocalX = u * float(aWindow.width);
+        aLocalY = v * float(aWindow.height);
+    }
+}
+
+bool Opaque(const Window& aWindow, float aLocalX, float aLocalY)
+{
+    // No alpha map yet: nothing of the window has been drawn, so nothing of it can
+    // be clicked. (An invisible window used to catch every click in its rectangle.)
+    if (aWindow.alpha.empty())
+        return false;
+    const auto px = std::min(uint32_t(aLocalX), aWindow.alphaWidth - 1);
+    const auto py = std::min(uint32_t(aLocalY), aWindow.alphaHeight - 1);
+    return aWindow.alpha[size_t(py) * aWindow.alphaWidth + px] >= ClickThroughAlpha;
+}
+
+Hit HitTest(float aX, float aY, const FaceProbe* aProbe = nullptr)
 {
     for (auto it = g_windows.rbegin(); it != g_windows.rend(); ++it)
     {
         Window& w = *it;
         if (!w.placed || w.hud || w.hidden || (w.hideWith & GetUiState()))
             continue; // HUD widgets and hidden windows never take input
+        // #78: a window on a face that takes the mouse, not drawn flat, takes none in its flat place.
+        if (const SurfaceInput* f = FaceOf(aProbe, w.id); f && !f->flat)
+            continue;
         const float lx = aX - w.x;
         const float ly = aY - w.y;
         if (lx < 0 || ly < 0 || lx >= float(w.width) || ly >= float(w.height))
             continue;
-        // No alpha map yet: nothing of the window has been drawn, so nothing of it can
-        // be clicked. (An invisible window used to catch every click in its rectangle.)
-        if (w.alpha.empty())
-            continue;
-        {
-            const auto px = std::min(uint32_t(lx), w.alphaWidth - 1);
-            const auto py = std::min(uint32_t(ly), w.alphaHeight - 1);
-            if (w.alpha[size_t(py) * w.alphaWidth + px] < ClickThroughAlpha)
-                continue; // transparent: try the window below
-        }
+        if (!Opaque(w, lx, ly))
+            continue; // not drawn yet, or transparent: try the window below
         Hit hit{&w, lx, ly, false};
         if (w.draggable)
         {
@@ -181,7 +247,32 @@ Hit HitTest(float aX, float aY)
         }
         return hit;
     }
-    return {};
+    // #78: under the flat windows, the faces in the world that take the mouse: the nearest one
+    // drawn this frame, turned toward the camera, with the cursor on an opaque part of its picture.
+    // A window on a face is never dragged by its title bar there.
+    Hit best;
+    float bestDepth = 0;
+    if (aProbe)
+    {
+        for (const auto& f : aProbe->faces)
+        {
+            float u, v;
+            if (!FacePoint(f, *aProbe, u, v) || u < 0 || v < 0 || u >= 1 || v >= 1)
+                continue;
+            Window* w = Find(f.window);
+            if (!w || !w->placed || w->hud || w->hidden || (w->hideWith & GetUiState()))
+                continue;
+            const float lx = u * float(w->width), ly = v * float(w->height);
+            if (!Opaque(*w, lx, ly))
+                continue;
+            if (!best.window || f.depth < bestDepth)
+            {
+                best = {w, lx, ly, false};
+                bestDepth = f.depth;
+            }
+        }
+    }
+    return best;
 }
 
 // Which windows lie under a point, front to back, and what the plugin sees there.
@@ -374,8 +465,9 @@ void ResendScreen()
 
 bool WindowUnder(float aX, float aY)
 {
+    const FaceProbe probe = ProbeFaces(aX, aY); // a face that takes the mouse counts too (#78)
     std::scoped_lock lock(g_mutex);
-    return HitTest(aX, aY).window != nullptr;
+    return HitTest(aX, aY, &probe).window != nullptr;
 }
 
 void SetScreen(const Screen& aScreen)
@@ -859,6 +951,7 @@ bool TakeFrame(uint32_t aWindow, WindowFrame& aOut)
 void OnMouseMove(float aX, float aY)
 {
     Actions actions;
+    const FaceProbe probe = ProbeFaces(aX, aY);
     {
         std::scoped_lock lock(g_mutex);
         g_mouseX = aX;
@@ -872,11 +965,13 @@ void OnMouseMove(float aX, float aY)
         }
         else if (Window* c = Find(g_capture))
         {
-            Send(actions, MouseJson(c->id, "mouseMove", aX - c->x, aY - c->y));
+            float lx, ly;
+            LocalPoint(*c, &probe, aX, aY, lx, ly);
+            Send(actions, MouseJson(c->id, "mouseMove", lx, ly));
         }
         else
         {
-            const Hit hit = HitTest(aX, aY);
+            const Hit hit = HitTest(aX, aY, &probe);
             SetHover(actions, hit.window ? hit.window->id : 0);
             if (hit.window)
                 Send(actions, MouseJson(hit.window->id, "mouseMove", hit.localX, hit.localY));
@@ -889,11 +984,18 @@ void OnMouseButton(bool aDown, const char* aButton)
 {
     Actions actions;
     bool leaveInteractive = false;
+    float mouseX, mouseY;
+    {
+        std::scoped_lock lock(g_mutex);
+        mouseX = g_mouseX;
+        mouseY = g_mouseY;
+    }
+    const FaceProbe probe = ProbeFaces(mouseX, mouseY);
     {
         std::scoped_lock lock(g_mutex);
         if (aDown)
         {
-            const Hit hit = HitTest(g_mouseX, g_mouseY);
+            const Hit hit = HitTest(g_mouseX, g_mouseY, &probe);
             Log("Overlay: press at %.0f,%.0f went to window %u; under it:%s", g_mouseX, g_mouseY,
                 hit.window ? hit.window->id : 0u, DescribePoint(g_mouseX, g_mouseY).c_str());
             const std::string place = !hit.window ? PinPlaceClick(aButton, (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) : std::string();
@@ -966,7 +1068,9 @@ void OnMouseButton(bool aDown, const char* aButton)
         else if (Window* c = Find(g_capture))
         {
             g_capture = 0;
-            Send(actions, MouseJson(c->id, "mouseUp", g_mouseX - c->x, g_mouseY - c->y, aButton));
+            float lx, ly;
+            LocalPoint(*c, &probe, g_mouseX, g_mouseY, lx, ly);
+            Send(actions, MouseJson(c->id, "mouseUp", lx, ly, aButton));
         }
     }
     Run(actions);
@@ -977,9 +1081,16 @@ void OnMouseButton(bool aDown, const char* aButton)
 void OnWheel(int aDelta)
 {
     Actions actions;
+    float mouseX, mouseY;
     {
         std::scoped_lock lock(g_mutex);
-        const Hit hit = HitTest(g_mouseX, g_mouseY);
+        mouseX = g_mouseX;
+        mouseY = g_mouseY;
+    }
+    const FaceProbe probe = ProbeFaces(mouseX, mouseY);
+    {
+        std::scoped_lock lock(g_mutex);
+        const Hit hit = HitTest(g_mouseX, g_mouseY, &probe);
         if (hit.window)
             Send(actions, MouseJson(hit.window->id, "mouseWheel", hit.localX, hit.localY, nullptr, aDelta));
     }

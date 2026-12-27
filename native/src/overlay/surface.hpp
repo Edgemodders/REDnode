@@ -106,4 +106,88 @@ inline bool Project(const pins::Camera& aCam, const std::array<Vec, 4>& aCorners
     }
     return true;
 }
+
+// ---------- a point on the face (#78) ----------
+//
+// A flat rectangle seen in perspective is a homography of the unit square: the four corners on
+// screen fix it, and its inverse takes a point on screen back to the point of the picture (u
+// across from the left, v down from the top, both 0 to 1 on the face). The GPU's perspective-
+// correct drawing of the two triangles lands on the same map, since the face is flat.
+
+struct Homography
+{
+    // x = (a u + b v + c) / (g u + h v + 1), y = (d u + e v + f) / (g u + h v + 1)
+    float a = 1, b = 0, c = 0, d = 0, e = 1, f = 0, g = 0, h = 0;
+};
+
+// The corners on screen in NDC (x/w, y/w), in strip order: top left, top right, bottom left,
+// bottom right. False when they are degenerate (the face seen edge on).
+inline bool FaceMap(const std::array<Clip, 4>& aClip, Homography& aOut)
+{
+    float px[4], py[4]; // Heckbert's order: (0,0) TL, (1,0) TR, (1,1) BR, (0,1) BL
+    const int order[4] = {0, 1, 3, 2};
+    for (int n = 0; n < 4; ++n)
+    {
+        const Clip& c = aClip[order[n]];
+        if (c.w <= 0)
+            return false;
+        px[n] = c.x / c.w;
+        py[n] = c.y / c.w;
+    }
+    const float sx = px[0] - px[1] + px[2] - px[3];
+    const float sy = py[0] - py[1] + py[2] - py[3];
+    Homography m;
+    if (std::fabs(sx) < 1e-9f && std::fabs(sy) < 1e-9f)
+    {
+        m = {px[1] - px[0], px[3] - px[0], px[0], py[1] - py[0], py[3] - py[0], py[0], 0, 0};
+    }
+    else
+    {
+        const float dx1 = px[1] - px[2], dx2 = px[3] - px[2], dy1 = py[1] - py[2], dy2 = py[3] - py[2];
+        const float den = dx1 * dy2 - dx2 * dy1;
+        if (std::fabs(den) < 1e-12f)
+            return false;
+        m.g = (sx * dy2 - dx2 * sy) / den;
+        m.h = (dx1 * sy - sx * dy1) / den;
+        m.a = px[1] - px[0] + m.g * px[1];
+        m.b = px[3] - px[0] + m.h * px[3];
+        m.c = px[0];
+        m.d = py[1] - py[0] + m.g * py[1];
+        m.e = py[3] - py[0] + m.h * py[3];
+        m.f = py[0];
+    }
+    // A face squashed to a line or a point (seen edge on) has no inverse.
+    const float det = m.a * (m.e - m.f * m.h) - m.b * (m.d - m.f * m.g) + m.c * (m.d * m.h - m.e * m.g);
+    if (std::fabs(det) < 1e-12f)
+        return false;
+    aOut = m;
+    return true;
+}
+
+// The point of the picture under an NDC point: u, v (0 to 1 on the face; outside it beyond).
+// False when the map cannot be inverted there.
+inline bool ToFace(const Homography& m, float aX, float aY, float& aU, float& aV)
+{
+    // The adjugate of [[a b c] [d e f] [g h 1]].
+    const float A = m.e - m.f * m.h, B = m.c * m.h - m.b, C = m.b * m.f - m.c * m.e;
+    const float D = m.f * m.g - m.d, E = m.a - m.c * m.g, F = m.c * m.d - m.a * m.f;
+    const float G = m.d * m.h - m.e * m.g, H = m.b * m.g - m.a * m.h, I = m.a * m.e - m.b * m.d;
+    const float w = G * aX + H * aY + I;
+    if (std::fabs(w) < 1e-12f)
+        return false;
+    aU = (A * aX + B * aY + C) / w;
+    aV = (D * aX + E * aY + F) / w;
+    return true;
+}
+
+// The face is turned toward the camera: seen from in front its top right is to the right of its
+// top left and its bottom left below it (NDC y goes up), so the corners wind one way; turned away
+// they show mirrored and wind the other.
+inline bool FacesCamera(const std::array<Clip, 4>& aClip)
+{
+    const float x0 = aClip[0].x / aClip[0].w, y0 = aClip[0].y / aClip[0].w;
+    const float x1 = aClip[1].x / aClip[1].w, y1 = aClip[1].y / aClip[1].w;
+    const float x2 = aClip[2].x / aClip[2].w, y2 = aClip[2].y / aClip[2].w;
+    return (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0) < 0;
+}
 } // namespace rednode::overlay::surface

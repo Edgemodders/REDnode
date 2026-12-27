@@ -4767,7 +4767,9 @@ function clearInk(id) {
 
 // #67 (R67-1, experimental): a package's windows drawn as pictures on a surface in the world, a
 // rectangle held in an entity's frame (the phone in V's hand). Input stays with the window where it
-// is. Kept per package and window, cleared when the package stops; the plugin gets the whole list.
+// is, unless "input": true (#78): then the mouse on the drawn face reaches the window there, and its
+// flat place takes none unless it is drawn flat too (the plugin maps the point, windows.cpp). Kept
+// per package and window, cleared when the package stops; the plugin gets the whole list.
 const surfaces = new Map(); // `${package}\n${window key}` -> { pkg, key, spec }
 function surfaceCall(id, method, params) {
   if (!id) throw new Error('world.surface is for packages');
@@ -4791,10 +4793,11 @@ function surfaceCall(id, method, params) {
     size: nums(params.size, 2),
     fov: Number.isFinite(Number(params.fov)) && Number(params.fov) > 0 ? Number(params.fov) : undefined,
     flat: params.flat === true,
+    input: params.input === true,
   };
   const first = !surfaces.has(at);
   surfaces.set(at, { pkg: id, key, spec });
-  if (first) log(`Surfaces: ${id} draws ${win ? `its window "${win}"` : 'its page'} on entity ${spec.entity}`);
+  if (first) log(`Surfaces: ${id} draws ${win ? `its window "${win}"` : 'its page'} on entity ${spec.entity}${spec.input ? ', taking the mouse there' : ''}`);
   sendSurfaces();
   return true;
 }
