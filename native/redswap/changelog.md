@@ -4,6 +4,13 @@ What changed in each release of REDswap, for its Nexus page (mod 36172) and the 
 
 ## Unreleased
 
+## 1.1.3 (2026-12-27)
+
+<!-- nexus
+Needs: game 2.51 and RED4ext 1.32.0 or later
+Other: built on RED4ext.SDK's official support for game 2.51; swaps work as before
+-->
+
 **Other**
 
 - Built on RED4ext.SDK's official game 2.51 support (WopsS's repository, merged 2026-12-17) instead of a fork of it. Nothing else changes.

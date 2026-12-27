@@ -12,6 +12,22 @@ How to keep it:
 
 ## Unreleased
 
+## 0.105.1 (2026-12-27)
+
+<!-- nexus
+Needs: game 2.51 and RED4ext 1.32.0 or later
+New: mods can listen for a key while you play with the overlay closed; change or remove it in the Mod Manager
+New: click and scroll a window drawn in the world, such as a phone in V's hand (experimental)
+New: mods can play effects on a person or at a place, ended when the mod stops (experimental)
+New: a mod in solo mode can hide other world pins, and a mod can take the mouse without F10
+New: assistants can press keys, click and type in REDnode windows, in a test session you allow
+New: tools on your PC can swap archives into the game with the MCP server off, once you allow it
+New: hold a person mid-clip, or start a clip at a chosen moment (experimental)
+Changed: you choose how long an assistant's test session lasts
+Fixed: spawning a vehicle from its template file is refused instead of crashing the game
+Other: built on RED4ext.SDK's official support for game 2.51
+-->
+
 ### New
 
 - **Keys a mod hears while you play** (#77: https://github.com/Edgemodders/REDnode/issues/77): `ui.hotkey(id, { name, default, keep })` gives a mod or app a key it hears with the overlay closed, while a save is loaded and no menu, scene or photo mode is open; the game gets the key too unless the mod keeps it. The Mod Manager lists each mod's keys in its details, where you change, remove or reset them, and your choice is kept. A key another mod or app already has is not given twice: the Mod Manager says so and you pick one. The Hotkey test sample tries it.

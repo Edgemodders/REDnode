@@ -4,6 +4,13 @@ What changed in each release of the Mod Editor pack, for its Nexus page and its 
 
 ## Unreleased
 
+## 0.3.2 (2026-12-27)
+
+<!-- nexus
+Needs: REDnode 0.85.0 or later
+Changed: paths show from your user folder on, so your Windows user name stays out of screenshots
+-->
+
 ### Changed
 
 - The paths the Mod Editor shows (its status line, the line over the files, the copy question) start at your user folder, as `Documents\REDnode\Mods\...`, so your Windows user name stays out of pictures of it. The full path is in the tooltip of the line over the files.
