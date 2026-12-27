@@ -1431,9 +1431,10 @@ REDnode 0.104.0, Hotkey test 0.1.0, in the game. Before: switch on **Hotkey test
 2. Close the overlay (F10 until it is hidden or passive). Walk, and press Ctrl+Shift+H three times and F7 twice. Open F10: the Hotkey test window counts 3 and 2.
 3. With F10 open (the cursor showing), press Ctrl+Shift+H. The count stays at 3.
 4. Close F10, open the pause menu (Esc), press Ctrl+Shift+H, close the pause menu. Open F10: still 3.
-5. In the Mod Manager, press **Change** beside Say hello. Look: does the Key binding window say the mod hears it while you play and the game gets the key too? Press Ctrl+Shift+J, then **Save**. Close F10, press Ctrl+Shift+J: the count goes to 4.
-6. Press **Remove** beside Count, close F10 and press F7: Count does not count it. Press **Default** beside Say hello: it is Ctrl+Shift+H again.
-7. Quit the game and start it again with Hotkey test on. Count still has no key (your choice was kept). Press **Default** beside it to give F7 back.
+5. In the Mod Manager, press **Change** beside Say hello. Look: does the Key binding window say the mod hears it while you play and the game gets the key too?
+6. Press Ctrl+Shift+J, then **Save**. Close F10, press Ctrl+Shift+J, open F10: the count is 4.
+7. Press **Remove** beside Count, close F10 and press F7: Count does not count it. Press **Default** beside Say hello: it is Ctrl+Shift+H again.
+8. Quit the game and start it again with Hotkey test on. Count still has no key (your choice was kept). Press **Default** beside it to give F7 back.
 
 ### Clicks on a surface (#78): built (REDnode 0.104.0)
 
