@@ -16,6 +16,7 @@
  */
 
 import { quests } from "./quests.js";
+import { transport } from "./transport.js";
 import { world, type EntityId } from "./world.js";
 
 /** Options for {@link scenes.play}. */
@@ -98,12 +99,17 @@ export const scenes = {
         }
         await wait(100);
       }
+      // #79: the host keeps these people while the scene runs, even if this package stops (a line
+      // whose speaker is removed mid-line crashed the game), and removes them once it ends.
+      const ids = (options.people ?? []).map((id) => (typeof id === "string" ? id : String(id.hash)));
+      void transport().call("scene.track", { fact, done, people: ids }).catch(() => undefined);
       let timer: ReturnType<typeof setTimeout> | undefined;
       const timedOut = await Promise.race([endSeen.then(() => false), new Promise<boolean>((r) => (timer = setTimeout(() => r(true), timeoutMs)))]);
       clearTimeout(timer);
       return timedOut ? { ended: false, ms: Date.now() - t0, why: "timeout" } : { ended: true, ms: Date.now() - t0 };
     } finally {
       playing.delete(fact);
+      void transport().call("scene.untrack", { fact }).catch(() => undefined);
       if (stop) await stop().catch(() => undefined);
     }
   },

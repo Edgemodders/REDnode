@@ -3194,6 +3194,12 @@ The shard clip, exported to glTF and read track by track: `Head`, `Neck` and `Ne
 
 A prop in the hand is an event in the clip, the same in the crowd's phone clip and V's shard clip: `animAnimEvent_WorkspotItem` with `workEquipItemToSlotAction` (`Items.crowd_cellphone` or `Items.crowd_shard_a` into `AttachmentSlots.WeaponRight`), and `workUnequipFromSlotAction` to take it away. So a clip for V needs its camera aim and target joints keyed for the view, `WeaponRight` kept on the hand, and the item events; whether the IK controls must be keyed too is unverified.
 
+### A package stopped mid-line (#79; REDnode 0.105.2)
+
+EDGEdirector's game app was closed 2.5 s into a `scenes.play` line (2026-12-28, EDGEweb's script run of its Test K, REDnode 0.105.1): the host removed the package's two people at once and the game crashed (access violation reading 0xD1, no stack; 1 of 1). Likely cause, as #4's answer warned: the scene lost its speaker mid-line. Since 0.105.2 `scenes.play` tells the host the people of a scene it started (`scene.track`, with its done fact) and its end (`scene.untrack`); when the package stops, `removeSpawns` keeps those people and `removeAfterScenes` reads each running scene's done fact every 250 ms, removing them once it is set, after 30 s at most, or at once when the game leaves the world. A crashed package is covered too, since the host holds what it was told. Mock check scratchpad `s79m/run.sh` (6: the person in no scene removed at once, the two speakers kept while the scene runs, the done fact read, removed when it is set, the quests system handle let go).
+
+**Test, REDnode 0.105.2, EDGEdirector's game app:** with two people speaking a line, close the app's window about 2 s into the line. The game goes on; the speakers finish the line and then vanish; the host log says it kept them until the scene ended.
+
 ### A camera of a mod's own: EDGEdirector's Test J (2026-12-28)
 
 Input for the camera call this repo said it would make (#47, 2026-11-27), not built. EDGEdirector's camera spike, run by script by EDGEweb's session in the owner's game (game 2.51, REDnode 0.105.1, Codeware 1.23.0), on EDGEbuilder's route: a bare entity with a `gameCameraComponent`, `Activate(blend, false)`, `world.move`, and V's `GetFPPCameraComponent().Activate(...)` to give the view back. Full answers: EDGEdirector's docs/testing.md, "Test J: The camera spike".

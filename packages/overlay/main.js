@@ -3067,6 +3067,9 @@ async function packageCallNow(id, method, params) {
     return true;
   }
   if (method === 'archives.reload') return reloadArchives({ id }, params);
+  // #79: the people in a package's running scenes.play scene, kept past its stop until the scene ends.
+  if (method === 'scene.track') return trackScene(id, params);
+  if (method === 'scene.untrack') return untrackScene(id, params?.fact);
   // #76: world.playEffect's effects, ended by the host when their package stops (removing their owner does not).
   if (method === 'fx.track') return trackEffect(id, params);
   if (method === 'fx.untrack') return untrackEffect(id, params?.name);
@@ -3638,8 +3641,66 @@ function removeSpawns(id, why) {
   const ids = worldSpawns.get(id);
   worldSpawns.delete(id);
   if (!ids?.size || !connected) return;
-  for (const hash of ids) bridgeCall('rtti.call', { class: 'REDnodeWorld', fn: 'Delete', args: [{ hash }] }).catch(() => {});
-  log(`Removed ${ids.size} entit${ids.size === 1 ? 'y' : 'ies'} ${id} spawned (${why})`);
+  // #79: a person speaking in a running scenes.play scene is kept until the scene ends.
+  const held = scenePeopleOf(id, ids);
+  const now = [...ids].filter((hash) => !held.has(String(hash)));
+  for (const hash of now) bridgeCall('rtti.call', { class: 'REDnodeWorld', fn: 'Delete', args: [{ hash }] }).catch(() => {});
+  if (now.length) log(`Removed ${now.length} entit${now.length === 1 ? 'y' : 'ies'} ${id} spawned (${why})`);
+  if (held.size) removeAfterScenes(id, held, why);
+}
+
+// ---------- people in a package's scenes (#79) ----------
+//
+// scenes.play tells the host the people in a scene it started (scene.track, with the scene's done
+// fact) and when it ends (scene.untrack). A line whose speaker is removed mid-line crashed the game
+// (#79: EDGEdirector's app closed 2.5 s into a line), so when the package stops, those people stay
+// until each running scene's done fact is set, or SCENE_HOLD_MS has passed, then go. A save load
+// ends the scenes and the people with them.
+const sceneHolds = new Map(); // package id -> Map(fact -> { done, people: Set(hash text) })
+const SCENE_HOLD_MS = 30000;
+function trackScene(id, params) {
+  const fact = String(params?.fact ?? '');
+  if (!id || !fact) return false;
+  if (!sceneHolds.has(id)) sceneHolds.set(id, new Map());
+  sceneHolds.get(id).set(fact, { done: String(params?.done ?? `${fact}_done`), people: new Set((Array.isArray(params?.people) ? params.people : []).map(String)) });
+  return true;
+}
+function untrackScene(id, fact) {
+  const mine = sceneHolds.get(id);
+  if (!mine?.delete(String(fact ?? ''))) return false;
+  if (!mine.size) sceneHolds.delete(id);
+  return true;
+}
+function scenePeopleOf(id, ids) {
+  const held = new Set();
+  const want = new Set([...ids].map(String));
+  for (const scene of sceneHolds.get(id)?.values() ?? []) for (const hash of scene.people) if (want.has(hash)) held.add(hash);
+  return held;
+}
+async function removeAfterScenes(id, held, why) {
+  const scenes = [...(sceneHolds.get(id)?.values() ?? [])];
+  sceneHolds.delete(id);
+  log(`Keeping ${held.size} of ${id}'s people until their scene ends (${why}): removing them mid-line crashes the game`);
+  const t0 = Date.now();
+  let left = scenes.map((s) => s.done);
+  while (left.length && Date.now() - t0 < SCENE_HOLD_MS && connected && uiState.world) {
+    await new Promise((r) => setTimeout(r, 250));
+    let qs = null;
+    try {
+      qs = await bridgeCall('rtti.call', { class: 'GameInstance', fn: 'GetQuestsSystem', args: [{}] });
+      if (!qs?.$ref) break;
+      const values = await Promise.all(left.map((f) => bridgeCall('rtti.call', { self: { $ref: qs.$ref }, fn: 'GetFact', args: [f] }).catch(() => 0)));
+      left = left.filter((f, i) => !(Number(values[i]) >= 1));
+    } catch {
+      break;
+    } finally {
+      if (qs?.$ref) bridgeCall('rtti.release', { refs: [qs.$ref] }).catch(() => {});
+    }
+  }
+  if (!connected) return;
+  for (const hash of held) bridgeCall('rtti.call', { class: 'REDnodeWorld', fn: 'Delete', args: [{ hash }] }).catch(() => {});
+  const how = !uiState.world ? 'the game left the world' : left.length ? `${Math.round(SCENE_HOLD_MS / 1000)} s passed` : 'their scene ended';
+  log(`Removed ${held.size} of ${id}'s people after ${Math.round((Date.now() - t0) / 100) / 10} s (${how})`);
 }
 
 function checkSpawns() {

@@ -12,6 +12,10 @@ How to keep it:
 
 ## Unreleased
 
+### Fixed
+
+- **Closing a mod while one of its people is speaking no longer crashes the game** (#79: https://github.com/Edgemodders/REDnode/issues/79): when a mod stops, the people in a scene it started with `scenes.play` stay until the scene's line ends (at most 30 seconds), then go; the mod's other spawns go at once, as before.
+
 ## 0.105.1 (2026-12-27)
 
 <!-- nexus
