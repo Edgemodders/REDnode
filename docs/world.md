@@ -3194,6 +3194,22 @@ The shard clip, exported to glTF and read track by track: `Head`, `Neck` and `Ne
 
 A prop in the hand is an event in the clip, the same in the crowd's phone clip and V's shard clip: `animAnimEvent_WorkspotItem` with `workEquipItemToSlotAction` (`Items.crowd_cellphone` or `Items.crowd_shard_a` into `AttachmentSlots.WeaponRight`), and `workUnequipFromSlotAction` to take it away. So a clip for V needs its camera aim and target joints keyed for the view, `WeaponRight` kept on the hand, and the item events; whether the IK controls must be keyed too is unverified.
 
+### A camera of a mod's own: EDGEdirector's Test J (2026-12-28)
+
+Input for the camera call this repo said it would make (#47, 2026-11-27), not built. EDGEdirector's camera spike, run by script by EDGEweb's session in the owner's game (game 2.51, REDnode 0.105.1, Codeware 1.23.0), on EDGEbuilder's route: a bare entity with a `gameCameraComponent`, `Activate(blend, false)`, `world.move`, and V's `GetFPPCameraComponent().Activate(...)` to give the view back. Full answers: EDGEdirector's docs/testing.md, "Test J: The camera spike".
+
+| Question | Found |
+|---|---|
+| Cuts | A cut to the camera, a `world.move` of it and a cut between two cameras each land within about 0.1 s, with no slide |
+| Lens | `SetFOV` jumps (no easing); set after `Activate`, one picture shows the old lens; set before, right from the first picture |
+| Blends | `Activate` with a blend time (2 s) glides between cameras |
+| Back to V | `Deactivate` on the scene's cameras first makes the view fly along a straight line toward the world's 0, 0, 0 and back (2 of 2); V's `GetFPPCameraComponent().Activate(2, false)` alone glides straight to V (1 of 1). When to deactivate the old camera after that was not tried |
+| V in the shot | No head (V's first person body) |
+| Holding V | The PlayerStateMachine blackboard's `SceneTier` at 3, 4 or 5 holds V in no way: V walks, turns and shoots; tier 5 only hides the crosshair (unlike `world.useWorkspot("player", { tier })`, where tier 3 held V in 0.78.1's retest, through the workspot) |
+| A package stopped with its camera on | V's view comes back by itself and the entities are gone: no host give-back needed |
+
+What a call would own (EDGEdirector's likely asks, for D6c with the owner): the lens set before activation, the give-back through V's camera without a `Deactivate` first, holding V during a shot with no clip, and V with a head in a shot (this repo's #47 ground).
+
 ## A person on the ground, a ray, and pick groups (#59, #60; 0.71.0)
 
 Asked for on 2026-11-24 by REDcode ([#59](https://github.com/Edgemodders/REDnode/issues/59), from its Animation Tools pack's AT3 test) and EDGEbuilder ([#60](https://github.com/Edgemodders/REDnode/issues/60), from its Pick in a baked scene); the owner chose on 2026-11-25 to build the new requests now, ahead of the scene spike.
