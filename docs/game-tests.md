@@ -389,3 +389,18 @@ The owner allowed EDGEweb a 60 minute session at 21:09. Worked as described: `te
 | Move a window by a tool | A `window_input` drag on an `rn-window`'s title bar answered "dragged" but the window stayed put: the plugin moves a window from its own title-bar drag, not from page events, and a point outside the window is refused. A move by a tool (window id and a place) would be simpler |
 | Stop an app's service process | `apps` open starts a page app's service (Mod Editor, UI Workbench, Save Manager went from stopped to running) and `apps` has no stop. Whether they stop by themselves after a close is to check |
 
+
+### A tool's call to a mod during a test session (a wish, 2026-12-28)
+
+From EDGEweb's EDGEdirector sitting on REDnode 0.105.1. The owner allowed a 180 minute test session at 16:22. Later EDGEdirector in VS Code asked to call its app's service through the editor channel (`POST /editor/service.call`), and that needed its own Allow in the Editor request window. The request timed out unseen three times (16:28, 16:43, 16:53) before the owner saw it. The owner's words at 17:04: "I thought granting a test session meant I didn't have to click Allow after that". Once allowed, the Allow held through closing and reopening the app, and the second play asked nothing, as designed (an Allow per tool and package lasts until the host restarts).
+
+Why it asked: a test session belongs to one MCP sign-in (the assistant) and covers the tools that ask first, through `test_call`. The editor channel is another caller (a program on the PC that reads `editor.json`), with its own Allow per tool and package (`editorAllowed` in main.js). Nothing ties the two together.
+
+What the caller is told now: after 5 minutes with no answer, `service.call` answers 403 with "No answer in the game: allow <tool> in the Editor request window"; a Deny answers 403 with "The player denied ...". The text differs but the status is the same, so a tool that looks only at the status reads both as denied.
+
+Two ideas from EDGEweb, proposed, not agreed (the owner decides):
+
+| Idea | Shape |
+|---|---|
+| 1. The test session can cover it | A tick box in the Test session window, off by default: "Also let tools on this PC call mods while this runs". While the session runs, editor channel service calls are allowed without the Editor request window, logged and shown in the Tools Manager's recent calls like `test_call`s; they stop when the session ends. Open: whether it also covers Try Live changes and archive swaps from tools, or service calls only (recommended: service calls only, the others keep their own Allow) |
+| 2. A request that is easier to notice | While an Editor request waits, a line on the HUD (and perhaps a sound) in every overlay mode, a longer wait, and a timeout told apart from a Deny: its own status (408) and `answered: false` in the body. Why the three requests went unseen is not known: whether the window shows in hidden mode or under a game menu is unverified |
