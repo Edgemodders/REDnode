@@ -12,6 +12,14 @@ How to keep it:
 
 ## Unreleased
 
+### New
+
+- **A test session can also let tools call mods**: the Test session window has a switch, off by default, "Also let tools on this PC call mods while this runs". With it on, a tool such as EDGEdirector in VS Code calls a mod's service through the editor channel without the Editor request window until the session ends; a tool you denied stays denied, and live TweakDB changes and archive swaps from tools still ask. The launcher's TEST line counts those calls.
+
+### Changed
+
+- **A tool's request waits longer, and "nobody answered" is told apart from "denied"**: a request stays in the Editor request window for 15 minutes (was 5). A tool's call with no answer gets status 408 with `answered: false` after 280 seconds, while the request stays up, so an Allow given later lets the tool's next call through; a Deny is still 403, now with `answered: true`.
+
 ### Fixed
 
 - **Closing a mod while one of its people is speaking no longer crashes the game** (#79: https://github.com/Edgemodders/REDnode/issues/79): when a mod stops, the people in a scene it started with `scenes.play` stay until the scene's line ends (at most 30 seconds), then go; the mod's other spawns go at once, as before.

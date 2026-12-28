@@ -269,8 +269,9 @@ function showTestSessions(list) {
       const line = el('div', 'test');
       const what = el('span', 'what');
       const mins = Math.max(1, Math.ceil(s.leftMs / 60000));
-      what.append(el('b', '', 'TEST'), ` ${s.assistant} · ${mins} min left · ${s.calls} call${s.calls === 1 ? '' : 's'}`);
-      what.title = `${s.assistant} can change the game for a test without asking each step, until ${new Date(s.ends).toLocaleTimeString()}.${s.why ? `\nFor: ${s.why}` : ''}`;
+      const tools = s.tools ? ` · tools: ${s.toolCalls} call${s.toolCalls === 1 ? '' : 's'}` : '';
+      what.append(el('b', '', 'TEST'), ` ${s.assistant} · ${mins} min left · ${s.calls} call${s.calls === 1 ? '' : 's'}${tools}`);
+      what.title = `${s.assistant} can change the game for a test without asking each step, until ${new Date(s.ends).toLocaleTimeString()}.${s.tools ? '\nTools on this PC may call mods without asking while it runs.' : ''}${s.why ? `\nFor: ${s.why}` : ''}`;
       const end = document.createElement('rn-button');
       end.textContent = 'End';
       end.addEventListener('click', async () => {

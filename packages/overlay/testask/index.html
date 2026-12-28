@@ -14,6 +14,8 @@
   .row { display: flex; align-items: center; gap: 10px; }
   .length { margin: 0 0 12px; font-size: 15px; }
   .length rn-input { width: 96px; }
+  .tools { margin: 0 0 4px; }
+  #tools-note { margin: 0 0 12px 56px; }
   #left { flex: 1; font: 600 13px var(--rn-mono); color: var(--rn-dim); }
   kbd { font: 700 12px var(--rn-mono); padding: 1px 6px; border: 1px solid var(--rn-line); color: var(--rn-fg); }
 </style>
@@ -29,6 +31,8 @@
       <rn-input id="length" type="number" title="How long the session lasts, 1 to 480 minutes"></rn-input>
       <span>minutes <span class="dim" id="range">(1 to 480)</span></span>
     </div>
+    <div class="tools"><rn-toggle id="tools" label="Also let tools on this PC call mods while this runs" title="Tools such as EDGEdirector in VS Code may call a mod's service without REDnode's Editor request window, until the session ends"></rn-toggle></div>
+    <p class="dim" id="tools-note">Off: each tool asks in the Editor request window. Live TweakDB changes and archive swaps from tools still ask.</p>
     <p id="error" hidden></p>
     <div class="row" id="buttons">
       <span id="left">Press <kbd>F10</kbd> to use the mouse here.</span>

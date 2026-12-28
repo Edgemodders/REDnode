@@ -404,3 +404,27 @@ Two ideas from EDGEweb, proposed, not agreed (the owner decides):
 |---|---|
 | 1. The test session can cover it | A tick box in the Test session window, off by default: "Also let tools on this PC call mods while this runs". While the session runs, editor channel service calls are allowed without the Editor request window, logged and shown in the Tools Manager's recent calls like `test_call`s; they stop when the session ends. Open: whether it also covers Try Live changes and archive swaps from tools, or service calls only (recommended: service calls only, the others keep their own Allow) |
 | 2. A request that is easier to notice | While an Editor request waits, a line on the HUD (and perhaps a sound) in every overlay mode, a longer wait, and a timeout told apart from a Deny: its own status (408) and `answered: false` in the body. The three requests went unseen because the owner was not looking at the game (their words to EDGEweb), so this is no sign of a fault in the window; whether it shows in hidden mode or under a game menu is still unverified. EDGEdirector 0.0.80 words a request nobody answered on its own: if a 408 is built, tell EDGEdirector's session |
+
+### A test session that lets tools call mods: built (REDnode 0.105.3, 2026-12-28)
+
+The owner chose idea 1 and the 408 on 2026-12-28; the HUD line was dropped, since the requests went unseen while the owner was away from the game.
+
+| Part | What it does |
+|---|---|
+| The switch | The Test session window has a switch, off at every request: "Also let tools on this PC call mods while this runs". The answer to `test_session_start` then has `toolsMayCallMods: true`, and the launcher's TEST line counts the tools' calls (`tools: N calls`) |
+| What it covers | The editor channel's service calls (`POST /editor/service.call`) from any tool, with no Editor request, until the session ends; a request of that kind already waiting is let through when the session is allowed. No Allow is kept past the session. A tool and package the player denied stay denied. A tool's Try Live changes and archive swaps keep their own Allow |
+| A request that waits longer | A request stays in the Editor request window for 15 minutes (was 5). A tool's HTTP call gets no answer after 280 s (Node's `fetch` gives up when no headers come in 300 s): 408 `{ ok: false, answered: false, waiting, reason }`, while the request stays up; an Allow given later is kept, so the tool's next call goes through. A Deny answers 403 with `answered: true`. The same for Try Live and archive swaps |
+| Logs | `Test session: <tool> called <package>.<function> (tools may call mods in <assistant>'s session)` in the host's log, and the Tools Manager's recent calls as `editor:<tool>`, marked "test session" |
+
+Code: `toolCallSession`, `editorRefusal`, `waitOnEditorAsk` and the changes in `serviceCallFromEditor` and `finishTestAsk` in main.js; the switch in `packages/overlay/testask`; the launcher's `showTestSessions`. Checked in the mock game (scratchpad `t1053/run.sh`, 15 checks: 408 and a later Allow, a Deny, the switch, a waiting call let through, a new tool's call with no request, a denied tool, a swap not covered, the launcher's line, a new tool asking after the session ends; `REDNODE_EDITOR_REPLY_MS` shortens the 280 s).
+
+### A test session that lets tools call mods: test
+
+REDnode 0.105.3 in the game, with EDGEdirector in VS Code and its game app installed. About 10 minutes; Claude drives through MCP.
+
+1. **Do:** with the game loaded, tell Claude to ask for a test session. **Should see:** the Test session window, with the switch "Also let tools on this PC call mods while this runs" set to OFF under the length.
+2. **Look:** does the window show the switch and its note in full, with nothing cut off?
+3. **Do:** press F10, turn the switch ON, then press **Allow**. **Should see:** the window closes; the launcher's TEST line shows "tools: 0 calls".
+4. **Do:** in VS Code, play a cue from EDGEdirector to its game app. **Should see:** it plays with no Editor request window; the TEST line shows "tools: 1 call".
+5. **Do:** tell Claude to end the session, then play a cue from EDGEdirector again. **Should see:** the Editor request window asks again (the session kept no Allow).
+6. **Do:** leave that request unanswered for 5 minutes, then press **Allow**, then play the cue again. **Should see:** EDGEdirector reports that nobody answered (not a denial); after the Allow the next play goes through with no question.

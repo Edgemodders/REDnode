@@ -34,9 +34,15 @@
 // same swap as a package's archives.reload, through REDswap: a full path, or the name of an archive
 // in archive/pc/mod. The first swap from a tool waits for the player's Allow, apart from its other
 // changes. The swap copies the archive into the game's mod folder, where it stays. A swap takes a
-// moment, and the first one as long as the player takes to answer (up to 5 minutes).
+// moment, and the first one as long as the player takes to answer.
 //
 //   POST /editor/archives.reload   { editor, files, label? } -> { ok, reloaded, failed, via, ms, ... }
+//
+// Waiting for the player's Allow (0.105.3): a call with no answer after 280 s is answered 408
+// { ok: false, answered: false, waiting, reason }, while the request stays in the Editor request
+// window for 15 minutes; an Allow given later is kept, so call again. A Deny answers 403 with
+// answered: true. A test session the player allowed with "tools may call mods" lets service calls
+// through with no request.
 //
 // Errors answer { ok: false, reason }. The sound calls cannot change the game's files or its
 // state; the Try Live calls change TweakDB (never a file) once the player allows it; a swap
@@ -132,7 +138,7 @@ function createEditor(host) {
       return [400, { ok: false, reason: err.message }];
     }
     const refused = await host.tryLive.ask(editor, typeof params.label === 'string' ? params.label.slice(0, 80) : '');
-    if (refused) return [403, { ok: false, reason: refused }];
+    if (refused) return Array.isArray(refused) ? refused : [403, { ok: false, reason: refused }];
     return fn(editor, params);
   };
   const apply = live(async (editor, params) => {

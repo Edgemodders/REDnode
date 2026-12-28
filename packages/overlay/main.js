@@ -6258,7 +6258,11 @@ async function answerKeyAsk(aid, allow, how, typed) {
 // until the host restarts. A tool's calls to a package's service (#48) are allowed per tool and
 // package, and its archive swaps on their own, apart from its Try Live changes.
 
-const EDITOR_ASK_MS = 5 * 60 * 1000;
+// A request stays in the Editor request window for 15 minutes (0.105.3), but a tool's HTTP call is
+// answered after 280 s with no answer (408), since Node's fetch gives up on a call whose headers
+// have not come in 300 s. An Allow given later is kept, so the tool's next call goes through.
+const EDITOR_ASK_MS = 15 * 60 * 1000;
+const EDITOR_REPLY_MS = Number(process.env.REDNODE_EDITOR_REPLY_MS) || 280 * 1000; // the variable is for checks
 const editorAsks = []; // waiting requests, the first one shown
 const editorAnswers = new Map(); // editorKey -> true (allowed) or false (denied), this run
 let nextEditorAid = 1;
@@ -6286,15 +6290,35 @@ function showEditorAsk() {
   }
 }
 
-function finishEditorAsk(a, allowed, why) {
+// keep: false for a request answered by a test session that lets tools call mods (0.105.3): the
+// call goes through, but no Allow is kept past the session.
+function finishEditorAsk(a, allowed, why, keep = true) {
   const i = editorAsks.indexOf(a);
   if (i < 0) return;
   editorAsks.splice(i, 1);
   clearTimeout(a.timer);
-  if (allowed !== null) editorAnswers.set(editorKey(a.editor, a.package), allowed);
+  if (allowed !== null && keep) editorAnswers.set(editorKey(a.editor, a.package), allowed);
   log(`Editor: ${a.editor}'s request to ${a.package === ARCHIVES ? 'swap archives' : a.package ? `call ${a.package}` : 'change the game'}: ${why}`);
-  for (const r of a.waiting) r(allowed);
+  for (const w of a.waiting) {
+    clearTimeout(w.timer);
+    w.resolve(allowed);
+  }
+  a.waiting.length = 0;
   showEditorAsk();
+}
+
+// One call waiting on a request: answered by the player, or with null after EDITOR_REPLY_MS while
+// the request stays up.
+function waitOnEditorAsk(a) {
+  return new Promise((resolve) => {
+    const w = { resolve };
+    w.timer = setTimeout(() => {
+      const i = a.waiting.indexOf(w);
+      if (i >= 0) a.waiting.splice(i, 1);
+      resolve(null);
+    }, EDITOR_REPLY_MS);
+    a.waiting.push(w);
+  });
 }
 
 /**
@@ -6305,14 +6329,27 @@ function editorAllowed(editor, label, pkg = null) {
   const key = editorKey(editor, pkg);
   if (editorAnswers.has(key)) return Promise.resolve(editorAnswers.get(key));
   const same = editorAsks.find((a) => editorKey(a.editor, a.package) === key);
-  if (same) return new Promise((resolve) => same.waiting.push(resolve));
-  return new Promise((resolve) => {
-    const a = { aid: nextEditorAid++, editor, label, package: pkg, waiting: [resolve] };
-    a.timer = setTimeout(() => finishEditorAsk(a, null, 'no answer in 5 minutes'), EDITOR_ASK_MS);
-    editorAsks.push(a);
-    log(`Editor: ${editor} asks to ${pkg === ARCHIVES ? 'swap archives' : pkg ? `call ${pkg}'s service` : 'change the game'}${label ? ` (${label})` : ''}`);
-    showEditorAsk();
-  });
+  if (same) return waitOnEditorAsk(same);
+  const a = { aid: nextEditorAid++, editor, label, package: pkg, waiting: [], until: Date.now() + EDITOR_ASK_MS };
+  a.timer = setTimeout(() => finishEditorAsk(a, null, `no answer in ${EDITOR_ASK_MS / 60000} minutes`), EDITOR_ASK_MS);
+  editorAsks.push(a);
+  log(`Editor: ${editor} asks to ${pkg === ARCHIVES ? 'swap archives' : pkg ? `call ${pkg}'s service` : 'change the game'}${label ? ` (${label})` : ''}`);
+  showEditorAsk();
+  return waitOnEditorAsk(a);
+}
+
+/**
+ * What a tool is told when its call was not allowed: [status, body]. A Deny is 403 with answered
+ * true; no answer yet is 408 with answered false, and waiting while the request is still up.
+ */
+function editorRefusal(ok, editor, pkg, denied) {
+  if (ok === false) return [403, { ok: false, answered: true, reason: denied }];
+  const ask = editorAsks.find((a) => editorKey(a.editor, a.package) === editorKey(editor, pkg));
+  const waiting = !!ask;
+  const reason = waiting
+    ? `No answer in the game yet: the request stays in REDnode's Editor request window until ${new Date(ask.until).toLocaleTimeString()}. Call again once the player allows ${editor}`
+    : `No answer in the game: nobody answered ${editor}'s request in the Editor request window. Call again to ask once more`;
+  return [408, { ok: false, answered: false, waiting, reason }];
 }
 
 // POST /editor/service.call (#48): a tool on the player's PC calls a package's service, as another
@@ -6324,16 +6361,29 @@ async function serviceCallFromEditor(editor, pkg, fn, args) {
   const entry = apps.get(pkg);
   if (!entry) return [404, { ok: false, reason: `No package "${pkg}" is installed` }];
   if (!entry.manifest.service) return [404, { ok: false, reason: `${entry.manifest.name} offers no service (its rednode-app.json names no "service" file)` }];
-  const ok = await editorAllowed(editor, '', pkg);
-  if (ok !== true) {
-    const reason = ok === false ? `The player denied ${editor} calls to ${entry.manifest.name} for this session` : `No answer in the game: allow ${editor} in the Editor request window`;
-    return [403, { ok: false, reason }];
+  // A test session the player allowed with "tools may call mods" covers it (0.105.3), unless the
+  // player denied this tool and package themselves.
+  const session = editorAnswers.get(editorKey(editor, pkg)) === false ? null : toolCallSession();
+  const ok = session ? true : await editorAllowed(editor, '', pkg);
+  if (ok !== true) return editorRefusal(ok, editor, pkg, `The player denied ${editor} calls to ${entry.manifest.name} for this session`);
+  if (session) {
+    session.toolCalls++;
+    log(`Test session: ${editor} called ${pkg}.${fn} (tools may call mods in ${session.name}'s session)`);
+    notifyLauncher();
   }
+  const started = Date.now();
+  const note = (ok, detail) => {
+    if (!session) return;
+    toolCalls.push({ at: started, assistant: `editor:${editor}`, kind: 'editor', tool: `${pkg}__${fn}`, pkg, fn, ok, ms: Date.now() - started, detail: `test session${detail ? ` · ${detail}` : ''}`.slice(0, 200) });
+    if (toolCalls.length > 200) toolCalls.shift();
+  };
   try {
     const result = await services.call({ editor, name: `editor:${editor}` }, pkg, fn, args, { timeoutMs: EDITOR_CALL_MS });
+    note(true);
     return [200, { ok: true, result: result === undefined ? null : result }];
   } catch (err) {
     log(`Editor: ${editor}'s call ${pkg}.${fn} failed: ${err.message}`);
+    note(false, err.message);
     return [422, { ok: false, reason: err.message }];
   }
 }
@@ -6350,10 +6400,7 @@ async function swapFromEditor(editor, files, label) {
   }
   if (uiState.mainMenu) return [409, { ok: false, reason: 'Load a save first: REDnode swaps archives only in a loaded game' }];
   const ok = await editorAllowed(editor, label || names.join(', ').slice(0, 80), ARCHIVES);
-  if (ok !== true) {
-    const reason = ok === false ? `The player denied ${editor} archive swaps for this session` : `No answer in the game: allow ${editor} in the Editor request window`;
-    return [403, { ok: false, reason }];
-  }
+  if (ok !== true) return editorRefusal(ok, editor, ARCHIVES, `The player denied ${editor} archive swaps for this session`);
   try {
     const r = await reloadArchives({ editor }, { files });
     const done = r.reloaded.length > 0 && r.failed.length === 0;
@@ -6391,7 +6438,7 @@ const tryLive = {
   async ask(editor, label) {
     const ok = await editorAllowed(editor, label);
     if (ok === true) return null;
-    return ok === false ? `The player denied ${editor} for this session` : 'No answer in the game: allow it in the Editor request window';
+    return editorRefusal(ok, editor, null, `The player denied ${editor} for this session`);
   },
   async apply(editor, ops) {
     const owner = `editor:${editor}`;
@@ -6484,13 +6531,24 @@ const TEST_MAX_MINUTES = 60; // what an assistant may ask for
 const TEST_PLAYER_MAX_MINUTES = 480; // what the player may set in the Test session window
 const TEST_ASK_MS = 2 * 60 * 1000;
 const TEST_DENY_MS = 5 * 60 * 1000;
-const testSessions = new Map(); // token -> { sid, name, client, why, started, ends, calls, timer }
+const testSessions = new Map(); // token -> { sid, name, client, why, started, ends, calls, timer, tools, toolCalls }
 const testAsks = []; // waiting requests, the first one shown
 const testDenied = new Map(); // token -> until (ms): a Deny holds new asks off for 5 minutes
 let nextTestId = 1;
 
 function testSessionView(s) {
-  return { id: s.sid, assistant: s.name, why: s.why, started: s.started, ends: s.ends, leftMs: Math.max(0, s.ends - Date.now()), calls: s.calls };
+  return { id: s.sid, assistant: s.name, why: s.why, started: s.started, ends: s.ends, leftMs: Math.max(0, s.ends - Date.now()), calls: s.calls, tools: s.tools, toolCalls: s.toolCalls };
+}
+
+/**
+ * A running test session the player allowed with "Also let tools on this PC call mods while this
+ * runs" (0.105.3), or null: it lets the editor channel's service calls through with no Editor
+ * request. Only service calls; a tool's Try Live changes and archive swaps keep their own Allow.
+ */
+function toolCallSession() {
+  const now = Date.now();
+  for (const s of testSessions.values()) if (s.tools && s.ends > now) return s;
+  return null;
 }
 
 function testAskView(a) {
@@ -6540,17 +6598,17 @@ function endTestSession(token, why) {
   return true;
 }
 
-function finishTestAsk(a, allowed, why, minutes = a.minutes) {
+function finishTestAsk(a, allowed, why, minutes = a.minutes, tools = false) {
   const i = testAsks.indexOf(a);
   if (i < 0) return;
   testAsks.splice(i, 1);
   clearTimeout(a.timer);
-  log(`Test session: ${a.name}'s request for ${a.minutes} min: ${why}${allowed === true && minutes !== a.minutes ? ` for ${minutes} min, set by the player` : ''}`);
+  log(`Test session: ${a.name}'s request for ${a.minutes} min: ${why}${allowed === true && minutes !== a.minutes ? ` for ${minutes} min, set by the player` : ''}${allowed === true && tools ? ', tools on this PC may call mods' : ''}`);
   let answer;
   if (allowed === true) {
     endTestSession(a.token, 'replaced');
     const started = Date.now();
-    const s = { sid: nextTestId++, name: a.name, client: a.client, why: a.why, started, ends: started + minutes * 60000, calls: 0 };
+    const s = { sid: nextTestId++, name: a.name, client: a.client, why: a.why, started, ends: started + minutes * 60000, calls: 0, tools: tools === true, toolCalls: 0 };
     s.timer = setTimeout(() => endTestSession(a.token, 'its time is up'), minutes * 60000);
     testSessions.set(a.token, s);
     notifyLauncher();
@@ -6558,6 +6616,14 @@ function finishTestAsk(a, allowed, why, minutes = a.minutes) {
     if (minutes !== a.minutes) {
       answer.minutes = minutes;
       answer.note = `You asked for ${a.minutes} min; the player allowed ${minutes} min.`;
+    }
+    if (s.tools) {
+      answer.toolsMayCallMods = true;
+      // Tools' service calls already waiting in the Editor request window go through now, with no
+      // Allow kept past the session.
+      for (const e of [...editorAsks]) {
+        if (e.package && e.package !== ARCHIVES && editorAnswers.get(editorKey(e.editor, e.package)) !== false) finishEditorAsk(e, true, `allowed by ${a.name}'s test session`, false);
+      }
     }
   } else {
     if (allowed === false) testDenied.set(a.token, Date.now() + TEST_DENY_MS);
@@ -6593,7 +6659,7 @@ function askTestSession(ctx, who, minutes, why) {
   });
 }
 
-function answerTestAsk(aid, allow, minutes) {
+function answerTestAsk(aid, allow, minutes, tools = false) {
   const a = testAsks.find((x) => x.aid === aid);
   if (!a) throw new Error('That request is no longer waiting');
   let mins = a.minutes;
@@ -6603,7 +6669,7 @@ function answerTestAsk(aid, allow, minutes) {
     if (!Number.isInteger(n) || n < 1 || n > TEST_PLAYER_MAX_MINUTES) throw new Error(`The length is whole minutes, 1 to ${TEST_PLAYER_MAX_MINUTES}`);
     mins = n;
   }
-  finishTestAsk(a, allow, allow ? 'allowed' : 'denied', mins);
+  finishTestAsk(a, allow, allow ? 'allowed' : 'denied', mins, allow && tools === true);
   return true;
 }
 
@@ -7841,9 +7907,9 @@ ipcMain.handle('rednode:testask:pending', (event) => {
   fromTestAsk(event);
   return testAskView(testAsks[0]);
 });
-ipcMain.handle('rednode:testask:answer', (event, aid, allow, minutes) => {
+ipcMain.handle('rednode:testask:answer', (event, aid, allow, minutes, tools) => {
   fromTestAsk(event);
-  return answerTestAsk(Number(aid), allow === true, minutes);
+  return answerTestAsk(Number(aid), allow === true, minutes, tools === true);
 });
 // The launcher's line for each running test session, with End.
 ipcMain.handle('rednode:tests:list', (event) => {

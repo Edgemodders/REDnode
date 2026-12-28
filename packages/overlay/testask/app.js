@@ -4,6 +4,9 @@
 // request waits and closes it once answered; only this window can answer.
 // The player may change the session's length before Allow (0.101.4): the field starts at what the
 // assistant asked for, and takes 1 to 480 minutes. The window is as tall as its content.
+// The switch under it (0.105.3), off at every request: while the session runs, tools on this PC
+// (the editor channel, such as EDGEdirector in VS Code) may call mods' services with no Editor
+// request. Their Try Live changes and archive swaps still ask.
 
 const $ = (id) => document.getElementById(id);
 let request = null;
@@ -18,6 +21,7 @@ function show(r) {
   $('why').textContent = r.why ? `For: ${r.why}` : '';
   $('why').hidden = !r.why;
   $('length').value = String(r.minutes);
+  $('tools').checked = false;
   $('range').textContent = `(1 to ${r.maxMinutes ?? 480})`;
   setBusy(false);
   fit();
@@ -56,7 +60,7 @@ async function answer(allow) {
   $('error').hidden = true;
   setBusy(true);
   try {
-    await window.rednode.testask.answer(request.aid, allow, minutes);
+    await window.rednode.testask.answer(request.aid, allow, minutes, allow && $('tools').checked);
   } catch (err) {
     setBusy(false);
     showError(String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));

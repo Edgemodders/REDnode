@@ -186,7 +186,7 @@ contextBridge.exposeInMainWorld('rednode', {
   /** REDnode's Test session window only (#57 step 2): the waiting request, and the player's answer. */
   testask: {
     pending: () => ipcRenderer.invoke('rednode:testask:pending'),
-    answer: (aid, allow, minutes) => ipcRenderer.invoke('rednode:testask:answer', aid, allow, minutes),
+    answer: (aid, allow, minutes, tools) => ipcRenderer.invoke('rednode:testask:answer', aid, allow, minutes, tools),
   },
   /** The mod log, for apps built into REDnode. Other apps get an error. New lines arrive as {event: 'mod-log', entries}. */
   logs: {
