@@ -751,6 +751,12 @@ What it decides: a sector's bended road pieces belong in one node, as the game's
 
 **Decided by the owner on 2026-12-29** (through EDGEweb, "Yes to both and with your suggestions"): fix the end-to-end junction gaps in `fill.mjs` now; the street-level ground is later, on the maps roadmap, not next.
 
+### F1: third build, the end-to-end junctions (2026-12-29, built, not in the game)
+
+The fault: at a junction where no road runs through (every road there ends at that point, end to end), `fill.mjs` still cut the others back to the leading road's edge, and the leading road ends there too, so half its width was left open. Now such roads meet at the point with no cut (`endToEnd` in `fill.mjs`); a road meeting the side of a road that runs through still stops at its edge. 27 of the 51 junctions are end to end. The fill now lays 58 runs (54 before: some cut runs had fallen under the 5 m minimum), 6.2 km, 512 pieces and 3,109 collision boxes; the collision mesh and entity, the sector (one bended node, 512 pieces) and `packed/.../hongkong_roads.archive` are rebuilt. A rough check (scratchpad `gapcheck.mjs`, the distance from a run's end to the nearest piece start of another run, which sit 12 m apart): ends over 15 m from another run went from 29 to 8. Heights are unchanged (the street-level ground is later).
+
+How it reaches the game: the Hong Kong player mod takes its streets from `source/archive` (HongKong's `mod.json`), so its next build carries the fix. Until then, staged as `hong-kong-roads-6` (the archive only, no `.xl`, since the Hong Kong mod's own `.xl` adds the block), to go above the Hong Kong mod in EDGEdeck so its sector wins; not added or deployed (the Hong Kong mod's MP13 is under test, and a deploy is the owner's). To look at: run 47's end (-11040, -95) to run 15's start (-11038, -88), and the other end-to-end meetings: the street should run on with no gap.
+
 
 ### F1 test
 
