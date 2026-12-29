@@ -3202,6 +3202,16 @@ EDGEdirector's game app was closed 2.5 s into a `scenes.play` line (2026-12-28, 
 
 **Passed in game on 2026-12-28** (dev PC, REDnode 0.105.3, game 2.51; EDGEweb's script run, at the owner's word; RN54 and EDGEdirector's K11): EDGEdirector's scene "EDGEweb Test Lines", its window closed about 4 s in with Judy's line running. The person not speaking went at once; the speaker stayed until her line ended and was gone about 10 s after the close. The host log: `21:45:06 Keeping 1 of edgedirector's people until their scene ends (the package stopped)`, then `21:45:12 Removed 1 of edgedirector's people after 5.9 s (their scene ended)`. No crash report, the mod's log ends with Stopped, and a new play of the scene speaks again.
 
+### A crash at a load after a person was removed in combat (2026-12-29, open)
+
+EDGEweb's test session on REDnode 0.105.3, game 2.51, 01:42: three `game_load`s of one save went fine; before the fourth, a Maelstrom ganger was spawned 8 m from V, made hostile (`SetAttitudeTowards`, `AIActionHelper.TryStartCombatWithTarget`), fought for about 40 s, then removed with `world_remove` while still in combat (his weapon stayed beside him as its own entity); about 35 s later the load crashed the game in its unload (access violation reading 0x24A38AF3F30; report `Cyberpunk2077-20261229-014206-109828-100652`).
+
+What the dump shows (cdbX64, game exe with export names only): the fault is on a worker thread of the game's own (thread 10, started by the game, no REDnode, Codeware or ArchiveXL frame), reading through a freed pointer while hashing (r12 holds the FNV-1a seed 0x811c9dc5). The game thread is inside the game's own code. REDnode's three threads are all waiting (its pipe, a condition variable, a wait). REDnode's last log lines at that moment are the player's `OnDetach`, `SessionEnd` and `Pins: could not read the camera`, which is the pins' read failing gracefully as the world goes.
+
+Ruled out: the references the assistant still held (V, the ganger, two attitude agents). REDnode keeps them as weak handles (`Ref` in reflect.cpp), so they keep nothing alive past the load; only objects made by `rtti.new` are held strongly.
+
+Likely, unverified: removing a person in the middle of combat (REDnode's remove deletes the spawned entity) leaves combat or AI state, and the weapon he dropped, pointing at him, and the unload's teardown then reads it. The 13:47 crash of the same day read at 0xD1, as #79's did, so it is likely another fault. Next: a repeat on purpose (spawn, fight, remove in combat, load; three times), and a control without the fight; if it repeats, `world.remove` on a person in combat should take them out of combat first, or wait. Until then EDGEweb does not remove a person in combat before a load.
+
 ### A camera of a mod's own: EDGEdirector's Test J (2026-12-28)
 
 Input for the camera call this repo said it would make (#47, 2026-11-27), not built. EDGEdirector's camera spike, run by script by EDGEweb's session in the owner's game (game 2.51, REDnode 0.105.1, Codeware 1.23.0), on EDGEbuilder's route: a bare entity with a `gameCameraComponent`, `Activate(blend, false)`, `world.move`, and V's `GetFPPCameraComponent().Activate(...)` to give the view back. Full answers: EDGEdirector's docs/testing.md, "Test J: The camera spike".
