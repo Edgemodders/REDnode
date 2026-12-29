@@ -25,6 +25,7 @@ How to keep it:
 ### Fixed
 
 - A tool told that nobody answered its request now hears the request window by its title on screen ("A tool asks to swap archives", "...call a mod", "...change the game"), not "the Editor request window".
+- The Editor request window says EDITOR REQUEST in its title bar, beside its title ("A tool asks to ..."), so the name tools and the wiki use is on it.
 
 - **Closing a mod while one of its people is speaking no longer crashes the game** (#79: https://github.com/Edgemodders/REDnode/issues/79): when a mod stops, the people in a scene it started with `scenes.play` stay until the scene's line ends (at most 30 seconds), then go; the mod's other spawns go at once, as before.
 

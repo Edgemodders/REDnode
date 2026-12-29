@@ -14,10 +14,13 @@
   .row { display: flex; align-items: center; gap: 10px; }
   #left { flex: 1; font: 600 13px var(--rn-mono); color: var(--rn-dim); }
   kbd { font: 700 12px var(--rn-mono); padding: 1px 6px; border: 1px solid var(--rn-line); color: var(--rn-fg); }
+  .kind { font: 600 11px var(--rn-mono); letter-spacing: .1em; color: var(--rn-dim); }
 </style>
 </head>
 <body>
   <rn-window title="A tool asks to change the game" no-space>
+    <!-- The window's name in REDnode's words, the tools' messages and the wiki: "the Editor request window" (0.106.1). -->
+    <span class="kind" slot="status">EDITOR REQUEST</span>
     <p><b id="editor">A tool</b><span id="asks"> on this PC asks to change the game while you play.</span></p>
     <p class="label dim" id="label" hidden></p>
     <p id="what">It can change TweakDB records, refresh V's quickhacks and give V items. Its changes are undone when it stops, and the game's own records come back at the next start.</p>
