@@ -473,6 +473,8 @@ REDnode 0.106.0 and REDagent 0.4.8 in the game. About 20 minutes; EDGEweb's sess
 7. **Do:** the assistant tries the launcher's **MCP server** switch. **Should see:** refused, as the player's alone; the switch does not move.
 8. **Do:** a new session with **Run code** too: the assistant types `1 + 1` in the Console and runs it. **Should see:** the Console answers 2.
 9. **Do:** a new session with **REDagent and other assistants** too: the assistant asks REDagent a one-line question in its chat. **Should see:** REDagent answers; its cost shows (well under $2.00).
+10. **Do:** a new session with **Tools on this PC call mods** ticked (RN55's steps 1 to 3, folded in): in VS Code, play a cue from EDGEdirector to its game app (it may ask its own "The game will not match the preview" first: press **Play Anyway**). **Should see:** it plays with no Editor request window, and the launcher's TEST line shows tools: 1 call.
+11. **Do:** end the session, play the cue again, and leave the Editor request window (EDITOR REQUEST in its title bar) unanswered for 5 minutes; then press **Allow** and play again (RN55's step 6). **Should see:** EDGEdirector says nobody answered, not a denial; after the Allow the play goes through with no question.
 
 ### Two gaps in window_input from EDGEweb's sitting (2026-12-28, REDnode 0.105.3)
 
