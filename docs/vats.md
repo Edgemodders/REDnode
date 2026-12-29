@@ -378,6 +378,16 @@ VATS spike 0.6.3 (REDnode 0.65.1), the overlay in passive mode (not F10's hidden
 
 Claude then reads the `[vats-spike]` lines, including the game's `ProjectPoint` answers.
 
+**Steps 7 to 9 by EDGEweb's run, 2026-12-29** (VATS spike 0.7.1, REDnode 0.106.1, game 2.51; VA3 on the dashboard):
+
+| Step | Result |
+|---|---|
+| 7, bullets dismember on | As expected. The stat reads 1. With "Only Left arm can be hit" (the 13 other shapes off for 15 s) and the target made hostile and in combat, two pistol shots took his left arm off; he died of it seconds later. The shapes came back on by themselves |
+| 8, switched off | As expected: the stat reads 0 |
+| 9, V16's cut with reactions | Partly. **Cut left arm** on a calm Maelstrom grunt: the arm comes off, he shouts ("No, no, no, no, NO!"), has `DismemberedArmLeft`, stays alive, turns alerted and walks up to V, but does not attack. **Cut right leg** on another: the leg flies off, he drops, aims his gun at V from the ground, holds the stump and later dies of it. The log says `hostile: false` both times: the reactions come on their own, full hostility does not. `TryStartCombatWithTarget` answered false until `SetAttitudeTowards(AIA_Hostile)` was called on his attitude agent first, then true: likely what V16's hostility step lacks (`TryChangingAttitudeToHostile` alone does not take) |
+
+VA1 (V13's retest and the part's line under the name) cannot run now: `r6/scripts/VATS` is no longer in the game (the folder was restored after 2026-12-20), and it needs a controller's right trigger. A deploy of VATS's scripts with the game closed comes first.
+
 **V14 first run, 2026-11-14** (the owner): **Cut** takes each part off cleanly, but the enemy does not react: the direct request skips the game's hit (no damage, no hit event, no stimulus), so no pain animation, no voice, no combat. What VATS needs instead (V14b):
 
 | Way | How | What it brings |
