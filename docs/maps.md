@@ -749,6 +749,8 @@ By EDGEweb's run in the owner's test session, REDnode 0.105.3, game 2.51, in day
 
 What it decides: a sector's bended road pieces belong in one node, as the game's own sectors hold them. Left: the end-to-end junction gaps (a fix in `fill.mjs`: stop a run at the other road's real edge, or join it when they meet end to end), and the heights, which need the street-level ground; whether to build that next is the owner's decision.
 
+**Decided by the owner on 2026-12-29** (through EDGEweb, "Yes to both and with your suggestions"): fix the end-to-end junction gaps in `fill.mjs` now; the street-level ground is later, on the maps roadmap, not next.
+
 
 ### F1 test
 
