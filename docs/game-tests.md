@@ -420,11 +420,11 @@ Code: `toolCallSession`, `editorRefusal`, `waitOnEditorAsk` and the changes in `
 
 ### A test session that lets tools call mods: test
 
-REDnode 0.105.3 in the game, with EDGEdirector in VS Code and its game app installed. About 10 minutes; Claude drives through MCP.
+REDnode 0.105.3 in the game, with EDGEdirector 0.0.81 or later in VS Code (main d3888f8, which reads the 408 as nobody answered; 0.0.80 calls it a failure) and its game app installed. About 10 minutes; Claude drives through MCP.
 
 1. **Do:** with the game loaded, tell Claude to ask for a test session. **Should see:** the Test session window, with the switch "Also let tools on this PC call mods while this runs" set to OFF under the length.
 2. **Look:** does the window show the switch and its note in full, with nothing cut off?
 3. **Do:** press F10, turn the switch ON, then press **Allow**. **Should see:** the window closes; the launcher's TEST line shows "tools: 0 calls".
 4. **Do:** in VS Code, play a cue from EDGEdirector to its game app. **Should see:** it plays with no Editor request window; the TEST line shows "tools: 1 call".
 5. **Do:** tell Claude to end the session, then play a cue from EDGEdirector again. **Should see:** the Editor request window asks again (the session kept no Allow).
-6. **Do:** leave that request unanswered for 5 minutes, then press **Allow**, then play the cue again. **Should see:** EDGEdirector reports that nobody answered (not a denial); after the Allow the next play goes through with no question.
+6. **Do:** leave that request unanswered for 5 minutes, then press **Allow**, then play the cue again. **Should see:** VS Code says "Nobody answered REDnode's request window in the game" (not a denial); after the Allow the next play goes through with no question.
