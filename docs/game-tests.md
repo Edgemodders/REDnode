@@ -388,6 +388,7 @@ The owner allowed EDGEweb a 60 minute session at 21:09. Worked as described: `te
 | `window_controls` through `test_call` (0.101.5's first night) | `test_call` runs only the tools that ask first, and a client whose tool list was read before the build cannot see a new read-only tool until `/mcp` reconnects. Running read-only tools by name through `test_call` too would let a session use a new one the night it ships |
 | Move a window by a tool | A `window_input` drag on an `rn-window`'s title bar answered "dragged" but the window stayed put: the plugin moves a window from its own title-bar drag, not from page events, and a point outside the window is refused. A move by a tool (window id and a place) would be simpler |
 | Stop an app's service process | `apps` open starts a page app's service (Mod Editor, UI Workbench, Save Manager went from stopped to running) and `apps` has no stop. Whether they stop by themselves after a close is to check |
+| Show World pins for a picture (2026-12-28, EDGEweb's wiki pictures on 0.105.3) | The Pins window's **Hide all** was on, and a test session cannot press it: `window_input` refuses REDnode's own windows. A tool that sets Hide all (or shows pins for the session) would let pictures of pins be taken without the owner |
 
 
 ### A tool's call to a mod during a test session (a wish, 2026-12-28)
