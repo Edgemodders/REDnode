@@ -6457,9 +6457,11 @@ function editorRefusal(ok, editor, pkg, denied) {
   if (ok === false) return [403, { ok: false, answered: true, reason: denied }];
   const ask = editorAsks.find((a) => editorKey(a.editor, a.package) === editorKey(editor, pkg));
   const waiting = !!ask;
+  // The window's title on screen, by what the request is for (editorask/app.js).
+  const title = pkg === ARCHIVES ? 'A tool asks to swap archives' : pkg ? 'A tool asks to call a mod' : 'A tool asks to change the game';
   const reason = waiting
-    ? `No answer in the game yet: the request stays in REDnode's Editor request window until ${new Date(ask.until).toLocaleTimeString()}. Call again once the player allows ${editor}`
-    : `No answer in the game: nobody answered ${editor}'s request in the Editor request window. Call again to ask once more`;
+    ? `No answer in the game yet: the request stays in REDnode's window "${title}" until ${new Date(ask.until).toLocaleTimeString()}. Call again once the player allows ${editor}`
+    : `No answer in the game: nobody answered ${editor}'s request in REDnode's window "${title}". Call again to ask once more`;
   return [408, { ok: false, answered: false, waiting, reason }];
 }
 
