@@ -25,6 +25,9 @@ How to keep it:
 
 ### Fixed
 
+- `world.speak` says plainly when REDnode's speaking slots are not installed in the game (their archive or `.xl` missing from `archive\pc\mod`), where it swapped and then timed out waiting for a scene phase.
+- `sound_trace` reads at most 45 seconds: an MCP call that takes about a minute times out.
+
 - The Test session window fits on screen with its six boxes (two columns, a wider window, its Allow and Deny always in view) and can be dragged by its title bar; on a 4K screen its bottom, with the buttons, fell below the screen.
 
 - `game_input` waits out a wait at the end of a play before it answers.

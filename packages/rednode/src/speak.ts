@@ -17,6 +17,7 @@ import * as path from "node:path";
 import { archives } from "./archives.js";
 import { kernel, pkg, type KernelBridge } from "./pkg.js";
 import { scenes } from "./scenes.js";
+import { transport } from "./transport.js";
 import { personTagOf, type EntityId } from "./world.js";
 
 /** A line for {@link speakLine}: made files on disk, as REDcode's `makeLine` writes them. */
@@ -440,6 +441,11 @@ export async function speakLine(person: EntityId | string, line: SpeakLine, opti
   if (!tag) throw new Error("world.speak: this person has no tag a scene can find them by: spawn them with world.spawn from this package, or pass tag");
   if (!(line.seconds > 0)) throw new Error("world.speak: give the line's length in seconds");
   for (const f of [line.set, line.wem, line.wemMale].filter(Boolean) as string[]) if (!fs.existsSync(f)) throw new Error(`world.speak: no file at ${f}`);
+  // The slots' phase reaches the game only through its .xl: without it no slot can answer (EDGEweb, 2026-12-29).
+  const have = (await transport().call("archives.installed", { names: [`${MOD}.archive`, `${MOD}.archive.xl`] }).catch(() => null)) as Record<string, boolean> | null;
+  if (have && (!have[`${MOD}.archive.xl`] || !have[`${MOD}.archive`])) {
+    throw new Error(`world.speak: REDnode's speaking slots are not installed in the game (${!have[`${MOD}.archive.xl`] ? `${MOD}.archive.xl` : `${MOD}.archive`} is missing from archive\\pc\\mod): run world.speakSetup() again, then restart the game`);
+  }
   const n = options.slot ?? pickSlot(state.slots);
   if (n < 1 || n > state.slots) throw new Error(`world.speak: slot ${n} is not set up (1 to ${state.slots})`);
   if (playing.has(n)) throw new Error(`world.speak: slot ${n} is still playing`);

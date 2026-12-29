@@ -328,7 +328,7 @@ function createMcp(host) {
             'a voice line, a footstep, a weapon. Each one proves the game started that sound on a game object, not that it was heard (a lost audio device still posts), ' +
             'and a Wwise game object is not an entity id. Names and ids only: no sound is recorded. Start what should make the sound first (a scene, a play), or call this and then act within the window.',
           inputSchema: {
-            seconds: z.number().min(1).max(60).optional().describe('How long to read, 1 to 60 seconds (10 by default)'),
+            seconds: z.number().min(1).max(45).optional().describe('How long to read, 1 to 45 seconds (10 by default; an MCP call that takes about a minute times out)'),
             match: z.string().max(80).optional().describe('Only events whose name (or #id) contains this, such as "judy" or "vo_"'),
           },
           annotations: READ,

@@ -3160,6 +3160,13 @@ async function packageCallNow(id, method, params) {
     return true;
   }
   if (method === 'archives.reload') return reloadArchives({ id }, params);
+  // Which of the named files are in the game's archive/pc/mod (world.speak's check, 0.106.3): a
+  // name only, no path, no reading of what is inside.
+  if (method === 'archives.installed') {
+    const names = Array.isArray(params?.names) ? params.names.map(String).filter((n) => /^[^\\/:*?"<>|]+$/.test(n)).slice(0, 20) : [];
+    const dir = GAME_DIR ? path.join(GAME_DIR, 'archive', 'pc', 'mod') : null;
+    return Object.fromEntries(names.map((n) => [n, !!dir && fs.existsSync(path.join(dir, n))]));
+  }
   // #79: the people in a package's running scenes.play scene, kept past its stop until the scene ends.
   if (method === 'scene.track') return trackScene(id, params);
   if (method === 'scene.untrack') return untrackScene(id, params?.fact);
@@ -4979,13 +4986,14 @@ function checkTracers() {
 }
 
 /**
- * sound_trace (MCP, read only): the sound events the game posts to Wwise for `seconds` (1 to 60),
+ * sound_trace (MCP, read only): the sound events the game posts to Wwise for `seconds` (1 to 45; a
+ * client gives up on a call near a minute, EDGEweb found 60 s timed out),
  * with their names where REDbridge's list has them. A post shows the game started a sound on a
  * game object; it does not show that it was heard (a lost audio device still posts).
  */
 async function soundTraceForAgent(who, { seconds = 10, match } = {}) {
   if (!connected) throw new Error('Not connected to the game');
-  const ms = Math.min(60, Math.max(1, Number(seconds) || 10)) * 1000;
+  const ms = Math.min(45, Math.max(1, Number(seconds) || 10)) * 1000;
   const want = typeof match === 'string' && match.trim() ? match.trim().toLowerCase() : null;
   const posts = [];
   let dropped = 0;
