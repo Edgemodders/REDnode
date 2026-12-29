@@ -3200,6 +3200,8 @@ EDGEdirector's game app was closed 2.5 s into a `scenes.play` line (2026-12-28, 
 
 **Test, REDnode 0.105.2, EDGEdirector's game app:** with two people speaking a line, close the app's window about 2 s into the line. The game goes on; the speakers finish the line and then vanish; the host log says it kept them until the scene ended.
 
+**Passed in game on 2026-12-28** (dev PC, REDnode 0.105.3, game 2.51; EDGEweb's script run, at the owner's word; RN54 and EDGEdirector's K11): EDGEdirector's scene "EDGEweb Test Lines", its window closed about 4 s in with Judy's line running. The person not speaking went at once; the speaker stayed until her line ended and was gone about 10 s after the close. The host log: `21:45:06 Keeping 1 of edgedirector's people until their scene ends (the package stopped)`, then `21:45:12 Removed 1 of edgedirector's people after 5.9 s (their scene ended)`. No crash report, the mod's log ends with Stopped, and a new play of the scene speaks again.
+
 ### A camera of a mod's own: EDGEdirector's Test J (2026-12-28)
 
 Input for the camera call this repo said it would make (#47, 2026-11-27), not built. EDGEdirector's camera spike, run by script by EDGEweb's session in the owner's game (game 2.51, REDnode 0.105.1, Codeware 1.23.0), on EDGEbuilder's route: a bare entity with a `gameCameraComponent`, `Activate(blend, false)`, `world.move`, and V's `GetFPPCameraComponent().Activate(...)` to give the view back. Full answers: EDGEdirector's docs/testing.md, "Test J: The camera spike".
