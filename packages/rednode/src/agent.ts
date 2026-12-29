@@ -243,4 +243,51 @@ export const agent = {
     send({ op: "serve" });
     return stop;
   },
+
+  /**
+   * For the assistant package only (its manifest says `"provides": ["agent"]`):
+   * the test session the player allowed with the "REDagent and other assistants"
+   * box, or null when none runs (REDnode 0.106.0, experimental). While it runs an
+   * assistant on the player's PC may type in the assistant's window, and the
+   * assistant should take no new question once `spentUSD` reaches `capUSD`. REDnode
+   * keeps the count (so a restart of the assistant does not reset it): report each
+   * answer's cost with `agent.testSessionSpent`. Mods' `agent.ask` answers are
+   * counted by REDnode itself.
+   *
+   * @example
+   * ```ts
+   * const session = await agent.testSession();
+   * if (session && session.spentUSD >= session.capUSD) throw new Error("The test session's limit is reached.");
+   * // ... after an answer:
+   * await agent.testSessionSpent(cost);
+   * ```
+   */
+  async testSession(): Promise<AgentTestSession | null> {
+    const r = (await transport().call("testsession.state", {})) as AgentTestSession | null;
+    return r ?? null;
+  },
+
+  /**
+   * For the assistant package only: adds what one of its own answers cost to the
+   * running test session's count (REDnode 0.106.0, experimental). Answers the
+   * session as `agent.testSession` does, or null with none running.
+   */
+  async testSessionSpent(usd: number): Promise<AgentTestSession | null> {
+    const r = (await transport().call("testsession.spent", { usd })) as AgentTestSession | null;
+    return r ?? null;
+  },
 };
+
+/** A running test session that lets assistants use the assistant package (agent.testSession). */
+export interface AgentTestSession {
+  /** Which assistant runs it, as it names itself (such as "claude-code"). */
+  assistant: string;
+  /** When the session started, ms since 1970: spending counts from here. */
+  since: number;
+  /** When it ends, ms since 1970. */
+  ends: number;
+  /** The most the session may spend on the player's key, in US dollars. */
+  capUSD: number;
+  /** What the session has spent so far on the player's key, in US dollars, as REDnode counted it. */
+  spentUSD: number;
+}

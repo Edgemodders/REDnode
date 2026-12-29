@@ -12,9 +12,13 @@
 // move the game's cursor, change the overlay's mode or need the game in front.
 //
 // Never clicked or typed into: REDnode's own question windows (Test session, Connect, Key
-// request, Editor request), the Key binding window, the Tools Manager, and any control in a page
-// marked data-rn-guard (the Allowed switches of the Mod Manager and the launcher, the launcher's
-// MCP server setting with Copy setup and Revoke, Developer mode with its folders, and Keys).
+// request, Editor request). A control in a page may carry data-rn-guard="<box>": the test session
+// box it needs (0.106.0): look, mods, code, saves or agent; "player" (or no value) is the player's
+// alone in any session (the MCP server and sign-ins, Keys). The innermost guard over a control
+// counts, so a box's area may hold a control that needs a stronger one, or one marked "look".
+// Outside a test session no box is given, so every guarded control is refused. The check runs
+// twice: here, before each event is sent, and in the page itself (preload.js) as each event
+// arrives, so a page that changed between the two still refuses it.
 // A test session must never let an assistant allow itself more.
 
 'use strict';
@@ -33,14 +37,28 @@ const rnAll = () => {
   return out;
 };
 const rnUp = (el) => el.parentElement || (el.parentNode && el.parentNode.host) || null;
-const rnGuardedUp = (el) => { for (let e = el; e; e = rnUp(e)) if (e.hasAttribute && e.hasAttribute('data-rn-guard')) return true; return false; };
-// Guarded too: a label (or anything inside one) whose control is guarded, since a click on it
-// changes that control.
-const rnGuarded = (el) => {
-  if (rnGuardedUp(el)) return true;
-  for (let e = el; e; e = rnUp(e)) if (e.tagName === 'LABEL' && e.control && rnGuardedUp(e.control)) return true;
-  return false;
+// The box the innermost data-rn-guard over an element names ("" is "player"), or null. kind
+// "dblclick" or "key" first reads data-rn-guard-dblclick or data-rn-guard-key at each element.
+const rnNeedUp = (el, kind) => {
+  const k = kind ? 'data-rn-guard-' + kind : null;
+  for (let e = el; e; e = rnUp(e)) {
+    if (!e.hasAttribute) continue;
+    if (k && e.hasAttribute(k)) return e.getAttribute(k) || 'player';
+    if (e.hasAttribute('data-rn-guard')) return e.getAttribute('data-rn-guard') || 'player';
+  }
+  return null;
 };
+// A label (or anything inside one) whose control is guarded needs that control's box too, since
+// a click on it changes that control: both boxes, joined with "+" (refusal() checks each).
+const rnNeed = (el, kind) => {
+  const needs = new Set();
+  const own = rnNeedUp(el, kind);
+  if (own) needs.add(own);
+  for (let e = el; e; e = rnUp(e)) if (e.tagName === 'LABEL' && e.control) { const c = rnNeedUp(e.control); if (c) needs.add(c); }
+  if (needs.size > 1) needs.delete('look');
+  return needs.size ? [...needs].join('+') : null;
+};
+
 const rnAt = (x, y) => {
   let el = document.elementFromPoint(x, y);
   while (el && el.shadowRoot) { const inner = el.shadowRoot.elementFromPoint(x, y); if (!inner || inner === el) break; el = inner; }
@@ -59,7 +77,7 @@ const RN_ROLE = /^(button|tab|option|checkbox|switch|menuitem|menuitemcheckbox|m
 const rnText = (el) => {
   if (el.tagName === 'SELECT') return String(el.selectedOptions[0]?.text ?? '').replace(/\\s+/g, ' ').trim().slice(0, 120);
   // A password, or a field only the player may change: its value is never read back.
-  if (el.matches('input,textarea') && (el.type === 'password' || rnGuarded(el))) return el.value ? '(hidden, ' + el.value.length + ' characters)' : (el.placeholder || '');
+  if (el.matches('input,textarea') && (el.type === 'password' || String(rnNeed(el) ?? '').split('+').includes('player'))) return el.value ? '(hidden, ' + el.value.length + ' characters)' : (el.placeholder || '');
   const t = el.getAttribute('aria-label') || (el.matches('input,textarea') ? (el.value || el.placeholder || '') : '') ||
     el.getAttribute('label') || (el.innerText || el.textContent || '') || el.getAttribute('title') || '';
   return String(t).replace(/\\s+/g, ' ').trim().slice(0, 120);
@@ -94,7 +112,10 @@ const rnDescribe = (el, r) => {
   if (el.tagName === 'RN-TOGGLE' || (el.tagName === 'INPUT' && /^(checkbox|radio)$/.test(el.type))) d.checked = !!el.checked;
   else if (/^(switch|checkbox)$/.test(role || '')) d.checked = el.getAttribute('aria-checked') === 'true';
   if (el.tagName === 'SELECT') d.value = el.value;
-  if (rnGuarded(el)) d.guarded = true;
+  const need = rnNeed(el);
+  if (need && need !== 'look') d.guarded = need;
+  const drop = rnNeedUp(el, 'drop');
+  if (drop && drop !== need) d.drop = drop;
   return d;
 };
 const rnFind = (t) => {
@@ -119,9 +140,10 @@ const rnFind = (t) => {
 `;
 
 // A target in the page: its point, what is there, and whether it is guarded.
-function resolveScript(target) {
+function resolveScript(target, kind = null) {
   return `(() => {${PAGE_HELPERS}
   const t = ${JSON.stringify(target)};
+  const kind = ${JSON.stringify(kind)};
   let x, y, count = 1, el;
   if (t.x !== undefined) {
     x = t.x; y = t.y;
@@ -136,15 +158,15 @@ function resolveScript(target) {
   el = rnAt(x, y);
   if (!el) return { x, y, count, at: null };
   const r = el.getBoundingClientRect();
-  return { x, y, count, at: rnDescribe(el, r), guarded: rnGuarded(el) };
+  return { x, y, count, at: rnDescribe(el, r), need: rnNeed(el, kind) };
 })()`;
 }
 
 const FOCUS_SCRIPT = `(() => {${PAGE_HELPERS}
   let el = document.activeElement;
   while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
-  if (!el || el === document.body) return { none: true };
-  return { at: rnDescribe(el, el.getBoundingClientRect()), guarded: rnGuarded(el) };
+  if (!el || el === document.body) return { none: true, need: rnNeed(document.body, 'key') };
+  return { at: rnDescribe(el, el.getBoundingClientRect()), need: rnNeed(el, 'key') };
 })()`;
 
 const CONTROLS_SCRIPT = `(() => {${PAGE_HELPERS}
@@ -188,35 +210,58 @@ function isClipboardKey(s) {
   return false;
 }
 
+// What each box covers, for the words of a refusal.
+const BOX_WORDS = {
+  look: 'Look round REDnode',
+  mods: 'Change mods and settings',
+  code: 'Run code',
+  saves: 'Saves',
+  agent: 'REDagent and other assistants',
+};
+/** Why a control (or a window) that needs `need` ("mods", or "mods+code") is refused with `boxes`, or null when allowed. */
+function refusal(need, boxes) {
+  if (!need) return null;
+  for (const n of String(need).split('+')) {
+    if (n === 'player' || !BOX_WORDS[n]) return "only the player may change it, in any test session (the MCP server, an assistant's sign-in, a key, or what decides an assistant's own reach)";
+    if (!boxes.has(n)) return `it needs the test session's "${BOX_WORDS[n]}" box, which the player did not tick${boxes.size ? '' : ' (no test session runs for you: test_session_start asks for one)'}`;
+  }
+  return null;
+}
+
 /**
  * Makes window_input and window_controls for the host.
- * deps: { windowOfApp(id), log(text), policy(w) -> { deny?, noKeys? } }
+ * deps: { windowOfApp(id), log(text), policy(w, boxes) -> { deny?, need? }, guard(w, boxes, on) -> Promise<boolean> }
+ * boxes: the test session's boxes for the caller (a Set; empty with no session).
  */
 function createWindowInput(deps) {
   const { windowOfApp, log } = deps;
   const policy = deps.policy ?? (() => ({}));
 
-  function windowFor(id) {
+  function windowFor(id, boxes) {
     const w = windowOfApp(String(id ?? ''));
     if (!w || w.win.isDestroyed()) throw new Error(`No open window "${id}". apps and window_places list them.`);
-    if (w.app.prompt || w.app.manifest.id === 'keybind') throw new Error(`"${id}" is one of REDnode's own question windows: only the player answers it.`);
-    // The Tools Manager turns tools on and off for assistants and mods: only the player uses it.
-    if (w.app.manifest.id === 'toolsmanager') throw new Error('The Tools Manager is for the player only: it decides which tools assistants have.');
-    const p = policy(w) ?? {};
+    if (w.app.prompt) throw new Error(`"${id}" is one of REDnode's own question windows: only the player answers it.`);
+    const p = policy(w, boxes) ?? {};
     if (p.deny) throw new Error(p.deny);
-    w.inputNoKeys = p.noKeys ?? null;
+    const why = refusal(p.need, boxes);
+    if (why) throw new Error(`"${p.name ?? id}": ${why}.`);
     return w;
   }
 
-  async function controls(id) {
-    const w = windowFor(id);
+  async function controls(id, boxesNow = new Set()) {
+    const boxes = typeof boxesNow === 'function' ? boxesNow() : boxesNow;
+    const w = windowFor(id, boxes);
     return w.win.webContents.executeJavaScript(CONTROLS_SCRIPT, true);
   }
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function input(who, id, steps) {
-    const w = windowFor(id);
+  // boxes: a Set, or a function answering the caller's boxes now (read again before each step, so
+  // a session that ends during a call ends its reach at the next step).
+  async function input(who, id, steps, boxesNow = new Set()) {
+    const getBoxes = typeof boxesNow === 'function' ? boxesNow : () => boxesNow;
+    let boxes = getBoxes();
+    const w = windowFor(id, boxes);
     const wc = w.win.webContents;
     if (!Array.isArray(steps) || !steps.length) throw new Error('steps: at least one');
     if (steps.length > MAX_STEPS) throw new Error(`steps: at most ${MAX_STEPS}`);
@@ -238,29 +283,47 @@ function createWindowInput(deps) {
         if (text.length > MAX_TEXT) throw new Error(`step ${i + 1}: at most ${MAX_TEXT} characters to type`);
         if (/[\u0000-\u001f\u007f]/.test(text)) throw new Error(`step ${i + 1}: type takes printable text: use { key: "Enter" } or { key: "Tab" } for those keys`);
       }
-      if ((s.type !== undefined || s.key !== undefined) && w.inputNoKeys) throw new Error(`step ${i + 1}: ${w.inputNoKeys}`);
       if (s.key !== undefined && isClipboardKey(s)) throw new Error(`step ${i + 1}: clipboard keys (copy, cut, paste) are not sent: the clipboard is the player's`);
     }
     if (waited > MAX_TOTAL_MS) throw new Error(`The waits add up to more than ${MAX_TOTAL_MS / 1000} s`);
 
     const name = who?.name ?? 'an assistant';
     const results = [];
-    // While it runs (and a moment after), the window's title-bar Debug and Edit are refused (main.js).
+    // One call at a time per window: the page's guard holds one set of boxes.
+    if (w.assistBusy) throw new Error(`Another window_input runs in "${id}": wait for its answer`);
+    w.assistBusy = true;
+    // While it runs (and a moment after), the window's title-bar Debug and Edit are refused, and the
+    // host refuses changes the call's boxes do not cover (main.js reads assistInput and assistBoxes).
     w.assistInput = (w.assistInput || 0) + 1;
+    w.assistBoxes = boxes;
+    // The page's own guard (preload.js) checks every event as it arrives, for the same boxes.
+    let guarded = false;
+    let guardAt = 0;
+    const guardOn = async () => {
+      guarded = deps.guard ? await deps.guard(w, boxes, true) : true;
+      if (!guarded) throw new Error('The window did not take its input guard: nothing more was sent. Try again in a moment');
+      guardAt = Date.now();
+    };
     try {
+      await guardOn();
       return await run();
     } finally {
+      w.assistBusy = false;
+      // A moment after the last event, so that events still on their way are checked too.
       setTimeout(() => {
         w.assistInput = Math.max(0, (w.assistInput || 1) - 1);
+        if (!w.assistInput) w.assistBoxes = null;
+        if (guarded && deps.guard && !w.assistInput) deps.guard(w, boxes, false).catch(() => {});
       }, 500);
     }
     async function run() {
     // guard: refuse a target only the player may change (clicks and drags; a hover or the wheel changes nothing).
-    const resolve = async (target, i, guard = true) => {
+    const resolve = async (target, i, guard = true, kind = null) => {
       if (!target || typeof target !== 'object') throw new Error(`step ${i + 1}: no target (a point { x, y }, { text } or { selector })`);
-      const r = await wc.executeJavaScript(resolveScript(target), true);
+      const r = await wc.executeJavaScript(resolveScript(target, kind), true);
       if (r.error) throw new Error(`step ${i + 1}: ${r.error}`);
-      if (guard && r.guarded) throw new Error(`step ${i + 1}: ${r.at?.text ? `"${r.at.text}"` : 'that control'} is one only the player may change (a permission, the MCP server, an assistant's sign-in or a key)`);
+      const why = guard ? refusal(r.need, boxes) : null;
+      if (why) throw new Error(`step ${i + 1}: ${r.at?.text ? `"${r.at.text}"` : 'that control'} is refused: ${why}`);
       return r;
     };
     const mods = (s) => [s.ctrl && 'control', s.shift && 'shift', s.alt && 'alt'].filter(Boolean);
@@ -271,12 +334,21 @@ function createWindowInput(deps) {
 
     for (const [i, s] of steps.entries()) {
       if (w.win.isDestroyed()) throw new Error(`step ${i + 1}: the window closed`);
+      // The session may have ended, or changed, since the last step.
+      const nowBoxes = getBoxes();
+      if (nowBoxes.size !== boxes.size || [...nowBoxes].some((b) => !boxes.has(b))) {
+        boxes = nowBoxes;
+        w.assistBoxes = boxes;
+        windowFor(id, boxes);
+        await guardOn();
+      }
+      if (Date.now() - guardAt > 45000) await guardOn();
       if (s.wait !== undefined) {
         await sleep(Number(s.wait));
         results.push({ step: i + 1, waited: Number(s.wait) });
       } else if (s.click || s.hover || s.scroll) {
         const target = s.click ?? s.hover ?? s.scroll;
-        const r = await resolve(target, i, !!s.click);
+        const r = await resolve(target, i, !!s.click, s.click && s.double ? 'dblclick' : null);
         const m = mods(s);
         send({ type: 'mouseMove', x: r.x, y: r.y, modifiers: m });
         if (s.click) {
@@ -285,8 +357,9 @@ function createWindowInput(deps) {
           for (let n = 1; n <= times; n++) {
             // The first click may have moved things: check the point again before the second.
             if (n > 1) {
-              const again = await wc.executeJavaScript(resolveScript({ x: r.x, y: r.y }), true);
-              if (again.guarded) throw new Error(`step ${i + 1}: after the first click, the point is on a control only the player may change`);
+              const again = await wc.executeJavaScript(resolveScript({ x: r.x, y: r.y }, 'dblclick'), true);
+              const why = refusal(again.need, boxes);
+              if (why) throw new Error(`step ${i + 1}: after the first click, the point is on a control that is refused: ${why}`);
             }
             send({ type: 'mouseDown', x: r.x, y: r.y, button, clickCount: n, modifiers: [...m, `${button}ButtonDown`] });
             send({ type: 'mouseUp', x: r.x, y: r.y, button, clickCount: n, modifiers: m });
@@ -301,7 +374,7 @@ function createWindowInput(deps) {
         }
       } else if (s.drag) {
         const from = await resolve(s.drag.from, i);
-        const to = await resolve(s.drag.to, i, false);
+        const to = await resolve(s.drag.to, i, true, 'drop');
         const m = mods(s);
         const n = Math.max(2, Math.min(60, Number(s.drag.steps) || 12));
         send({ type: 'mouseMove', x: from.x, y: from.y, modifiers: m });
@@ -317,7 +390,8 @@ function createWindowInput(deps) {
       } else if (s.type !== undefined || s.key !== undefined) {
         // Keys go to the focused element: never a guarded one (a key field, say).
         const f = await wc.executeJavaScript(FOCUS_SCRIPT, true);
-        if (f.guarded) throw new Error(`step ${i + 1}: the focused field is one only the player may change`);
+        const why = refusal(f.need, boxes);
+        if (why) throw new Error(`step ${i + 1}: the focused field is refused: ${why}`);
         w.win.focusOnWebView();
         if (s.type !== undefined) {
           for (const ch of String(s.type)) send({ type: 'char', keyCode: ch });
@@ -341,7 +415,7 @@ function createWindowInput(deps) {
       if (Date.now() - started > MAX_TOTAL_MS + 5000) throw new Error(`step ${i + 1}: the steps took over a minute`);
       await sleep(30); // let the page react before the next step reads it
     }
-    log(`Window input: ${name} sent ${steps.length} step${steps.length === 1 ? '' : 's'} to ${id}`);
+    log(`Window input: ${name} sent ${steps.length} step${steps.length === 1 ? '' : 's'} to ${id}${boxes.size ? ` (test session boxes: ${[...boxes].join(', ')})` : ''}`);
     return { window: id, steps: results, ms: Date.now() - started };
     }
   }
@@ -349,4 +423,4 @@ function createWindowInput(deps) {
   return { input, controls };
 }
 
-module.exports = { createWindowInput, keyCodeOf };
+module.exports = { createWindowInput, keyCodeOf, refusal, BOX_WORDS };

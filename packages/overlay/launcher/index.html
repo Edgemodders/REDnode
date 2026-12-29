@@ -136,20 +136,21 @@
         <div class="spaces">
           <span class="label">Space</span>
           <span class="now" id="space-now">Main</span>
-          <rn-button id="space-new" variant="ghost">New</rn-button>
-          <rn-button id="space-rename" variant="ghost">Rename</rn-button>
-          <rn-button id="space-delete" variant="ghost">Delete</rn-button>
+          <!-- data-rn-guard: the test session box an assistant needs for a control (0.106.0; window-input.js) -->
+          <rn-button id="space-new" variant="ghost" data-rn-guard="mods">New</rn-button>
+          <rn-button id="space-rename" variant="ghost" data-rn-guard="mods">Rename</rn-button>
+          <rn-button id="space-delete" variant="ghost" data-rn-guard="mods">Delete</rn-button>
         </div>
-        <div class="space-edit" id="space-edit" hidden>
+        <div class="space-edit" id="space-edit" hidden data-rn-guard="mods">
           <rn-input id="space-input" placeholder="Space name, then Enter"></rn-input>
           <rn-button id="space-cancel" variant="ghost">Cancel</rn-button>
         </div>
         <div class="space-error" id="space-error" hidden></div>
         <div class="themes">
           <span class="label">Theme</span>
-          <rn-button data-theme="rednode" variant="ghost">REDnode</rn-button>
-          <rn-button data-theme="hud" variant="ghost">HUD red</rn-button>
-          <rn-button data-theme="edge" variant="ghost">EDGE</rn-button>
+          <rn-button data-theme="rednode" variant="ghost" data-rn-guard="mods">REDnode</rn-button>
+          <rn-button data-theme="hud" variant="ghost" data-rn-guard="mods">HUD red</rn-button>
+          <rn-button data-theme="edge" variant="ghost" data-rn-guard="mods">EDGE</rn-button>
           <rn-button id="gear" variant="ghost" title="Settings" aria-label="Settings" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M13.16 6.42 L15.11 6.87 L15.11 9.13 L13.16 9.58 L12.77 10.54 L13.82 12.23 L12.23 13.82 L10.54 12.77 L9.58 13.16 L9.13 15.11 L6.87 15.11 L6.42 13.16 L5.46 12.77 L3.77 13.82 L2.18 12.23 L3.23 10.54 L2.84 9.58 L0.89 9.13 L0.89 6.87 L2.84 6.42 L3.23 5.46 L2.18 3.77 L3.77 2.18 L5.46 3.23 L6.42 2.84 L6.87 0.89 L9.13 0.89 L9.58 2.84 L10.54 3.23 L12.23 2.18 L13.82 3.77 L12.77 5.46Z"/><circle cx="8" cy="8" r="2.3"/></svg></rn-button>
         </div>
         <div class="version" id="version"></div>
@@ -157,8 +158,8 @@
     </rn-window>
     <div class="drawers">
     <rn-window id="drawer" title="Settings" drawer closable hidden>
-      <div id="settings-view">
-      <div class="setting" data-rn-guard>
+      <div id="settings-view" data-rn-guard="mods">
+      <div class="setting" data-rn-guard="player">
         <div class="head">Keys <rn-button id="keys-open" variant="ghost">Open</rn-button></div>
         <div class="what">Your AI service keys, shared with every EDGE tool.</div>
       </div>
@@ -170,7 +171,7 @@
         <rn-toggle id="hot" label="Hot reload"></rn-toggle>
         <div class="what">Restarts a mod or reloads an app on a change.</div>
       </div>
-      <div class="setting" data-rn-guard>
+      <div class="setting" data-rn-guard="player">
         <rn-toggle id="mcp" label="MCP server"></rn-toggle>
         <div class="what">For AI agents on this PC, such as Claude Code. An agent asks to connect, and you allow it in the game.</div>
         <div class="what warn" id="mcp-waiting" hidden></div>
@@ -180,7 +181,7 @@
           <div id="mcp-client-list"></div>
         </div>
       </div>
-      <div class="setting" data-rn-guard>
+      <div class="setting" data-rn-guard="code">
         <rn-toggle id="dev" label="Developer mode"></rn-toggle>
         <div class="what">A debug button on every window's title bar.</div>
         <div class="devdirs" id="devdirs" hidden>
@@ -217,7 +218,7 @@
       </div>
       </div>
     </rn-window>
-    <rn-window id="keys-drawer" title="Keys" drawer closable hidden data-rn-guard>
+    <rn-window id="keys-drawer" title="Keys" drawer closable hidden data-rn-guard="player">
       <div id="keys-view">
         <div class="what">Shared with every EDGE tool on this PC, encrypted for your Windows user. Only the last 4 characters show.</div>
         <div id="key-list"><p class="what">Reading keys...</p></div>

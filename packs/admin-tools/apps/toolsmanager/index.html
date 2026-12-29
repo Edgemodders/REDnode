@@ -72,13 +72,13 @@
       <span id="server"></span>
       <span class="spacer"></span>
       <rn-input id="search" placeholder="Search tools" clearable></rn-input>
-      <rn-toggle id="newoff" label="Off for new packages" title="On: a package installed from now on starts with its tools switched off for assistants, until you switch them on here"></rn-toggle>
-      <rn-toggle id="modsnewoff" label="Mods: off for new packages" title="On: a package installed from now on starts with its tools switched off for other mods, until you change its MODS switch here"></rn-toggle>
+      <rn-toggle id="newoff" data-rn-guard="player" label="Off for new packages" title="On: a package installed from now on starts with its tools switched off for assistants, until you switch them on here"></rn-toggle>
+      <rn-toggle id="modsnewoff" data-rn-guard="player" label="Mods: off for new packages" title="On: a package installed from now on starts with its tools switched off for other mods, until you change its MODS switch here"></rn-toggle>
     </div>
     <div class="main">
-      <div class="list" id="list"></div>
+      <div class="list" id="list" data-rn-guard="player"></div>
       <div class="side">
-        <div class="box details" id="details">Select a tool to see what an assistant sees.</div>
+        <div class="box details" id="details" data-rn-guard="player">Select a tool to see what an assistant sees.</div>
         <div class="box"><h3>Assistants</h3><div class="who" id="who">None yet.</div></div>
         <div class="box calls" id="callsbox"><h3>Recent calls of mods' tools</h3><div id="calls">None yet.</div></div>
       </div>

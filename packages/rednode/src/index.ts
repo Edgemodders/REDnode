@@ -33,7 +33,7 @@ export { world } from "./world.js";
 export type { EntityId, WorldPoint, WorldRotation, SpawnOptions, Spawned, EntityEventName, NearEntity, NearOptions, EntityFiles, BoneTransform, Bone, ComponentBones, BonesRead, BonesOptions, SpawnedEntry, LoadResult, PinOptions, PinEntry, PinStyle, PinLabel, GoToResult, PinSetSaved, PinSetLoaded, WorldNode, Place, PickOptions, PickResult, RayHit, NodeRegistryState, NodeHighlight, UseWorkspotOptions, WorkspotResult, JumpWorkspotOptions, StopWorkspotOptions, WorkspotState, WeatherState, SetWeatherOptions, SetWeatherResult } from "./world.js";
 export type { WorkspotClip, WriteWorkspotOptions, WorkspotEntry, WrittenWorkspot } from "./workspot.js";
 export type { Scene, SceneObject } from "./scene.js";
-export type { AgentAnswer, AskOptions, AgentRequest, AgentResult, AgentModel } from "./agent.js";
+export type { AgentAnswer, AskOptions, AgentRequest, AgentResult, AgentModel, AgentTestSession } from "./agent.js";
 export type { PackageInfo, KernelMcp, KernelBridge, Requirement, AskSharedOptions } from "./pkg.js";
 export { tweakdb } from "./tweakdb.js";
 export type { TweakId, Flat, RecordTypeName } from "./tweakdb.js";

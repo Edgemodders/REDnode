@@ -75,9 +75,10 @@ function button(label, onClick, variant = 'ghost') {
   });
   return b;
 }
-// A control only the player may change: an assistant's window_input refuses it (0.101.5).
-function guard(el) {
-  el.setAttribute('data-rn-guard', '');
+// A control an assistant's window_input may use only in a test session with the box named (0.106.0):
+// "mods" (Change mods and settings), "code" (Run code), or "player" for the player's alone.
+function guard(el, need) {
+  el.setAttribute('data-rn-guard', need);
   return el;
 }
 
@@ -107,7 +108,7 @@ const kb = (bytes) => Math.max(1, Math.round(bytes / 1024));
 function agentBlock(i) {
   const a = i.agent;
   const parts = [];
-  const getButton = (label) => guard(button(label, () => act('REDagent', () => window.rednode.apps.getAgent()), null));
+  const getButton = (label) => guard(button(label, () => act('REDagent', () => window.rednode.apps.getAgent()), null), 'mods');
   if (a.job && !a.job.error) {
     parts.push(el('div', 'perm', a.job.step));
     return parts;
@@ -135,7 +136,7 @@ function agentBlock(i) {
     row.append(getButton(`Update REDagent to ${a.update}`));
   }
   if (a.own && i.id === 'redagent') {
-    row.append(guard(button('Remove', () => act('REDagent', () => window.rednode.apps.removeAgent()), 'ghost')));
+    row.append(guard(button('Remove', () => act('REDagent', () => window.rednode.apps.removeAgent()), 'ghost'), 'mods'));
   }
   if (row.childNodes.length) parts.push(row);
   return parts;
@@ -147,7 +148,7 @@ const mb = (bytes) => Math.round(bytes / 1048576);
 function bridgeBlock(i) {
   const b = i.bridge;
   const parts = [];
-  const getButton = (label) => guard(button(label, () => act('REDbridge', () => window.rednode.apps.getBridge()), null));
+  const getButton = (label) => guard(button(label, () => act('REDbridge', () => window.rednode.apps.getBridge()), null), 'mods');
   if (b.job && !b.job.error) {
     parts.push(el('div', 'perm', b.job.step));
     if (b.job.total) {
@@ -430,7 +431,7 @@ function pinButton(i, where) {
     e.stopPropagation();
     act(i.name, () => window.rednode.apps.pin(i.id, where, !on));
   });
-  return b;
+  return guard(b, 'mods');
 }
 
 function renderRows() {
@@ -628,13 +629,13 @@ function renderDetails() {
     if (i.open) row.append(button('Restart', () => act(i.name, () => window.rednode.apps.restart(i.id))));
     parts.push(row);
     // Node's inspector: the mod restarts alone, with an address VS Code or REDcode can attach to.
-    parts.push(guard(toggle('Debug (Node inspector)', i.mod.debug, (on) => act(i.name, () => window.rednode.apps.setDebug(i.id, on)))));
+    parts.push(guard(toggle('Debug (Node inspector)', i.mod.debug, (on) => act(i.name, () => window.rednode.apps.setDebug(i.id, on))), 'code'));
     if (i.mod.debug && i.mod.inspector) {
-      const addr = guard(el('div', 'row'));
+      const addr = guard(el('div', 'row'), 'code');
       addr.append(el('span', 'mono dim', i.mod.inspector));
       addr.append(button('Copy', () => act(i.name, () => window.rednode.apps.copyInspector(i.id))));
       parts.push(addr);
-      const open = guard(el('div', 'row'));
+      const open = guard(el('div', 'row'), 'code');
       open.append(el('span', 'dim', 'Node debugger'));
       open.append(button('In the game', () => act(i.name, () => window.rednode.apps.inspectMod(i.id, 'overlay'))));
       open.append(button('On the desktop', () => act(i.name, () => window.rednode.apps.inspectMod(i.id, 'desktop'))));
@@ -645,7 +646,7 @@ function renderDetails() {
   }
   if (i.hasWindow) {
     // Chromium's DevTools for its window's page: in the game, or on the desktop (Alt+Tab).
-    const row = guard(el('div', 'row'));
+    const row = guard(el('div', 'row'), 'code');
     row.append(el('span', 'dim', 'Window debugger'));
     row.append(button('In the game', () => act(i.name, () => window.rednode.apps.inspect(i.id, 'overlay'))));
     row.append(button('On the desktop', () => act(i.name, () => window.rednode.apps.inspect(i.id, 'desktop'))));
@@ -698,7 +699,8 @@ function renderDetails() {
       row.append(el('span', 'mono', r.role));
       if (!r.others.length) row.append(el('span', 'dim', 'answers use() calls for it'));
       else if (r.answers) row.append(el('span', 'badge', 'IN USE'));
-      else row.append(button('Use this one', () => act(i.name, () => window.rednode.apps.role(r.role, i.id))));
+      // Who answers agent.ask hears every mod's question: the player's choice alone (0.106.0).
+      else row.append(guard(button('Use this one', () => act(i.name, () => window.rednode.apps.role(r.role, i.id))), r.role === 'agent' ? 'player' : 'mods'));
       parts.push(row);
       if (r.others.length) {
         const note = r.answers ? `Answers it; also provided by ${r.others.join(', ')}` : `Also provided by ${r.others.join(', ')}`;
@@ -713,7 +715,7 @@ function renderDetails() {
       const target = c.name.slice(0, c.name.lastIndexOf('.'));
       parts.push(el('div', 'perm', `Calls ${c.providerName ?? target}'s ${c.fn}${c.providerName && c.provider !== target ? ` (as ${c.name})` : ''}`));
       parts.push(el('div', c.state === 'off' ? 'perm warn' : 'dim', CALL_STATES[c.state]?.(c, target) ?? c.state));
-      parts.push(guard(toggle('Allowed', c.granted, (on) => act(i.name, () => window.rednode.apps.grant(i.id, `call:${c.name}`, on)))));
+      parts.push(guard(toggle('Allowed', c.granted, (on) => act(i.name, () => window.rednode.apps.grant(i.id, `call:${c.name}`, on))), 'mods'));
     }
   }
   const bridgeInRequires = (i.requires ?? []).some((r) => isBridgeName(r.name));
@@ -727,7 +729,7 @@ function renderDetails() {
       if (p.name === 'bridge' && i.bridge && !bridgeInRequires) parts.push(...bridgeBlock(i));
       // The agent permission asks REDagent: Get REDagent while it is missing.
       if (p.name === 'agent' && i.agent && !i.agent.installed && !agentInRequires) parts.push(...agentBlock(i));
-      parts.push(guard(toggle('Allowed', p.granted, (on) => act(i.name, () => window.rednode.apps.grant(i.id, p.name, on)))));
+      parts.push(guard(toggle('Allowed', p.granted, (on) => act(i.name, () => window.rednode.apps.grant(i.id, p.name, on))), p.need ?? 'player'));
     }
   }
   if (i.mod?.error) {

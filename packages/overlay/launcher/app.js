@@ -120,7 +120,9 @@ function makeRow(item) {
     line.append(el('span', 'perm-what', `Asks for ${p.what}`));
     const allow = document.createElement('rn-toggle');
     allow.setAttribute('label', 'Allowed');
-    allow.setAttribute('data-rn-guard', ''); // only the player allows a permission (window_input refuses it)
+    // A permission: an assistant changes it only with the test session box the host names for it
+    // (0.106.0): keys, REDnode's tools, the assistant and admin stay the player's alone.
+    allow.setAttribute('data-rn-guard', p.need ?? 'player');
     allow.addEventListener('change', (e) =>
       act(item.name, () => window.rednode.apps.grant(item.id, p.name, e.detail.checked)),
     );
@@ -137,6 +139,7 @@ function makeRow(item) {
     const controls = el('div', 'controls');
     const shared = document.createElement('rn-toggle');
     shared.setAttribute('label', 'Shared process');
+    shared.setAttribute('data-rn-guard', 'mods');
     shared.addEventListener('change', (e) =>
       act(item.name, () => window.rednode.apps.setShared(item.id, e.detail.checked)),
     );
@@ -270,8 +273,11 @@ function showTestSessions(list) {
       const what = el('span', 'what');
       const mins = Math.max(1, Math.ceil(s.leftMs / 60000));
       const tools = s.tools ? ` · tools: ${s.toolCalls} call${s.toolCalls === 1 ? '' : 's'}` : '';
-      what.append(el('b', '', 'TEST'), ` ${s.assistant} · ${mins} min left · ${s.calls} call${s.calls === 1 ? '' : 's'}${tools}`);
-      what.title = `${s.assistant} can change the game for a test without asking each step, until ${new Date(s.ends).toLocaleTimeString()}.${s.tools ? '\nTools on this PC may call mods without asking while it runs.' : ''}${s.why ? `\nFor: ${s.why}` : ''}`;
+      // The boxes the player ticked (0.106.0), short, and in full in the tooltip.
+      const BOX = { look: 'Look round REDnode', mods: 'Change mods and settings', code: 'Run code', saves: 'Saves', agent: 'REDagent and other assistants', tools: 'Tools on this PC call mods' };
+      const boxes = (s.boxes ?? []).filter((b) => b !== 'tools');
+      what.append(el('b', '', 'TEST'), ` ${s.assistant} · ${mins} min left · ${s.calls} call${s.calls === 1 ? '' : 's'}${boxes.length ? ` · ${boxes.join(', ')}` : ''}${tools}`);
+      what.title = `${s.assistant} can change the game for a test without asking each step, until ${new Date(s.ends).toLocaleTimeString()}.${(s.boxes ?? []).length ? `\nAlso: ${s.boxes.map((b) => BOX[b] ?? b).join('; ')}${s.agentCapUSD ? ` (REDagent up to $${s.agentCapUSD.toFixed(2)})` : ''}.` : ''}${s.why ? `\nFor: ${s.why}` : ''}`;
       const end = document.createElement('rn-button');
       end.textContent = 'End';
       end.addEventListener('click', async () => {

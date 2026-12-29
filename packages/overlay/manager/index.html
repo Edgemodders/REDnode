@@ -111,7 +111,8 @@
       <span class="spacer"></span>
       <div class="pages"><span id="range"></span><rn-button id="prev" variant="ghost">Prev</rn-button><rn-button id="next" variant="ghost">Next</rn-button></div>
     </div>
-    <div class="bulk" id="bulk" hidden>
+    <!-- data-rn-guard: the test session box an assistant needs for a control (0.106.0; window-input.js) -->
+    <div class="bulk" id="bulk" hidden data-rn-guard="mods">
       <span id="bulk-count"></span>
       <rn-button data-bulk="on" variant="ghost">On</rn-button>
       <rn-button data-bulk="off" variant="ghost">Off</rn-button>
@@ -122,7 +123,7 @@
       <rn-button data-bulk="shared" variant="ghost">Shared process</rn-button>
       <rn-button data-bulk="own" variant="ghost">Own process</rn-button>
       <span class="spacer"></span>
-      <rn-button data-bulk="clear" variant="ghost">Clear</rn-button>
+      <rn-button data-bulk="clear" variant="ghost" data-rn-guard="look">Clear</rn-button>
     </div>
     <div class="main">
       <div class="table-wrap">
@@ -136,7 +137,7 @@
       <button class="drawer-tab" id="details-tab" type="button" aria-controls="drawer" aria-expanded="true">›</button>
       <div class="drawer-split" id="drawer-split" title="Drag to make the details wider or narrower; double-click for the default"></div>
       <div class="drawer" id="drawer">
-        <div class="details" id="details"><div class="dim">Select a package to see its details.</div></div>
+        <div class="details" id="details" data-rn-guard="mods"><div class="dim">Select a package to see its details.</div></div>
       </div>
     </div>
   </rn-window>

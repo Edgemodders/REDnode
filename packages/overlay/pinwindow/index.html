@@ -46,17 +46,17 @@
     <rn-tabs id="tabs">
       <rn-tab label="Pins">
         <div class="row small">
-          <rn-input id="title" placeholder="Name for a new pin"></rn-input>
-          <rn-button id="drop" title="Drops a pin at V's feet, in the set marked IN USE on the Sets tab">Drop a pin here</rn-button>
-          <rn-button id="place" variant="ghost" title="A pin follows the mouse in the game; click to drop it there">Drop where I click</rn-button>
+          <rn-input id="title" data-rn-guard="mods" placeholder="Name for a new pin"></rn-input>
+          <rn-button id="drop" data-rn-guard="mods" title="Drops a pin at V's feet, in the set marked IN USE on the Sets tab">Drop a pin here</rn-button>
+          <rn-button id="place" data-rn-guard="mods" variant="ghost" title="A pin follows the mouse in the game; click to drop it there">Drop where I click</rn-button>
         </div>
         <div class="note placing" id="placeNote" hidden>Move the mouse over the game: the yellow pin follows it. <b>Click</b> to drop it there, <b>Shift+click</b> to drop more, <b>right-click</b> or <b>Esc</b> to stop.</div>
         <div class="row small">
           <rn-input id="filter" placeholder="Filter pins..." clearable></rn-input>
         </div>
-        <div class="list" id="pins"></div>
+        <div class="list" id="pins" data-rn-guard="mods"></div>
         <div class="switches">
-          <rn-toggle id="clicks" label="Click a pin to go there"></rn-toggle>
+          <rn-toggle id="clicks" data-rn-guard="mods" label="Click a pin to go there"></rn-toggle>
           <rn-toggle id="hideAll" label="Hide all"></rn-toggle>
         </div>
         <div class="note" id="clicksNote" hidden>Clicks reach pins only while the overlay is interactive (F10). A click on a pin's label or post moves V beside it.</div>
@@ -64,14 +64,14 @@
       <rn-tab label="Sets">
         <div class="note">A set is a file of pins (.pins.json). Drop a pin here adds to the set in use. Sets you open from elsewhere, such as a mod project, stay where they are.</div>
         <div class="row small">
-          <rn-input id="newName" placeholder="Name of a new set"></rn-input>
-          <rn-button id="create" variant="ghost">New set</rn-button>
+          <rn-input id="newName" data-rn-guard="mods" placeholder="Name of a new set"></rn-input>
+          <rn-button id="create" data-rn-guard="mods" variant="ghost">New set</rn-button>
         </div>
         <div class="row small">
-          <rn-input id="openPath" placeholder="Full path of a .pins.json file"></rn-input>
-          <rn-button id="open" variant="ghost">Open</rn-button>
+          <rn-input id="openPath" data-rn-guard="mods" placeholder="Full path of a .pins.json file"></rn-input>
+          <rn-button id="open" data-rn-guard="mods" variant="ghost">Open</rn-button>
         </div>
-        <div class="list" id="sets"></div>
+        <div class="list" id="sets" data-rn-guard="mods"></div>
       </rn-tab>
     </rn-tabs>
   </rn-window>

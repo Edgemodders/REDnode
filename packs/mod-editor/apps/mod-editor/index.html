@@ -76,23 +76,23 @@
     <span id="state" slot="status"></span>
     <div class="bar">
       <rn-select id="pkg" placeholder="Open a mod..."></rn-select>
-      <rn-button id="newMod" variant="ghost" title="Start a new mod from a template, in Documents\REDnode\Mods">New mod</rn-button>
+      <rn-button id="newMod" data-rn-guard="code" variant="ghost" title="Start a new mod from a template, in Documents\REDnode\Mods">New mod</rn-button>
       <span class="grow"></span>
-      <rn-button id="save" variant="ghost" disabled title="Save this file and run the change (Ctrl+S)">Save</rn-button>
-      <rn-button id="saveAll" variant="ghost" disabled title="Save every changed file and run the change (Ctrl+Shift+S)">Save all</rn-button>
-      <rn-button id="run" disabled title="Switch the mod on, or restart it">Run</rn-button>
-      <rn-button id="stop" variant="ghost" disabled title="Switch the mod off">Stop</rn-button>
-      <rn-button id="debug" variant="ghost" disabled title="Restart the mod with Node's inspector and open its debugger in the game">Debug</rn-button>
-      <rn-button id="inspect" variant="ghost" disabled title="Open Chromium's DevTools for the mod's window">Inspect page</rn-button>
+      <rn-button id="save" data-rn-guard="code" variant="ghost" disabled title="Save this file and run the change (Ctrl+S)">Save</rn-button>
+      <rn-button id="saveAll" data-rn-guard="code" variant="ghost" disabled title="Save every changed file and run the change (Ctrl+Shift+S)">Save all</rn-button>
+      <rn-button id="run" data-rn-guard="code" disabled title="Switch the mod on, or restart it">Run</rn-button>
+      <rn-button id="stop" data-rn-guard="code" variant="ghost" disabled title="Switch the mod off">Stop</rn-button>
+      <rn-button id="debug" data-rn-guard="code" variant="ghost" disabled title="Restart the mod with Node's inspector and open its debugger in the game">Debug</rn-button>
+      <rn-button id="inspect" data-rn-guard="code" variant="ghost" disabled title="Open Chromium's DevTools for the mod's window">Inspect page</rn-button>
       <rn-button id="docs" variant="ghost" title="Look up the word at the cursor in API Docs (F1): the rednode package and the game's API">API Docs</rn-button>
     </div>
     <div class="where" id="where"></div>
-    <div id="ask" role="alertdialog" aria-live="polite">
+    <div id="ask" data-rn-guard="code" role="alertdialog" aria-live="polite">
       <span class="what" id="askWhat"></span>
       <rn-button id="askYes"></rn-button>
       <rn-button id="askNo" variant="ghost"></rn-button>
     </div>
-    <div id="newBox">
+    <div id="newBox" data-rn-guard="code">
       <div id="kinds"></div>
       <div class="bar">
         <rn-input id="newName" placeholder="The mod's name, such as My first mod" class="grow"></rn-input>
@@ -103,16 +103,16 @@
     <div class="main">
       <div class="side">
         <div class="head">
-          <button class="mini" id="newFile" disabled title="A new file in this mod">New file</button>
-          <button class="mini" id="renameFile" disabled title="Rename the open file">Rename</button>
-          <button class="mini" id="trashFile" disabled title="Move the open file to the Mods folder's .trash">Delete</button>
+          <button class="mini" id="newFile" data-rn-guard="code" disabled title="A new file in this mod">New file</button>
+          <button class="mini" id="renameFile" data-rn-guard="code" disabled title="Rename the open file">Rename</button>
+          <button class="mini" id="trashFile" data-rn-guard="code" disabled title="Move the open file to the Mods folder's .trash">Delete</button>
         </div>
         <div id="files"></div>
       </div>
       <div class="work">
         <div id="tabs"></div>
         <div class="split" id="split">
-          <div id="editor"><div id="empty"><p>Open a mod from the list above, press <b>New mod</b>, or press <b>Edit</b> on a mod in the Mod Manager.</p></div></div>
+          <div id="editor" data-rn-guard="code"><div id="empty"><p>Open a mod from the list above, press <b>New mod</b>, or press <b>Edit</b> on a mod in the Mod Manager.</p></div></div>
           <div id="splitter" title="Drag to size the log"></div>
           <div class="logbox">
             <div class="head"><span>LOG</span><span class="grow" id="error"></span><button class="mini" id="clearLog" title="Empty the log here (REDnode's Mod log keeps it)">Clear</button></div>

@@ -4,9 +4,10 @@
 // request waits and closes it once answered; only this window can answer.
 // The player may change the session's length before Allow (0.101.4): the field starts at what the
 // assistant asked for, and takes 1 to 480 minutes. The window is as tall as its content.
-// The switch under it (0.105.3), off at every request: while the session runs, tools on this PC
-// (the editor channel, such as EDGEdirector in VS Code) may call mods' services with no Editor
-// request. Their Try Live changes and archive swaps still ask.
+// The boxes under it (0.106.0; 0.105.3 had the last one alone), all off at every request: what
+// else the assistant may do while the session runs. Look, mods, code, saves and agent open
+// REDnode's own windows to its window_input (each control names the box it needs); tools lets
+// tools on this PC (the editor channel, such as EDGEdirector in VS Code) call mods' services.
 
 const $ = (id) => document.getElementById(id);
 let request = null;
@@ -21,7 +22,8 @@ function show(r) {
   $('why').textContent = r.why ? `For: ${r.why}` : '';
   $('why').hidden = !r.why;
   $('length').value = String(r.minutes);
-  $('tools').checked = false;
+  for (const t of document.querySelectorAll('[data-box]')) t.checked = false;
+  if (r.agentCapUSD !== undefined) $('agent-what').textContent = `Type in REDagent's chat, which spends on your Anthropic key: up to $${Number(r.agentCapUSD).toFixed(2)} this session.`;
   $('range').textContent = `(1 to ${r.maxMinutes ?? 480})`;
   setBusy(false);
   fit();
@@ -60,7 +62,8 @@ async function answer(allow) {
   $('error').hidden = true;
   setBusy(true);
   try {
-    await window.rednode.testask.answer(request.aid, allow, minutes, allow && $('tools').checked);
+    const boxes = allow ? [...document.querySelectorAll('[data-box]')].filter((t) => t.checked).map((t) => t.dataset.box) : [];
+    await window.rednode.testask.answer(request.aid, allow, minutes, boxes);
   } catch (err) {
     setBusy(false);
     showError(String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));

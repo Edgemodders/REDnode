@@ -121,7 +121,7 @@
         <div class="treebar"><rn-input id="filter" placeholder="Filter the tree: name, class, controller or text" clearable></rn-input></div>
         <div id="tree"><div class="empty">Reading the game's layers...</div></div>
       </div>
-      <div class="pane" id="detail"><div class="empty">Select a widget in the tree, or press Pick and click the game's UI.</div></div>
+      <div class="pane" id="detail" data-rn-guard="code"><div class="empty">Select a widget in the tree, or press Pick and click the game's UI.</div></div>
     </div>
     </div>
 
@@ -129,22 +129,22 @@
     <div id="tabEdit" hidden>
       <div class="bar">
         <span id="editName" class="projname">No project open</span>
-        <rn-button id="save" variant="ghost" disabled title="Save the markup and the script (Ctrl+S)">Save</rn-button>
-        <rn-button id="run" disabled title="Save, and show the project in the game as a mod of its own">Run</rn-button>
-        <rn-button id="stop" variant="ghost" disabled title="Take the project out of the game">Stop</rn-button>
-        <rn-button id="export" variant="ghost" disabled title="Save, and write the project as a zip that installs as a mod of its own">Export</rn-button>
+        <rn-button id="save" data-rn-guard="code" variant="ghost" disabled title="Save the markup and the script (Ctrl+S)">Save</rn-button>
+        <rn-button id="run" data-rn-guard="code" disabled title="Save, and show the project in the game as a mod of its own">Run</rn-button>
+        <rn-button id="stop" data-rn-guard="code" variant="ghost" disabled title="Take the project out of the game">Stop</rn-button>
+        <rn-button id="export" data-rn-guard="code" variant="ghost" disabled title="Save, and write the project as a zip that installs as a mod of its own">Export</rn-button>
         <span class="grow"></span>
         <span id="editStatus" class="status"></span>
       </div>
       <div class="split editsplit">
         <div class="pane editpane">
           <div class="panehead">panel.ink.html <span class="dim">ink markup</span> <span id="markupError" class="err"></span></div>
-          <div id="markupEditor" class="editor"></div>
+          <div id="markupEditor" data-rn-guard="code" class="editor"></div>
         </div>
         <div class="splitter" id="editSplitter" title="Drag to change the editors' widths; double-click to centre"></div>
         <div class="pane editpane">
           <div class="panehead">mod.mjs <span class="dim">script</span> <span id="scriptError" class="err"></span></div>
-          <div id="scriptEditor" class="editor"></div>
+          <div id="scriptEditor" data-rn-guard="code" class="editor"></div>
         </div>
       </div>
     </div>
@@ -152,13 +152,13 @@
     <!-- Projects: new, open, rename, delete (UT3a; workbench-edit.js). -->
     <div id="tabProjects" hidden>
       <div class="bar">
-        <rn-input id="newName" placeholder="A new project's name"></rn-input>
-        <rn-button id="newProject">New</rn-button>
+        <rn-input id="newName" data-rn-guard="code" placeholder="A new project's name"></rn-input>
+        <rn-button id="newProject" data-rn-guard="code">New</rn-button>
         <span class="grow"></span>
         <span id="projStatus" class="status"></span>
       </div>
       <div class="pane projpane">
-        <div id="projects"><div class="empty">Reading the projects...</div></div>
+        <div id="projects" data-rn-guard="code"><div class="empty">Reading the projects...</div></div>
       </div>
       <div class="dim projfolder" id="projFolder"></div>
     </div>

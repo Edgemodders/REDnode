@@ -384,14 +384,15 @@ function createMcp(host) {
         title: 'Window controls',
         description:
           "The controls an overlay window shows now (buttons, switches, fields, tabs, list rows and anything clickable), through the UI kit's shadow roots: " +
-          "each one's tag, text, box in the window's own pixels (as window_image's picture), and whether it is disabled, checked, or guarded (only the player may change it). " +
+          "each one's tag, text, box in the window's own pixels (as window_image's picture), and whether it is disabled, checked, or guarded (the test session box it needs: mods, code, saves, agent, or player for the player's alone). " +
+          "REDnode's own windows answer only in a test session whose player ticked their box (look, or code for the Console). " +
           'Also the window size and the focused field. For window_input: click a control at its box centre, or by its text.',
         inputSchema: { id: z.string().describe('The app id, or a mod window id such as "hello-mod~main", as window_places gives it') },
         annotations: READ,
       },
       async ({ id }) => {
         try {
-          return text(await host.windowControls(id));
+          return text(await host.windowControls(id, ctx));
         } catch (err) {
           return fail(err.message);
         }
@@ -418,9 +419,12 @@ function createMcp(host) {
           '{ drag: { from: target, to: target, steps?: 12 } }, { type: "text" } into the focused field, { key: "Enter"|"Tab"|"Esc"|"Backspace"|"Delete"|"Space"|"Up"|"Down"|"Left"|"Right"|"Home"|"End"|"PageUp"|"PageDown"|"F1".."F24"|one character }, ' +
           'each with ctrl, shift or alt (Ctrl+A: { key: "a", ctrl: true }), and { wait: ms }. A target is a point { x, y } in the window\'s own pixels (as window_image\'s picture and window_controls\' boxes), ' +
           'a control by its { text }, or a { selector }. It does not move the game\'s cursor or change the overlay\'s mode. ' +
-          "Refused: REDnode's own question windows (Test session, Connect, Key request, Editor request, Key binding), windows that run code or speak for the player " +
-          '(the Console, debuggers, the Task Manager, the Tools Manager, REDagent and other assistants, the Save Manager), controls only the player may change (permissions, the MCP server, sign-ins, ' +
-          'Developer mode, keys, debuggers, Get and Remove), clipboard keys, and typing or keys in a package with admin, agent or a key permission (the Mod Editor and UI Workbench take clicks only). One action per step. ' +
+          "Players' own packages take input at any time. REDnode's own windows and packages the player trusted take it only in a test session, by the boxes the player ticked in the Test session window: " +
+          'look (the launcher, Mod Manager, Pins, Mod log, Task Manager, Tools Manager, and browsing in the Mod Editor, UI Workbench, API Docs and Save Manager), mods (switches, permissions, settings, spaces, ' +
+          'pins, Get, Update and Remove), code (the Console, debuggers, Developer mode, End task, editing and running in the Mod Editor and UI Workbench, packages with admin), saves (load, save, delete in the Save Manager), ' +
+          "agent (REDagent and other assistants, packages granted agent; the session may spend $2.00 of the player's key, counted by REDnode). Always refused in windows: REDnode's question windows " +
+          '(Test session, Connect, Key request, Editor request), the MCP server and sign-ins, Keys, permissions for keys, mcp, agent and admin, which tools assistants have, debuggers on REDnode and on assistants, and clipboard keys ' +
+          "(the Console, under code, runs as the player and can reach them: use it only for what the test needs). window_controls shows what each control needs. One window_input at a time per window. One action per step. " +
           'Answers what each step reached. Look with window_image afterwards. The player is asked before every call.',
         inputSchema: {
           id: z.string().describe('The app id, or a mod window id such as "hello-mod~main", as window_places gives it'),
@@ -451,7 +455,7 @@ function createMcp(host) {
       },
       async ({ id, steps }) => {
         try {
-          return text(await host.windowInput(who, id, steps));
+          return text(await host.windowInput(who, id, steps, ctx));
         } catch (err) {
           return fail(err.message);
         }
@@ -1602,7 +1606,8 @@ function createMcp(host) {
             "While it runs, test_call runs REDnode's tools that change the game (api_call, game_load, game_teleport, the world_* changes, " +
             'archives_reload and the rest that ask first) without the player answering each call. Waits up to 2 minutes for the answer. ' +
             "The player may change the length before allowing it (up to 480 minutes): the answer then gives minutes and a note, and the session's ends. " +
-            "The player may also let tools on this PC (the editor channel, such as EDGEdirector in VS Code) call mods' services without asking while it runs: the answer then has toolsMayCallMods: true. " +
+            "The player ticks boxes in the same window, each off by default, and the answer lists them in boxes with a note: look, mods, code, saves and agent open REDnode's own windows to window_input " +
+            "(see window_input), and tools lets tools on this PC (the editor channel, such as EDGEdirector in VS Code) call mods' services without asking (toolsMayCallMods: true). " +
             'Answers the session (its end, its calls) when one already runs. The player sees it in the REDnode launcher and can end it at any time.',
           inputSchema: {
             minutes: z.number().int().min(1).max(60).optional().describe('How long, 1 to 60 minutes (30 by default)'),
@@ -1868,9 +1873,15 @@ const WINDOW_TEXT = `(() => {
       } else if (c.nodeType === 1) {
         if (!visible(c) || c.tagName === 'SCRIPT' || c.tagName === 'STYLE') continue;
         if ((c.tagName === 'INPUT' || c.tagName === 'TEXTAREA') && c.value) {
-          // A password, or a field under data-rn-guard (a key being typed): never read back.
+          // A password, or a field whose innermost data-rn-guard is the player's alone (a key being typed): never read back.
           let guarded = c.type === 'password';
-          for (let e = c; e && !guarded; e = e.parentElement || (e.parentNode && e.parentNode.host)) if (e.hasAttribute && e.hasAttribute('data-rn-guard')) guarded = true;
+          for (let e = c; e && !guarded; e = e.parentElement || (e.parentNode && e.parentNode.host)) {
+            if (e.hasAttribute && e.hasAttribute('data-rn-guard')) {
+              const need = e.getAttribute('data-rn-guard') || 'player';
+              guarded = need === 'player';
+              break;
+            }
+          }
           out.push(guarded ? '[hidden, ' + c.value.length + ' characters]' : '[' + c.value + ']');
         }
         if (c.tagName === 'SLOT') { for (const a of c.assignedNodes({ flatten: true })) walk({ childNodes: [a] }); continue; }

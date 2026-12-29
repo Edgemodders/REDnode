@@ -40,7 +40,7 @@ const appKeysRules = require('./appkeys');
 const { createAttached } = require('./attached');
 const { createBridgeShare } = require('./bridge-share');
 const { hasRemoteFrames, createRouter } = require('./frames');
-const { createWindowInput } = require('./window-input');
+const { createWindowInput, refusal: boxRefusal } = require('./window-input');
 const { createLookup } = require('./gameapi-lookup');
 const { createMapPins } = require('./mappins');
 const { createSaves } = require('./saves');
@@ -211,6 +211,41 @@ function permissionWhat(name) {
   return k ? `your ${serviceName(k[1])} key, shared with every EDGE tool (calls with it may cost you)` : PERMISSIONS[name];
 }
 const isPermission = (name) => typeof name === 'string' && (name in PERMISSIONS || KEYS_PERMISSION.test(name));
+// The test session box an assistant needs to grant or withdraw a permission through window_input
+// (0.106.0). What reaches the player's keys, REDnode's tools, the paid assistant or REDnode's own
+// management is the player's alone in any session, since a grant outlasts the session.
+function permissionNeed(name, id = null) {
+  if (name === 'mcp' || name === 'agent' || name === 'admin' || KEYS_PERMISSION.test(String(name))) return 'player';
+  if (name === 'bridge') return 'code';
+  if (name === 'saves') return 'saves';
+  // A call to another package's tools hands those tools over: as strong as the package that answers.
+  if (String(name).startsWith('call:')) {
+    const provider = callSummary(id, String(name).slice(5)).provider;
+    return !provider || strongPackage(apps.get(provider)) ? 'player' : 'mods';
+  }
+  return 'mods'; // front, solo, stream, archives
+}
+// A package an assistant may never reach through a debugger or a granted call: part of REDnode,
+// a question window, an admin package, an assistant, or a holder of the player's keys.
+function strongPackage(entry) {
+  if (!entry) return true;
+  const m = entry.manifest;
+  const perms = m.permissions ?? [];
+  return !!(entry.builtin || entry.prompt || entry.pins || perms.includes('admin') || perms.includes('agent') || perms.includes('mcp') ||
+    perms.some((p) => KEYS_PERMISSION.test(p)) || (m.provides ?? []).includes('agent'));
+}
+// A change a page asks for while an assistant's window_input runs in it: refused unless that
+// call's test session boxes cover it. The page's own guards come first; this catches a control
+// that was never marked.
+function assistRefusal(event, need, what) {
+  const w = windowFor(event.sender);
+  if (!w || !w.assistInput) return;
+  const why = boxRefusal(need, w.assistBoxes ?? new Set());
+  if (why) {
+    log(`Window input: refused ${what} in ${w.app.manifest.id}: ${why}`);
+    throw new Error(`An assistant's input may not ${what}: ${why}`);
+  }
+}
 // What a package may offer other packages in its manifest's "provides": "agent" (the host's
 // own broker, REDagent), or any other role name (#20), answered by the package's service
 // file and reached with use("voice") in the rednode package.
@@ -2269,31 +2304,89 @@ function windowOfApp(appId) {
 
 // window_input and window_controls (MCP, 0.101.5): clicks, moves, drags, the wheel and keys sent
 // to a window's page, and the controls it shows. window-input.js has the rules.
-// Which windows an assistant may click and type in: an allow list, after two reviews of 0.101.5
-// before it shipped found that guarding REDnode's own powerful controls one by one kept leaking
-// (the Console, debuggers, the Mod Manager's inspector, the Mod Editor's Debug and Delete).
-// Allowed: windows of players' packages (apps and Node mods, their ~ builder windows too) that the
-// player has not trusted with code, a paid service or keys (admin, agent, keys:<service>).
-// Refused: every window that is part of REDnode (the launcher, the Mod Manager, the Console and
-// the rest), debuggers, the Task Manager, the Tools Manager, the Mod Editor, the UI Workbench,
-// the Save Manager, and any package that provides an assistant (agent). REDnode's own windows
-// come back once the guard is enforced in the page as each event arrives.
-const NO_INPUT = new Set(['console', 'taskmanager', 'toolsmanager', 'redagent', 'save-manager', 'mod-editor', 'api-docs', 'ui-workbench']);
+// Which windows an assistant may click and type in (0.106.0). Outside a test session, as since
+// 0.101.5: only windows of players' packages that the player has not trusted with code, a paid
+// service or keys. In a test session the player allowed, the boxes they ticked in the Test session
+// window open more: each REDnode window needs a box to be used at all (windowNeed), and inside it
+// each control that does more carries data-rn-guard="<box>" (window-input.js checks it before each
+// event, preload.js again as each event arrives). REDnode's own question windows (Test session,
+// Connect, Key request, Editor request) are never used by an assistant, and "player" controls (the
+// MCP server, sign-ins, Keys) are the player's alone in any session.
+const WINDOW_NEEDS = {
+  launcher: 'look',
+  modmanager: 'look',
+  modlog: 'look',
+  welcome: 'look',
+  pinwindow: 'look',
+  console: 'code',
+  taskmanager: 'look',
+  toolsmanager: 'look',
+  'mod-editor': 'look',
+  'api-docs': 'look',
+  'ui-workbench': 'look',
+  'save-manager': 'look',
+};
 function windowInputPolicy(w) {
   const id = w.app.manifest.id;
-  if (w.app.debugger || id.startsWith('debugger~')) return { deny: 'A debugger window runs code: only the player uses it.' };
   const owner = ownerOf(w);
   const pkg = owner?.manifest.id ?? id;
-  const name = owner?.manifest.name ?? id;
-  if (w.app.builtin || owner?.builtin || w.app.pins) return { deny: `"${name}" is part of REDnode: assistants do not click in REDnode's own windows yet.` };
-  if (NO_INPUT.has(id) || NO_INPUT.has(pkg)) return { deny: `"${name}" is for the player only: it runs or edits code, spends on a service or deletes data.` };
-  if ((owner?.manifest.provides ?? []).includes('agent')) return { deny: `"${name}" is an assistant that spends on your key: only the player uses it.` };
+  const name = owner?.manifest.name ?? w.app.manifest.name ?? id;
+  if (w.app.debugger || id.startsWith('debugger~')) {
+    // A debugger has its target's calls in its console: on REDnode's own windows, an admin package,
+    // an assistant or a holder of the player's keys, the player's alone.
+    const target = w.app.debugTarget ? ownerOf(windows.get(w.app.debugTarget) ?? w) : apps.get(id.replace(/^debugger~node~/, ''));
+    return { name: 'A debugger', need: !target || target === w.app || strongPackage(target) ? 'player' : 'code' };
+  }
+  if (w.app.pins) return { deny: "The World pins page is drawn in the world: use the Pins window (pinwindow) instead." };
+  if ((owner?.manifest.provides ?? []).includes('agent') || pkg === 'redagent') return { name, need: 'agent' };
+  if (WINDOW_NEEDS[id] || WINDOW_NEEDS[pkg]) return { name, need: WINDOW_NEEDS[id] ?? WINDOW_NEEDS[pkg] };
+  if (w.app.builtin || owner?.builtin) return { name, need: 'look' };
+  // A player's package the player trusted: code (admin), a paid service or keys (agent, keys:<service>).
   const perms = owner?.manifest.permissions ?? [];
-  const trusted = perms.filter((p) => (p === 'admin' || p === 'agent' || p.startsWith('keys:')) && isGranted(pkg, p));
-  if (trusted.length) return { deny: `"${name}" has ${trusted.join(', ')}: only the player uses it.` };
-  return {};
+  const granted = (p) => isGranted(pkg, p);
+  // A player's package holding one of the player's keys has no guards of its own: the player's alone.
+  if (perms.some((p) => p.startsWith('keys:') && granted(p))) return { name, need: 'player' };
+  if (perms.includes('agent') && granted('agent')) return { name, need: 'agent' };
+  if (perms.includes('admin') && granted('admin')) return { name, need: 'code' };
+  // A grant made in a session outlasts it: a package holding one needs that permission's box.
+  if (perms.includes('bridge') && granted('bridge')) return { name, need: 'code' };
+  if (perms.includes('saves') && granted('saves')) return { name, need: 'saves' };
+  if (perms.some((p) => (p === 'archives' || p.startsWith('call:')) && granted(p))) return { name, need: 'mods' };
+  return { name };
 }
-const windowInputs = createWindowInput({ windowOfApp: (id) => windowOfApp(id), log: (t) => log(t), policy: windowInputPolicy });
+// The page's own guard (preload.js): turned on with the boxes before the first event, answered by
+// the page itself, and off again after the last.
+let assistGuardSeq = 0;
+const assistGuardAcks = new Map(); // id -> { w, done(ok) }
+ipcMain.on('rednode:assist-guard-ack', (event, id) => {
+  const r = assistGuardAcks.get(id);
+  if (r && r.w.win.webContents === event.sender) r.done(true);
+});
+function assistGuard(w, boxes, on) {
+  if (w.win.isDestroyed()) return Promise.resolve(false);
+  const id = ++assistGuardSeq;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      assistGuardAcks.delete(id);
+      resolve(false);
+    }, 2000);
+    assistGuardAcks.set(id, {
+      w,
+      done: (ok) => {
+        clearTimeout(timer);
+        assistGuardAcks.delete(id);
+        resolve(ok);
+      },
+    });
+    w.win.webContents.send('rednode:assist-guard', { id, on, boxes: [...boxes] });
+  });
+}
+// The boxes of the caller's running test session (window_input and window_controls), or none.
+function sessionBoxes(ctx) {
+  const s = ctx?.token ? testSessions.get(ctx.token) : null;
+  return s && s.ends > Date.now() ? new Set(s.boxes) : new Set();
+}
+const windowInputs = createWindowInput({ windowOfApp: (id) => windowOfApp(id), log: (t) => log(t), policy: windowInputPolicy, guard: assistGuard });
 
 // ---------- pipe ----------
 
@@ -3075,6 +3168,14 @@ async function packageCallNow(id, method, params) {
   if (method === 'fx.untrack') return untrackEffect(id, params?.name);
   // Spike S1 of the semi-native apps: a copy of the game's own cursor drawn where the game draws it.
   if (method === 'cursor.probe') return cursorProbe(id, params);
+  // agent.testSession (0.106.0): the assistant package learns of a test session that lets assistants
+  // use it, and its spending cap.
+  if (method === 'testsession.state') return agentTestSession(id);
+  if (method === 'testsession.spent') {
+    agentTestSession(id); // the assistant package only
+    noteAgentSpend(params?.usd);
+    return agentTestSession(id);
+  }
   // ui.hotkey (#77): a key the package hears with the overlay closed.
   if (method === 'hotkey.set') return setPackageHotkey(id, params);
   if (method === 'hotkey.remove') return removePackageHotkey(id, params?.hotkey);
@@ -5511,7 +5612,7 @@ function packageList() {
         // REDagent: its own state on its row (Update, Remove for REDnode's copy), and on the rows
         // of packages that ask it, so they offer Get REDagent while it is missing.
         agent: m.id === 'redagent' || needsAgent(m) ? agentInfo() : null,
-        permissions: m.permissions.map((name) => ({ name, what: permissionWhat(name), granted: isGranted(m.id, name) })),
+        permissions: m.permissions.map((name) => ({ name, what: permissionWhat(name), granted: isGranted(m.id, name), need: permissionNeed(name, m.id) })),
         // #22: the other packages' tools it calls, each with the player's grant and whether it needs one.
         calls: m.calls.map((c) => callSummary(m.id, c)),
       };
@@ -5658,6 +5759,7 @@ function syncNodeDebuggers() {
 
 ipcMain.handle('rednode:mods:debug', (event, id, on) => {
   fromLauncher(event);
+  assistRefusal(event, strongPackage(apps.get(String(id))) ? 'player' : 'code', `debug ${id}`);
   if (!mods.has(id)) throw new Error(`No mod "${id}"`);
   mods.setDebug(id, !!on);
   if (!on) closeApp(nodeDebuggerKey(id));
@@ -5666,6 +5768,7 @@ ipcMain.handle('rednode:mods:debug', (event, id, on) => {
 
 ipcMain.handle('rednode:mods:inspect', (event, id, where) => {
   fromLauncher(event);
+  assistRefusal(event, strongPackage(apps.get(String(id))) ? 'player' : 'code', `open a debugger on ${id}`);
   openNodeDebugger(String(id), where === 'desktop' ? 'desktop' : 'overlay');
   return true;
 });
@@ -5684,6 +5787,7 @@ ipcMain.handle('rednode:mods:copy-inspector', (event, id) => {
 
 ipcMain.handle('rednode:host:developer', (event, on) => {
   fromLauncher(event);
+  assistRefusal(event, 'code', 'switch Developer mode');
   if (typeof on === 'boolean' && on !== !!settings.developer) {
     settings.developer = on;
     writeJson('settings.json', settings);
@@ -5786,11 +5890,16 @@ function debugPackage(id, where = 'overlay', windowId) {
   const all = windowsOfPackage(id);
   const target = windowId ? all.find((w) => w.app.manifest.id === windowId) : all[0];
   if (!target) throw new Error(`"${id}" has no open window to debug`);
+  // REDnode's question windows (Test session, Connect, Key request, Editor request): never debugged.
+  if (target.app.prompt) throw new Error(`"${id}" is one of REDnode's question windows: it has no debugger`);
   openDebugger(target, where);
 }
 
 ipcMain.handle('rednode:apps:inspect', (event, id, where) => {
   fromLauncher(event);
+  // A debugger on REDnode's own windows or an admin package has their privileged calls in its
+  // console: not from an assistant's input, whatever its boxes.
+  assistRefusal(event, strongPackage(apps.get(String(id))) ? 'player' : 'code', `open a debugger on ${id}`);
   debugPackage(String(id), where === 'desktop' ? 'desktop' : 'overlay');
   return true;
 });
@@ -5930,6 +6039,8 @@ ipcMain.handle('rednode:app:action', (event, action, arg) => {
   const w = windowFor(event.sender);
   if (!w) throw new Error('Unknown window');
   const key = spaceKey(w);
+  // Saved settings from the title bar's menu: the "Change mods and settings" box during an assistant's input.
+  if (action === 'space' || action === 'app-key' || action === 'pin-hud') assistRefusal(event, 'mods', `change ${action} from a title bar`);
   if (action === 'space') {
     moveToSpace(key, String(arg));
   } else if (action === 'app-key') {
@@ -6531,13 +6642,18 @@ const TEST_MAX_MINUTES = 60; // what an assistant may ask for
 const TEST_PLAYER_MAX_MINUTES = 480; // what the player may set in the Test session window
 const TEST_ASK_MS = 2 * 60 * 1000;
 const TEST_DENY_MS = 5 * 60 * 1000;
-const testSessions = new Map(); // token -> { sid, name, client, why, started, ends, calls, timer, tools, toolCalls }
+const testSessions = new Map(); // token -> { sid, name, client, why, started, ends, calls, timer, boxes, tools, toolCalls, agentSince }
+// The boxes the player may tick in the Test session window (0.106.0), all off at every request.
+// look, mods, code, saves and agent open REDnode's own windows to window_input (windowNeed and
+// each page's data-rn-guard); tools lets tools on this PC call mods (0.105.3's switch).
+const TEST_BOXES = ['look', 'mods', 'code', 'saves', 'agent', 'tools'];
+const TEST_AGENT_CAP_USD = 2;
 const testAsks = []; // waiting requests, the first one shown
 const testDenied = new Map(); // token -> until (ms): a Deny holds new asks off for 5 minutes
 let nextTestId = 1;
 
 function testSessionView(s) {
-  return { id: s.sid, assistant: s.name, why: s.why, started: s.started, ends: s.ends, leftMs: Math.max(0, s.ends - Date.now()), calls: s.calls, tools: s.tools, toolCalls: s.toolCalls };
+  return { id: s.sid, assistant: s.name, why: s.why, started: s.started, ends: s.ends, leftMs: Math.max(0, s.ends - Date.now()), calls: s.calls, boxes: [...s.boxes], tools: s.tools, toolCalls: s.toolCalls, ...(s.boxes.has('agent') ? { agentCapUSD: TEST_AGENT_CAP_USD } : {}) };
 }
 
 /**
@@ -6553,7 +6669,7 @@ function toolCallSession() {
 
 function testAskView(a) {
   if (!a) return null;
-  return { aid: a.aid, assistant: a.name, minutes: a.minutes, maxMinutes: TEST_PLAYER_MAX_MINUTES, why: a.why, waiting: testAsks.length - 1 };
+  return { aid: a.aid, assistant: a.name, minutes: a.minutes, maxMinutes: TEST_PLAYER_MAX_MINUTES, why: a.why, waiting: testAsks.length - 1, boxes: TEST_BOXES, agentCapUSD: TEST_AGENT_CAP_USD };
 }
 
 let modeBeforeTestAsk = null; // the overlay's mode when the first waiting request showed
@@ -6598,17 +6714,18 @@ function endTestSession(token, why) {
   return true;
 }
 
-function finishTestAsk(a, allowed, why, minutes = a.minutes, tools = false) {
+function finishTestAsk(a, allowed, why, minutes = a.minutes, boxes = []) {
   const i = testAsks.indexOf(a);
   if (i < 0) return;
   testAsks.splice(i, 1);
   clearTimeout(a.timer);
-  log(`Test session: ${a.name}'s request for ${a.minutes} min: ${why}${allowed === true && minutes !== a.minutes ? ` for ${minutes} min, set by the player` : ''}${allowed === true && tools ? ', tools on this PC may call mods' : ''}`);
+  log(`Test session: ${a.name}'s request for ${a.minutes} min: ${why}${allowed === true && minutes !== a.minutes ? ` for ${minutes} min, set by the player` : ''}${allowed === true ? `, boxes: ${boxes.length ? boxes.join(', ') : 'none'}` : ''}`);
   let answer;
   if (allowed === true) {
     endTestSession(a.token, 'replaced');
     const started = Date.now();
-    const s = { sid: nextTestId++, name: a.name, client: a.client, why: a.why, started, ends: started + minutes * 60000, calls: 0, tools: tools === true, toolCalls: 0 };
+    const set = new Set(boxes);
+    const s = { sid: nextTestId++, name: a.name, client: a.client, why: a.why, started, ends: started + minutes * 60000, calls: 0, boxes: set, tools: set.has('tools'), toolCalls: 0, agentSpent: 0 };
     s.timer = setTimeout(() => endTestSession(a.token, 'its time is up'), minutes * 60000);
     testSessions.set(a.token, s);
     notifyLauncher();
@@ -6617,6 +6734,8 @@ function finishTestAsk(a, allowed, why, minutes = a.minutes, tools = false) {
       answer.minutes = minutes;
       answer.note = `You asked for ${a.minutes} min; the player allowed ${minutes} min.`;
     }
+    answer.boxes = [...set];
+    answer.note = [answer.note, testBoxesNote(set)].filter(Boolean).join(' ');
     if (s.tools) {
       answer.toolsMayCallMods = true;
       // Tools' service calls already waiting in the Editor request window go through now, with no
@@ -6659,7 +6778,44 @@ function askTestSession(ctx, who, minutes, why) {
   });
 }
 
-function answerTestAsk(aid, allow, minutes, tools = false) {
+/** For an assistant package: the running test session with the agent box, or null. */
+function agentTestSession(id) {
+  const entry = id ? apps.get(id) : null;
+  if (!entry || !(entry.manifest.provides ?? []).includes('agent')) throw new Error('agent.testSession is for the assistant package (it provides "agent")');
+  const s = agentSession();
+  return s ? { assistant: s.name, since: s.started, ends: s.ends, capUSD: TEST_AGENT_CAP_USD, spentUSD: Math.round(s.agentSpent * 10000) / 10000 } : null;
+}
+// The running sessions with the agent box. Spending on the player's key while one runs is counted
+// here, in the host, so a restart of the assistant does not reset it: the assistant's own chat
+// turns (agent.testSession's spent, below) and mods' agent.ask answers (the broker).
+const agentSessions = () => [...testSessions.values()].filter((s) => s.boxes.has('agent') && s.ends > Date.now());
+const agentSession = () => agentSessions()[0] ?? null;
+function noteAgentSpend(usd) {
+  const n = Number(usd);
+  if (!(n > 0 && n < 1000)) return;
+  for (const s of agentSessions()) s.agentSpent += n;
+}
+/** Why a new question is refused: a session's cap is spent. Or null. */
+function agentCapSpent() {
+  const s = agentSessions().find((x) => x.agentSpent >= TEST_AGENT_CAP_USD);
+  return s ? `The test session's limit of $${TEST_AGENT_CAP_USD.toFixed(2)} on the player's key is spent ($${s.agentSpent.toFixed(2)}): no new questions until the session ends.` : null;
+}
+
+/** What the boxes the player ticked let the assistant do, for the answer to test_session_start. */
+function testBoxesNote(set) {
+  const words = {
+    look: "look round REDnode's windows (open, scroll, filter, select; window_input and window_controls)",
+    mods: 'change mods and settings in them',
+    code: 'run code (the Console, the Mod Editor, the UI Workbench, debuggers on mods): the Console runs as the player, so what stays refused in windows is reachable through it; the player was told',
+    saves: 'use the Save Manager (load, save, delete)',
+    agent: `use REDagent and other assistants, up to $${TEST_AGENT_CAP_USD.toFixed(2)} of the player's key this session`,
+    tools: 'let tools on this PC call mods',
+  };
+  const on = TEST_BOXES.filter((b) => set.has(b));
+  return on.length ? `The player ticked: ${on.map((b) => words[b]).join('; ')}.` : "The player ticked no box: REDnode's own windows stay closed to window_input.";
+}
+
+function answerTestAsk(aid, allow, minutes, boxes = []) {
   const a = testAsks.find((x) => x.aid === aid);
   if (!a) throw new Error('That request is no longer waiting');
   let mins = a.minutes;
@@ -6669,7 +6825,9 @@ function answerTestAsk(aid, allow, minutes, tools = false) {
     if (!Number.isInteger(n) || n < 1 || n > TEST_PLAYER_MAX_MINUTES) throw new Error(`The length is whole minutes, 1 to ${TEST_PLAYER_MAX_MINUTES}`);
     mins = n;
   }
-  finishTestAsk(a, allow, allow ? 'allowed' : 'denied', mins, allow && tools === true);
+  // The boxes: only known names, each once; a bare true (0.105.3's switch) is the tools box.
+  const list = boxes === true ? ['tools'] : Array.isArray(boxes) ? TEST_BOXES.filter((b) => boxes.includes(b)) : [];
+  finishTestAsk(a, allow, allow ? 'allowed' : 'denied', mins, allow ? list : []);
   return true;
 }
 
@@ -6905,6 +7063,8 @@ function onAgent(id, msg, send) {
         fail('No assistant is running. Install REDagent and switch it on.');
       } else if (agentAskRefusal(msg)) {
         fail(agentAskRefusal(msg));
+      } else if (agentCapSpent()) {
+        fail(agentCapSpent());
       } else {
         const rid = nextAgentAsk++;
         agentAsks.set(rid, { from: id, aid: msg.aid, send, at: Date.now() });
@@ -6930,6 +7090,7 @@ function onAgent(id, msg, send) {
       const a = agentAsks.get(msg.rid);
       if (!a) return;
       a.send({ event: 'agent', aid: a.aid, type: msg.type, text: msg.text, cost: msg.cost, error: msg.error });
+      if (msg.type === 'done') noteAgentSpend(msg.cost);
       if (msg.type !== 'text') agentAsks.delete(msg.rid);
       return;
     }
@@ -7108,6 +7269,8 @@ function rolesOf(m) {
 
 ipcMain.handle('rednode:apps:role', (event, role, id) => {
   fromLauncher(event);
+  // Who answers agent.ask hears every mod's question and context: the player's choice alone.
+  assistRefusal(event, role === 'agent' ? 'player' : 'mods', `choose who answers "${role}"`);
   if (!providersOf(role).some((e) => e.manifest.id === id)) throw new Error(`${id} does not provide "${role}"`);
   settings.roles = { ...settings.roles, [role]: id };
   writeJson('settings.json', settings);
@@ -7350,6 +7513,7 @@ ipcMain.handle('rednode:tasks:packages', (event) => {
 
 ipcMain.handle('rednode:tasks:debug', (event, id, on) => {
   const who = fromAdmin(event);
+  assistRefusal(event, strongPackage(apps.get(String(id))) ? 'player' : 'code', `debug ${id}`);
   const entry = apps.get(String(id));
   if (!entry || entry.pinned) throw new Error(`No package "${id}"`);
   if (entry.builtin) throw new Error(`${entry.manifest.name} is part of REDnode`);
@@ -7365,6 +7529,7 @@ ipcMain.handle('rednode:tasks:debug', (event, id, on) => {
 // for its window; where: 'overlay' (in the game, default) or 'desktop'.
 ipcMain.handle('rednode:tasks:inspect', (event, id, what, where) => {
   fromAdmin(event);
+  assistRefusal(event, strongPackage(apps.get(String(id))) ? 'player' : 'code', `open a debugger on ${id}`);
   const entry = apps.get(String(id));
   if (!entry || entry.pinned) throw new Error(`No package "${id}"`);
   const place = where === 'desktop' ? 'desktop' : 'overlay';
@@ -7403,6 +7568,7 @@ ipcMain.handle('rednode:pkg:mcp', (event) => mcpFor(packageOf(event)));
 
 ipcMain.handle('rednode:apps:grant', (event, id, permission, granted) => {
   fromLauncher(event);
+  assistRefusal(event, permissionNeed(permission, id), `change the permission ${permission}`);
   const entry = apps.get(id);
   if (!entry || typeof permission !== 'string' || !asksFor(entry.manifest, permission)) throw new Error(`"${id}" does not ask for ${permission}`);
   const list = new Set(settings.apps[id]?.granted ?? []);
@@ -7708,6 +7874,8 @@ ipcMain.handle('rednode:tools:list', async (event) => {
 // A switch: one tool (key), or a whole package (group), or "Off for new packages".
 ipcMain.handle('rednode:tools:set', (event, what, id, on) => {
   const who = fromAdmin(event);
+  // Which tools assistants and mods have: never changed by an assistant's own input.
+  assistRefusal(event, 'player', "switch assistants' and mods' tools");
   const t = mcpToolSettings();
   if (what === 'tool') {
     if (on) {
@@ -7810,8 +7978,8 @@ function mcpHost() {
       return w && !w.win.isDestroyed() ? w.win.webContents : null;
     },
     consoleOf: (id) => windowOfApp(id)?.console ?? null,
-    windowInput: (who, id, steps) => windowInputs.input(who, id, steps),
-    windowControls: (id) => windowInputs.controls(id),
+    windowInput: (who, id, steps, ctx) => windowInputs.input(who, id, steps, () => sessionBoxes(ctx)),
+    windowControls: (id, ctx) => windowInputs.controls(id, sessionBoxes(ctx)),
     windowPlaces,
     call: bridgeCall,
     reloadArchives: (files, refresh) => reloadArchives({ mcp: true }, { files, refresh }),
@@ -7841,6 +8009,7 @@ function mcpHost() {
 
 ipcMain.handle('rednode:host:mcp', (event, on) => {
   fromLauncher(event);
+  assistRefusal(event, 'player', 'switch the MCP server');
   if (typeof on === 'boolean') {
     settings.mcp = { ...settings.mcp, enabled: on };
     writeJson('settings.json', settings);
@@ -7857,6 +8026,7 @@ ipcMain.handle('rednode:host:mcp-status', (event) => {
 
 ipcMain.handle('rednode:host:mcp-command', (event) => {
   fromLauncher(event);
+  assistRefusal(event, 'player', "copy the MCP server's setup");
   clipboard.writeText(mcpCommand());
   return true;
 });
@@ -7907,9 +8077,9 @@ ipcMain.handle('rednode:testask:pending', (event) => {
   fromTestAsk(event);
   return testAskView(testAsks[0]);
 });
-ipcMain.handle('rednode:testask:answer', (event, aid, allow, minutes, tools) => {
+ipcMain.handle('rednode:testask:answer', (event, aid, allow, minutes, boxes) => {
   fromTestAsk(event);
-  return answerTestAsk(Number(aid), allow === true, minutes, tools === true);
+  return answerTestAsk(Number(aid), allow === true, minutes, boxes);
 });
 // The launcher's line for each running test session, with End.
 ipcMain.handle('rednode:tests:list', (event) => {
@@ -7945,6 +8115,7 @@ ipcMain.handle('rednode:connect:clients', (event) => {
 
 ipcMain.handle('rednode:connect:revoke', (event, id) => {
   fromLauncher(event);
+  assistRefusal(event, 'player', "revoke an assistant's sign-in");
   oauthFor().revoke(String(id));
   for (const [token, s] of testSessions) if (s.client && s.client === String(id)) endTestSession(token, 'its sign-in was revoked');
   return oauthFor().clients();
@@ -7992,6 +8163,7 @@ ipcMain.handle('rednode:host:hot-reload', (event, on) => {
 // Development folders (#16): the list, or add and remove one. The launcher's Settings drawer.
 ipcMain.handle('rednode:host:dev-folders', (event, op, dir) => {
   fromLauncher(event);
+  if (op !== 'list') assistRefusal(event, 'code', 'change the development folders');
   return changeDevFolders(op, dir);
 });
 
@@ -8079,6 +8251,7 @@ function keyLikeId(id) {
 
 ipcMain.handle('rednode:host:keys', async (event, op, service, key) => {
   fromLauncher(event);
+  assistRefusal(event, 'player', 'use the keys');
   const k = await sharedKeys();
   if (op === 'set' && !k.SERVICES[service] && keyLikeId(String(service ?? ''))) {
     throw new Error('That looks like a key, not a service id');
@@ -8441,6 +8614,10 @@ function openApp(entry) {
   const w = { id, app: entry, win, dragRegions: [], console: [], size };
   windows.set(id, w);
   windowStats.set(id, { frames: 0 });
+  // A page reloaded while an assistant's window_input runs in it starts with no input guard: send it again.
+  win.webContents.on('dom-ready', () => {
+    if (w.assistInput && w.assistBoxes) win.webContents.send('rednode:assist-guard', { id: 0, on: true, boxes: [...w.assistBoxes] });
+  });
 
   if (!windowed) {
     win.webContents.setFrameRate(FPS);

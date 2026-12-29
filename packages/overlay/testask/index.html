@@ -14,8 +14,10 @@
   .row { display: flex; align-items: center; gap: 10px; }
   .length { margin: 0 0 12px; font-size: 15px; }
   .length rn-input { width: 96px; }
-  .tools { margin: 0 0 4px; }
-  #tools-note { margin: 0 0 12px 56px; }
+  .boxes-head { margin: 4px 0 4px; font-size: 15px; }
+  .box { margin: 0; }
+  .box .what { margin: -4px 0 6px 56px; font-size: 13px; color: var(--rn-dim); line-height: 1.35; }
+  .boxes-foot { margin: 2px 0 12px; font-size: 13px; }
   #left { flex: 1; font: 600 13px var(--rn-mono); color: var(--rn-dim); }
   kbd { font: 700 12px var(--rn-mono); padding: 1px 6px; border: 1px solid var(--rn-line); color: var(--rn-fg); }
 </style>
@@ -31,8 +33,20 @@
       <rn-input id="length" type="number" title="How long the session lasts, 1 to 480 minutes"></rn-input>
       <span>minutes <span class="dim" id="range">(1 to 480)</span></span>
     </div>
-    <div class="tools"><rn-toggle id="tools" label="Also let tools on this PC call mods while this runs" title="Tools such as EDGEdirector in VS Code may call a mod's service without REDnode's Editor request window, until the session ends"></rn-toggle></div>
-    <p class="dim" id="tools-note">Off: each tool asks in the Editor request window. Live TweakDB changes and archive swaps from tools still ask.</p>
+    <p class="boxes-head">Also let it, until the session ends:</p>
+    <div class="box"><rn-toggle id="box-look" data-box="look" label="Look round REDnode"></rn-toggle>
+      <p class="what">Open, scroll, filter and select in the launcher, Mod Manager, Pins, Mod log and Task Manager; open and close apps; take pictures.</p></div>
+    <div class="box"><rn-toggle id="box-mods" data-box="mods" label="Change mods and settings"></rn-toggle>
+      <p class="what">Switches, settings, most permissions, spaces, pins, Pin to HUD, restarts, Get, Update and Remove.</p></div>
+    <div class="box"><rn-toggle id="box-code" data-box="code" label="Run code"></rn-toggle>
+      <p class="what">The Console, editing and running in the Mod Editor and UI Workbench, debuggers on mods, Developer mode, End task. The Console runs code as you do, so it can reach anything on this PC, your keys included: tick it only for an assistant you would trust at your keyboard.</p></div>
+    <div class="box"><rn-toggle id="box-saves" data-box="saves" label="Saves"></rn-toggle>
+      <p class="what">Load, save and delete saves in the Save Manager.</p></div>
+    <div class="box"><rn-toggle id="box-agent" data-box="agent" label="REDagent and other assistants"></rn-toggle>
+      <p class="what" id="agent-what">Type in REDagent's chat, which spends on your Anthropic key: up to $2.00 this session.</p></div>
+    <div class="box"><rn-toggle id="box-tools" data-box="tools" label="Tools on this PC call mods"></rn-toggle>
+      <p class="what">Tools such as EDGEdirector in VS Code call a mod's service without the Editor request window. Their live TweakDB changes and archive swaps still ask.</p></div>
+    <p class="dim boxes-foot">Always yours alone in REDnode's windows: its questions like this one, permissions for your keys, REDnode's tools and assistants, the MCP server and sign-ins, which tools assistants have, and your keys (but see Run code).</p>
     <p id="error" hidden></p>
     <div class="row" id="buttons">
       <span id="left">Press <kbd>F10</kbd> to use the mouse here.</span>

@@ -41,6 +41,100 @@ ipcRenderer.on('rednode:event', (_event, message) => {
   for (const fn of listeners) fn(message);
 });
 
+// The input guard (0.106.0): while an assistant's window_input runs in this window, the host turns
+// it on with the test session's boxes (look, mods, code, saves, agent), and every press, click and
+// key that arrives is checked against the innermost data-rn-guard over its target, here in the
+// page and as the event arrives, so a page that changed after the host's own check still refuses
+// it. "player" (or a guard with no value) is refused in any session. The state lives in this
+// isolated world, out of the page's reach; it ends with the host's off, or by itself after 75 s.
+// The player's own input in the same moment is checked too: they are not at the PC in a test.
+let assistGuard = null; // { boxes: Set, until }
+ipcRenderer.on('rednode:assist-guard', (_event, m) => {
+  assistGuard = m && m.on ? { boxes: new Set(m.boxes || []), until: Date.now() + 75000 } : null;
+  ipcRenderer.send('rednode:assist-guard-ack', m && m.id);
+});
+// An element may also name a box for one kind of event only, which comes first at that element:
+// data-rn-guard-dblclick (a double-click), data-rn-guard-key (keys typed while it or something in it
+// has focus), data-rn-guard-drop (where a drag ends: the element under the pointer at the release,
+// when the pointer moved since the press). The Save Manager loads a save on a double-click or Enter,
+// with no question at the main menu, and moves saves by dragging, while a single click only selects.
+// A label changes its control: both guards count, joined with "+", as window-input.js does.
+const guardUp = (el) => el.parentElement || (el.parentNode && el.parentNode.host) || null;
+const guardKind = (type) => (type === 'dblclick' ? 'data-rn-guard-dblclick' : /^key|^beforeinput$|^paste$/.test(type) ? 'data-rn-guard-key' : null);
+const guardAt = (e, kind) => {
+  if (!e.hasAttribute) return null;
+  if (kind && e.hasAttribute(kind)) return e.getAttribute(kind) || 'player';
+  if (e.hasAttribute('data-rn-guard')) return e.getAttribute('data-rn-guard') || 'player';
+  return null;
+};
+const guardNeedUp = (el, kind = null) => {
+  for (let e = el; e; e = guardUp(e)) {
+    const n = guardAt(e, kind);
+    if (n) return n;
+  }
+  return null;
+};
+function guardNeed(path, type) {
+  const kind = guardKind(type);
+  const needs = new Set();
+  let own = null;
+  for (const e of path) {
+    if (!own) own = guardAt(e, kind);
+    if (e.tagName === 'LABEL' && e.control) {
+      const c = guardNeedUp(e.control);
+      if (c) needs.add(c);
+    }
+  }
+  if (own) needs.add(own);
+  if (needs.size > 1) needs.delete('look');
+  return [...needs];
+}
+const guardAtPoint = (x, y) => {
+  let el = document.elementFromPoint(x, y);
+  while (el && el.shadowRoot) {
+    const inner = el.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === el) break;
+    el = inner;
+  }
+  return el;
+};
+let guardPress = null; // where the last press was, to tell a drag's release from a click's
+function guardCheck(event) {
+  if (event.type === 'pointerdown' || event.type === 'mousedown') guardPress = { x: event.clientX, y: event.clientY };
+  if (!assistGuard) return;
+  if (Date.now() > assistGuard.until) {
+    assistGuard = null;
+    return;
+  }
+  const needs = guardNeed(event.composedPath(), event.type);
+  // The release of a drag: where it lands needs that place's drop box too.
+  if ((event.type === 'pointerup' || event.type === 'mouseup') && guardPress && Math.hypot(event.clientX - guardPress.x, event.clientY - guardPress.y) > 4) {
+    const land = guardNeedUp(guardAtPoint(event.clientX, event.clientY), 'data-rn-guard-drop');
+    if (land) needs.push(land);
+  }
+  if (event.type === 'drop') {
+    const land = guardNeedUp(guardAtPoint(event.clientX, event.clientY), 'data-rn-guard-drop');
+    if (land) needs.push(land);
+  }
+  const refused = needs.find((n) => n !== 'look' ? n === 'player' || !assistGuard.boxes.has(n) : !assistGuard.boxes.has('look'));
+  if (!refused) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  // A refused release ends the drag it would have ended: the page hears a cancel, so a drag left
+  // half done cannot complete on the next plain click.
+  if (event.type === 'pointerup') {
+    try {
+      event.target.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, composed: true, pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY }));
+    } catch {
+      // nothing to cancel
+    }
+  }
+  console.warn(`[rn-guard] ${event.type} refused: the control needs ${refused === 'player' ? 'the player' : `the test session's "${refused}" box`}`);
+}
+for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu', 'keydown', 'keypress', 'keyup', 'beforeinput', 'paste', 'drop']) {
+  window.addEventListener(type, guardCheck, true);
+}
+
 contextBridge.exposeInMainWorld('rednode', {
   /** Calls a game method through the bridge. Resolves with its result. */
   call: (method, params) => ipcRenderer.invoke('rednode:call', method, params),
@@ -186,7 +280,7 @@ contextBridge.exposeInMainWorld('rednode', {
   /** REDnode's Test session window only (#57 step 2): the waiting request, and the player's answer. */
   testask: {
     pending: () => ipcRenderer.invoke('rednode:testask:pending'),
-    answer: (aid, allow, minutes, tools) => ipcRenderer.invoke('rednode:testask:answer', aid, allow, minutes, tools),
+    answer: (aid, allow, minutes, boxes) => ipcRenderer.invoke('rednode:testask:answer', aid, allow, minutes, boxes),
   },
   /** The mod log, for apps built into REDnode. Other apps get an error. New lines arrive as {event: 'mod-log', entries}. */
   logs: {

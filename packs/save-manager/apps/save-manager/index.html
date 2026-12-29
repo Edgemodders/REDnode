@@ -92,34 +92,35 @@
   .dialog { width: min(680px, 90%); }
 </style>
 </head>
-<body>
+<!-- data-rn-guard: the test session box an assistant needs (REDnode 0.106.0). Keys need saves anywhere in the page (Enter loads the selected save, Delete deletes), but in the search box. -->
+<body data-rn-guard-key="saves">
   <rn-window id="win" title="Save Manager" draggable closable>
     <div class="bar">
       <button class="mini" id="back" title="Back (Alt+Left)">◀</button>
       <button class="mini" id="up" title="Up one folder (Backspace)">▲</button>
       <div id="crumbs"></div>
-      <rn-input id="search" clearable placeholder="Search this view"></rn-input>
+      <rn-input id="search" data-rn-guard-key="look" clearable placeholder="Search this view"></rn-input>
       <rn-select id="viewPick"></rn-select>
     </div>
     <div class="bar">
-      <button class="mini" id="saveHere" title="Save the game you are in, here, with a name of your own">Save here</button>
-      <button class="mini" id="newFolder" title="A new folder here">New folder</button>
-      <button class="mini" id="load" title="Load the selected save (Enter)">Load</button>
-      <button class="mini" id="rename" title="Rename (F2): a save's name here, or a folder">Rename</button>
-      <button class="mini" id="move" title="Move the selection to a folder">Move to…</button>
-      <button class="mini" id="unfile" title="Take the selected saves out of their folder (the saves stay)">Remove from folder</button>
-      <button class="mini danger" id="delete" title="Delete (Del): saves are deleted from the game; folders only from Save Manager">Delete</button>
+      <button class="mini" id="saveHere" data-rn-guard="saves" title="Save the game you are in, here, with a name of your own">Save here</button>
+      <button class="mini" id="newFolder" data-rn-guard="saves" title="A new folder here">New folder</button>
+      <button class="mini" id="load" data-rn-guard="saves" title="Load the selected save (Enter)">Load</button>
+      <button class="mini" id="rename" data-rn-guard="saves" title="Rename (F2): a save's name here, or a folder">Rename</button>
+      <button class="mini" id="move" data-rn-guard="saves" title="Move the selection to a folder">Move to…</button>
+      <button class="mini" id="unfile" data-rn-guard="saves" title="Take the selected saves out of their folder (the saves stay)">Remove from folder</button>
+      <button class="mini danger" id="delete" data-rn-guard="saves" title="Delete (Del): saves are deleted from the game; folders only from Save Manager">Delete</button>
       <span class="grow"></span>
       <button class="mini" id="refresh" title="Read the game's saves again">Refresh</button>
-      <button class="mini" id="where" title="Where Save Manager keeps its library of folders and names">Library…</button>
+      <button class="mini" id="where" data-rn-guard="saves" title="Where Save Manager keeps its library of folders and names">Library…</button>
     </div>
     <div class="main" id="main">
-      <div id="tree"></div>
+      <div id="tree" data-rn-guard-drop="saves"></div>
       <div id="splitter" title="Drag to size the folders"></div>
-      <div id="content" tabindex="0"></div>
+      <div id="content" tabindex="0" data-rn-guard-dblclick="saves" data-rn-guard-drop="saves"></div>
     </div>
     <div id="status"><span class="msg" id="msg"></span><span id="count"></span></div>
-    <div id="modal"><div class="dialog" id="dialog"></div></div>
+    <div id="modal" data-rn-guard="saves"><div class="dialog" id="dialog"></div></div>
   </rn-window>
 <script type="module" src="app.js"></script>
 </body>
