@@ -37,7 +37,7 @@ REDnode runs overlay apps (web pages drawn on top of the game) and Node mods (No
 - api_read, api_call, api_get: live calls into the game. Game objects come back as {"$ref": n, "$type": "..."}; pass {"$ref": n} back as self. Most functions take the game instance first: pass {}. 64-bit numbers are strings. References die when a save loads.
 For a quest: game_facts and game_journal read facts and journal entries; game_facts_set, game_journal_set and game_teleport change the player's save or move V, and ask first.
 For tests: game_saves lists the player's saves (read only, from the main menu too); game_load loads one by name or index, or the last save, waits until V is in the world, and asks first.
-game_input plays keys, mouse moves and clicks into the game, in front or not, and asks first; look with game_image afterwards. overlay_mode sets the overlay's mode (hidden, passive, interactive) as F10 does, and asks first.
+game_input plays keys, mouse moves and clicks into the game, in front or not, and asks first; look with game_image afterwards. sound_trace reads the names of the sound events the game posts for some seconds (read only, nothing recorded): proof a voice line or sound was started, not that it was heard. overlay_mode sets the overlay's mode (hidden, passive, interactive) as F10 does, and asks first.
 For a test of many steps: test_session_start asks the player, in the game, for a test session of up to 60 minutes; while it runs, test_call runs the tools that ask first (game_load, game_input, overlay_mode, window_input, game_teleport, api_call, the world_* changes and the rest) by name without asking. test_session_end ends it when the test is done.
 Use api_read for reads: it runs functions named like reads (Get, Is, Has, Can, Find) and a TweakDB record's methods, and refuses the rest. api_call runs any function and can change the player's game, such as their money or health; archives_reload replaces files in the game's mod folder. Both ask the player before every call.
 Installed mods offer tools of their own, named <package>__<function>, described by the mod's author: those marked read-only run without asking, the rest ask the player first. mod_services lists every mod's tools, including ones started after this list was read; mod_read and mod_call call them by package and function.
@@ -318,6 +318,31 @@ function createMcp(host) {
       async () => text(host.perf()),
     );
 
+    if (host.soundTrace) {
+      mcp.registerTool(
+        'sound_trace',
+        {
+          title: 'Sound trace',
+          description:
+            "Reads the sound events the game posts to its audio engine (Wwise) for some seconds, with their names where REDbridge's list has them: " +
+            'a voice line, a footstep, a weapon. Each one proves the game started that sound on a game object, not that it was heard (a lost audio device still posts), ' +
+            'and a Wwise game object is not an entity id. Names and ids only: no sound is recorded. Start what should make the sound first (a scene, a play), or call this and then act within the window.',
+          inputSchema: {
+            seconds: z.number().min(1).max(60).optional().describe('How long to read, 1 to 60 seconds (10 by default)'),
+            match: z.string().max(80).optional().describe('Only events whose name (or #id) contains this, such as "judy" or "vo_"'),
+          },
+          annotations: READ,
+        },
+        async ({ seconds, match }) => {
+          try {
+            return text(await host.soundTrace(who, { seconds, match }));
+          } catch (err) {
+            return fail(err.message);
+          }
+        },
+      );
+    }
+
     mcp.registerTool(
       'gameapi_lookup',
       {
@@ -407,7 +432,10 @@ function createMcp(host) {
         exact: z.boolean().optional().describe('With text: only an exact match'),
         selector: z.string().optional().describe('A CSS selector, looked up inside open shadow roots too'),
         nth: z.number().int().min(0).optional().describe('Which match, from 0 (smallest control first for text)'),
+        delta: z.number().optional().describe('With scroll only: the amount, as the step\'s own delta'),
+        dy: z.number().optional().describe('With scroll only: the same as delta'),
       })
+      .strict()
       .describe('A point { x, y }, a control by { text }, or { selector }');
     mcp.registerTool(
       'window_input',
@@ -444,7 +472,7 @@ function createMcp(host) {
                 ctrl: z.boolean().optional(),
                 shift: z.boolean().optional(),
                 alt: z.boolean().optional(),
-              }),
+              }).strict(),
             )
             .min(1)
             .max(60)

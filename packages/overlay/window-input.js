@@ -366,7 +366,7 @@ function createWindowInput(deps) {
           }
           results.push({ step: i + 1, clicked: { x: r.x, y: r.y }, button, ...(s.double ? { double: true } : {}), at: r.at, ...(r.count > 1 ? { matches: r.count } : {}) });
         } else if (s.scroll) {
-          const delta = Number(s.delta ?? -120);
+          const delta = Number(s.delta ?? s.scroll?.delta ?? s.scroll?.dy ?? -120);
           send({ type: 'mouseWheel', x: r.x, y: r.y, deltaX: 0, deltaY: delta, modifiers: m });
           results.push({ step: i + 1, scrolled: { x: r.x, y: r.y, delta }, at: r.at });
         } else {

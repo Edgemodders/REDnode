@@ -4791,13 +4791,13 @@ async function soundCall(id, method, params) {
       return r;
     }
     case 'sound.trace': {
-      // The Sound Tracer's hooks (soundtrace.cpp): on while any package traces.
+      // The Sound Tracer's hooks (soundtrace.cpp): on while any package (or sound_trace) traces.
       if (params.on === false) {
-        if (tracers.delete(id) && !tracers.size) return stopTrace(`${id} stopped it`);
-        return { tracing: tracers.size > 0 };
+        if (tracers.delete(id) && !tracers.size && !traceListeners.size) return stopTrace(`${id} stopped it`);
+        return { tracing: tracers.size > 0 || traceListeners.size > 0 };
       }
       const r = await bridgeCall('trace.start', {});
-      if (!tracers.size) startTraceLog();
+      if (!tracers.size && !traceListeners.size) startTraceLog();
       tracers.add(id);
       loadEventNames();
       log(`Sound trace: ${id} traces (PostEvent ${r.postEvent}, lookup ${r.lookup}, hooks ${r.attached.join(', ')})`);
@@ -4814,6 +4814,9 @@ async function soundCall(id, method, params) {
 // carries `names` for the events in it that have one. Every post and load also goes to
 // rednode-sound-trace.log beside the mod log; the last session's file is kept as .prev.log.
 const tracers = new Set();
+// sound_trace (MCP, 0.106.1): an assistant's reading of the events the game posts, for a few
+// seconds. Names and ids only: no sound is recorded. Each listener is a function given every batch.
+const traceListeners = new Set();
 const variationTurn = new Map(); // "package|event" -> the next variation sound.playGame plays
 let eventNames = null; // Map(Wwise id -> event name), once loaded
 let eventTags = new Map(); // Wwise id -> the list's tags for it (a category, a weapon...)
@@ -4960,7 +4963,8 @@ function onSoundTrace(m) {
       if (name) m.names[event] = name;
     }
   }
-  if (tracers.size) logTraceBatch(m);
+  if (tracers.size || traceListeners.size) logTraceBatch(m);
+  for (const fn of traceListeners) fn(m);
   for (const id of tracers) {
     if (!packageRunning(id)) continue;
     mods?.toMod(id, m);
@@ -4971,7 +4975,56 @@ function onSoundTrace(m) {
 function checkTracers() {
   const before = tracers.size;
   for (const id of [...tracers]) if (!packageRunning(id)) tracers.delete(id);
-  if (before && !tracers.size) Promise.resolve(stopTrace('its package stopped')).catch(() => {});
+  if (before && !tracers.size && !traceListeners.size) Promise.resolve(stopTrace('its package stopped')).catch(() => {});
+}
+
+/**
+ * sound_trace (MCP, read only): the sound events the game posts to Wwise for `seconds` (1 to 60),
+ * with their names where REDbridge's list has them. A post shows the game started a sound on a
+ * game object; it does not show that it was heard (a lost audio device still posts).
+ */
+async function soundTraceForAgent(who, { seconds = 10, match } = {}) {
+  if (!connected) throw new Error('Not connected to the game');
+  const ms = Math.min(60, Math.max(1, Number(seconds) || 10)) * 1000;
+  const want = typeof match === 'string' && match.trim() ? match.trim().toLowerCase() : null;
+  const posts = [];
+  let dropped = 0;
+  const started = Date.now();
+  const listener = (m) => {
+    for (const [t, event, object, playing] of m.posts ?? []) posts.push({ ms: Math.max(0, Math.round(traceStarted + t - started)), event: event >>> 0, object: String(object), playing });
+    dropped += m.dropped ?? 0;
+  };
+  loadEventNames();
+  const first = !tracers.size && !traceListeners.size;
+  const r = await bridgeCall('trace.start', {});
+  if (first) startTraceLog();
+  traceListeners.add(listener);
+  log(`Sound trace: ${who?.name ?? 'an assistant'} reads the game's sound events for ${ms / 1000} s (sound_trace)`);
+  try {
+    await new Promise((res) => setTimeout(res, ms));
+  } finally {
+    traceListeners.delete(listener);
+    if (!tracers.size && !traceListeners.size) Promise.resolve(stopTrace('sound_trace ended')).catch(() => {});
+  }
+  const named = posts.map((p) => ({ ...p, name: eventNames?.get(p.event) ?? null, played: p.playing !== 0 }));
+  const kept = want ? named.filter((p) => (p.name ?? `#${p.event}`).toLowerCase().includes(want)) : named;
+  const byName = new Map();
+  for (const p of kept) {
+    const k = p.name ?? `#${p.event}`;
+    byName.set(k, (byName.get(k) ?? 0) + 1);
+  }
+  return {
+    seconds: ms / 1000,
+    posted: named.length,
+    ...(want ? { matching: kept.length, match } : {}),
+    names: eventNames ? 'ready' : eventNamesLoading ? 'loading (ids only this time)' : 'none (no REDbridge list: ids only)',
+    ...(dropped ? { dropped } : {}),
+    hooks: r?.attached ?? null,
+    counts: [...byName].sort((a, b) => b[1] - a[1]).slice(0, 100).map(([name, n]) => ({ name, n })),
+    events: kept.slice(0, 400).map(({ ms: t, event, name, object, played }) => ({ ms: t, event, name, object, played })),
+    ...(kept.length > 400 ? { more: kept.length - 400 } : {}),
+    note: 'Each event is one the game posted to its audio engine: proof that a sound or voice line was started on that game object, not that it was heard (a Wwise game object is not an entity id). No sound is recorded.',
+  };
 }
 
 // Game sound events a package posted (sound.event), as "on\nname": the game plays them, so
@@ -5787,7 +5840,7 @@ ipcMain.handle('rednode:mods:copy-inspector', (event, id) => {
 
 ipcMain.handle('rednode:host:developer', (event, on) => {
   fromLauncher(event);
-  assistRefusal(event, 'code', 'switch Developer mode');
+  if (typeof on === 'boolean') assistRefusal(event, 'code', 'switch Developer mode');
   if (typeof on === 'boolean' && on !== !!settings.developer) {
     settings.developer = on;
     writeJson('settings.json', settings);
@@ -6909,12 +6962,16 @@ async function playInput(ctx, who, { steps, closeOverlay }) {
     }
     const complete = last.why === 'done';
     const unread = last.posted - last.readByGame;
+    // A wait at the end has no event after it, so the plugin's play ends before it: wait it out here.
+    let tail = 0;
+    for (let i = steps.length - 1; i >= 0 && steps[i]?.wait !== undefined; i--) tail += Math.max(0, Number(steps[i].wait) || 0);
+    if (complete && tail) await new Promise((r) => setTimeout(r, Math.min(tail, 60000)));
     return {
       played: complete,
       ...(complete ? {} : { why: last.why }),
       events: last.events,
       done: last.done,
-      ms: last.ms,
+      ms: last.ms + (complete ? tail : 0),
       inFront: last.inFront,
       ...(unread > 0 ? { note: `The game did not read ${unread} of ${last.posted} events: it was loading, or not taking input` } : {}),
     };
@@ -7980,6 +8037,7 @@ function mcpHost() {
       return w && !w.win.isDestroyed() ? w.win.webContents : null;
     },
     consoleOf: (id) => windowOfApp(id)?.console ?? null,
+    soundTrace: soundTraceForAgent,
     windowInput: (who, id, steps, ctx) => windowInputs.input(who, id, steps, () => sessionBoxes(ctx)),
     windowControls: (id, ctx) => windowInputs.controls(id, sessionBoxes(ctx)),
     windowPlaces,
@@ -8011,7 +8069,7 @@ function mcpHost() {
 
 ipcMain.handle('rednode:host:mcp', (event, on) => {
   fromLauncher(event);
-  assistRefusal(event, 'player', 'switch the MCP server');
+  if (typeof on === 'boolean') assistRefusal(event, 'player', 'switch the MCP server');
   if (typeof on === 'boolean') {
     settings.mcp = { ...settings.mcp, enabled: on };
     writeJson('settings.json', settings);

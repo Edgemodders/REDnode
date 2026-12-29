@@ -462,7 +462,7 @@ Checked in the mock game (scratchpad `t106/run.sh`, 28, with the review's: a key
 
 ### A test session's boxes: test
 
-REDnode 0.106.0 and REDagent 0.4.8 in the game. About 20 minutes; EDGEweb's session (or Claude here) drives through MCP while the owner watches once. Before: a save loaded, REDnode's MCP server on, the assistant connected to REDnode.
+REDnode 0.106.1 (or later) and REDagent 0.4.8 in the game. About 25 minutes; EDGEweb's session (or Claude here) drives through MCP while the owner watches once. Before: a save loaded, REDnode's MCP server on, the assistant connected to REDnode.
 
 1. **Do:** the assistant asks for a test session. **Should see:** the Test session window lists six boxes under "Also let it, until the session ends", all OFF.
 2. **Look:** does the window show all six boxes with their notes, and the line "Always yours alone", with nothing cut off?
