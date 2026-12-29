@@ -732,7 +732,23 @@ By the owner, dev PC. The game starts and the save loads. Two things seen:
 
 Read from the game's own node on the way (`tools/game-matrices.mjs`): a piece's cross-sections need not start at its entry's place nor number five (a 12 m template stretched over 26.7 m with nine, about 3.3 m apart, in a frame shared along the road), and on a slope the Y and Z rows tilt with the road.
 
-**Second build** (deployed through EDGEdeck on 2026-12-04 as `hong-kong-roads-5`, awaiting its run): every piece of every run in one bended road node (487 pieces, 2,435 cross-sections).
+**Second build** (deployed through EDGEdeck on 2026-12-04 as `hong-kong-roads-5`; since 2026-12-13 also inside the Hong Kong player mod, whose `mod.json` takes its streets from `Projects/HongKongRoads/source/archive`): every piece of every run in one bended road node (487 pieces, 2,435 cross-sections).
+
+### F1: second run (2026-12-29, the second build)
+
+By EDGEweb's run in the owner's test session, REDnode 0.105.3, game 2.51, in daylight; all six steps. **One bended node for all pieces mends the broken streets.**
+
+| Step | Result |
+|---|---|
+| 1. Start and load | As expected |
+| 2. Roads where the map's streets are, pieces meeting | As expected. From (-11001, -73) east, Salisbury Road is one unbroken three-lane road with its lane lines running through every join, as far as can be seen, with the second carriageway beside it; nothing floats aside; Canton Road the same. At the step's own point (-11073, -137) the road is not seen: V stands on a dark flat sheet of the map's ground lying over it, and the road comes out from under it further on |
+| 3. Walking, and the type's fit | As expected. V walked 6 s along it over the joins without falling or catching. Three lanes fill the space between the buildings at Salisbury Road; Canton Road's right edge runs close to a building wall, with no room for a sidewalk |
+| 4. Junctions | **Not as expected for one kind.** A side road meeting the side of a main road stops as planned (Canton Road's end at Salisbury Road). Where a road meets another road's end, half the main road's width is left open too: run 47's end (-11040, -95) to run 15's start (-11038, -88), about 7.5 m of nothing across the whole street. `fill.mjs` likely stops at an edge that is not there. EDGEweb's count from `fill.json`: 15 of 103 road ends near another road are over 3 m from that road's edge, 3 by more than its width |
+| 5. Where it is wrong | Heights at the junctions: 68 of those 103 ends are more than 1 m higher or lower than the road they meet; the worst seen, run 33's start (-10924, -74, z 46.1) to run 22's end (-10919, -75, z 50.4), a 4.3 m step in one carriageway, and two carriageways side by side at different heights. Under the roads only the stepped ground: V would drop through every gap. The street-level ground question |
+| 6. Frame rate | 68 to 74 a second on the roads (53 at the save's own place in Dogtown just before): it holds |
+
+What it decides: a sector's bended road pieces belong in one node, as the game's own sectors hold them. Left: the end-to-end junction gaps (a fix in `fill.mjs`: stop a run at the other road's real edge, or join it when they meet end to end), and the heights, which need the street-level ground; whether to build that next is the owner's decision.
+
 
 ### F1 test
 
