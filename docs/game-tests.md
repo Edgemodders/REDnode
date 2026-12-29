@@ -473,3 +473,12 @@ REDnode 0.106.0 and REDagent 0.4.8 in the game. About 20 minutes; EDGEweb's sess
 7. **Do:** the assistant tries the launcher's **MCP server** switch. **Should see:** refused, as the player's alone; the switch does not move.
 8. **Do:** a new session with **Run code** too: the assistant types `1 + 1` in the Console and runs it. **Should see:** the Console answers 2.
 9. **Do:** a new session with **REDagent and other assistants** too: the assistant asks REDagent a one-line question in its chat. **Should see:** REDagent answers; its cost shows (well under $2.00).
+
+### Two gaps in window_input from EDGEweb's sitting (2026-12-28, REDnode 0.105.3)
+
+Not in 0.106.0, which is built and waits for its deploy; for the build after it.
+
+| Gap | What happens | Likely fix |
+|---|---|---|
+| Inside an iframe | EDGEphone's screen is an iframe: `window_controls` lists nothing inside it, and a click or drag resolves to the iframe element (`"tag": "iframe"`, `"id": "screen"`) and does nothing inside. EDGEmobile's M4 test (MB9) cannot be run by a session | Read controls in every frame (`webContents.mainFrame.framesInSubtree`, each frame's `executeJavaScript`, boxes offset by the iframe's place), and send input into a frame in another process through `frames.js`, as the player's own input goes since #31 (an offscreen window's `sendInputEvent` does not reach such a frame). The page's guard runs in the main frame only: a REDnode window must not get an iframe |
+| A scroll's amount | `{ "scroll": { "x", "y", "dy": -1200 } }` and a `delta` of 400 both scrolled one notch down (`-120`). The amount is the step's own `delta`, beside `scroll`; inside the target, unknown keys are dropped without a word | Take `delta` (and `dy`) inside the scroll target too, and refuse a step or target with a key it does not know, naming it |
