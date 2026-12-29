@@ -15,15 +15,20 @@
   .length { margin: 0 0 12px; font-size: 15px; }
   .length rn-input { width: 96px; }
   .boxes-head { margin: 4px 0 4px; font-size: 15px; }
+  /* The six boxes in two columns (0.106.2): one column made the window taller than REDnode lets a
+     question window grow (900 px), and its buttons fell below its bottom edge (the owner, 4K). */
+  .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
   .box { margin: 0; }
-  .box .what { margin: -4px 0 6px 56px; font-size: 13px; color: var(--rn-dim); line-height: 1.35; }
+  .box .what { margin: -4px 0 8px 56px; font-size: 12.5px; color: var(--rn-dim); line-height: 1.3; }
   .boxes-foot { margin: 2px 0 12px; font-size: 13px; }
+  /* The answer stays in view: if the window is still too short, the text scrolls behind it. */
+  #buttons { position: sticky; bottom: 0; background: var(--rn-panel, #101318); padding: 8px 0 2px; }
   #left { flex: 1; font: 600 13px var(--rn-mono); color: var(--rn-dim); }
   kbd { font: 700 12px var(--rn-mono); padding: 1px 6px; border: 1px solid var(--rn-line); color: var(--rn-fg); }
 </style>
 </head>
 <body>
-  <rn-window title="An assistant asks for a test session" no-space no-rollup>
+  <rn-window title="An assistant asks for a test session" no-space no-rollup draggable>
     <p><b id="assistant">An assistant</b> asks to run a test in your game for <b id="minutes">30 minutes</b>.</p>
     <p class="why dim" id="why" hidden></p>
     <p>While it runs, it can change your game without asking for each step: load saves, move V, spawn and remove things, set facts and the weather, swap archives and call game functions.</p>
@@ -34,19 +39,21 @@
       <span>minutes <span class="dim" id="range">(1 to 480)</span></span>
     </div>
     <p class="boxes-head">Also let it, until the session ends:</p>
+    <div class="boxes">
     <div class="box"><rn-toggle id="box-look" data-box="look" label="Look round REDnode"></rn-toggle>
       <p class="what">Open, scroll, filter and select in the launcher, Mod Manager, Pins, Mod log and Task Manager; open and close apps; take pictures.</p></div>
     <div class="box"><rn-toggle id="box-mods" data-box="mods" label="Change mods and settings"></rn-toggle>
       <p class="what">Switches, settings, most permissions, spaces, pins, Pin to HUD, restarts, Get, Update and Remove.</p></div>
     <div class="box"><rn-toggle id="box-code" data-box="code" label="Run code"></rn-toggle>
-      <p class="what">The Console, editing and running in the Mod Editor and UI Workbench, debuggers on mods, Developer mode, End task. The Console runs code as you do, so it can reach anything on this PC, your keys included: tick it only for an assistant you would trust at your keyboard.</p></div>
+      <p class="what">The Console, editing and running in the Mod Editor and UI Workbench, debuggers on mods, Developer mode, End task. The Console runs as you do and can reach anything on this PC, keys included: only for an assistant you would trust at your keyboard.</p></div>
     <div class="box"><rn-toggle id="box-saves" data-box="saves" label="Saves"></rn-toggle>
       <p class="what">Load, save and delete saves in the Save Manager.</p></div>
     <div class="box"><rn-toggle id="box-agent" data-box="agent" label="REDagent and other assistants"></rn-toggle>
       <p class="what" id="agent-what">Type in REDagent's chat, which spends on your Anthropic key: up to $2.00 this session.</p></div>
     <div class="box"><rn-toggle id="box-tools" data-box="tools" label="Tools on this PC call mods"></rn-toggle>
       <p class="what">Tools such as EDGEdirector in VS Code call a mod's service without the Editor request window. Their live TweakDB changes and archive swaps still ask.</p></div>
-    <p class="dim boxes-foot">Always yours alone in REDnode's windows: its questions like this one, permissions for your keys, REDnode's tools and assistants, the MCP server and sign-ins, which tools assistants have, and your keys (but see Run code).</p>
+    </div>
+    <p class="dim boxes-foot" id="foot">Always yours alone in REDnode's windows: its questions like this one, permissions for your keys, REDnode's tools and assistants, the MCP server and sign-ins, which tools assistants have, and your keys (but see Run code).</p>
     <p id="error" hidden></p>
     <div class="row" id="buttons">
       <span id="left">Press <kbd>F10</kbd> to use the mouse here.</span>

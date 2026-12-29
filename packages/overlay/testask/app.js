@@ -94,8 +94,11 @@ function contentHeight() {
   const body = win.shadowRoot?.querySelector('.body');
   const below = body ? parseFloat(getComputedStyle(body).paddingBottom) || 14 : 14;
   const border = parseFloat(getComputedStyle(win).borderBottomWidth) || 0;
-  const bottom = row.getBoundingClientRect().bottom + (body?.scrollTop ?? 0);
-  return Math.ceil(bottom - win.getBoundingClientRect().top + below + border + 2);
+  // The row is sticky (it stays in view when the text is taller than the window): measure the
+  // text's end, the error line if shown, and add the row's own height.
+  const last = !$('error').hidden ? $('error') : $('foot');
+  const end = last.getBoundingClientRect().bottom + parseFloat(getComputedStyle(last).marginBottom || '0') + (body?.scrollTop ?? 0);
+  return Math.ceil(end - win.getBoundingClientRect().top + row.offsetHeight + below + border + 2);
 }
 
 $('allow').addEventListener('click', () => answer(true));

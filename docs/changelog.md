@@ -25,6 +25,8 @@ How to keep it:
 
 ### Fixed
 
+- The Test session window fits on screen with its six boxes (two columns, a wider window, its Allow and Deny always in view) and can be dragged by its title bar; on a 4K screen its bottom, with the buttons, fell below the screen.
+
 - `game_input` waits out a wait at the end of a play before it answers.
 - `window_input` takes a scroll's amount inside its target too (`delta` or `dy`), and refuses a key it does not know, by name, where it used to drop it without a word.
 
