@@ -2386,7 +2386,7 @@ function sessionBoxes(ctx) {
   const s = ctx?.token ? testSessions.get(ctx.token) : null;
   return s && s.ends > Date.now() ? new Set(s.boxes) : new Set();
 }
-const windowInputs = createWindowInput({ windowOfApp: (id) => windowOfApp(id), log: (t) => log(t), policy: windowInputPolicy, guard: assistGuard });
+const windowInputs = createWindowInput({ windowOfApp: (id) => windowOfApp(id), log: (t) => log(t), policy: windowInputPolicy, guard: assistGuard, route: (w, e, held) => assistRoute(w, e, held) });
 
 // ---------- pipe ----------
 
@@ -2651,6 +2651,52 @@ function frameRouter(w) {
   if (!hasRemoteFrames(w.win.webContents)) return null;
   w.frames = createRouter(w.win.webContents, log);
   return w.frames;
+}
+
+// window_input's events (window-input.js) over a frame in another process go through the
+// window's router, as the player's own do (EDGEmobile's MB9: a click on EDGEphone's screen
+// stopped at the <iframe>). True when the router took the event; false when the page itself
+// should get it by sendInputEvent. `held` is the call's own set of held buttons, already updated.
+const VK_OF_KEY = { ...Object.fromEntries(Object.entries(KEYS).map(([vk, n]) => [n, Number(vk)])), Insert: 45 };
+function vkOfKey(keyCode) {
+  const k = String(keyCode ?? '');
+  if (VK_OF_KEY[k]) return VK_OF_KEY[k];
+  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(k)) return 0x6f + Number(k.slice(1));
+  if (k.length === 1) {
+    const c = k.toUpperCase().charCodeAt(0);
+    if ((c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5a)) return c;
+  }
+  return null;
+}
+async function assistRoute(w, e, held) {
+  if (w.win.isDestroyed()) return false;
+  const router = frameRouter(w);
+  if (!router) return false;
+  const mods = (e.modifiers ?? []).filter((k) => k === 'control' || k === 'shift' || k === 'alt');
+  switch (e.type) {
+    case 'mouseMove':
+    case 'mouseDown':
+    case 'mouseUp':
+      return router.mouse({ type: e.type, x: e.x, y: e.y, button: e.button }, held);
+    case 'mouseWheel':
+      // sendInputEvent's deltaY and the plugin's delta share a sign: positive scrolls up.
+      return router.mouse({ type: 'mouseWheel', x: e.x, y: e.y, delta: e.deltaY }, held);
+    case 'keyDown':
+    case 'keyUp': {
+      if (!router.hasFocus()) return false;
+      const vk = vkOfKey(e.keyCode);
+      return vk === null ? false : router.key(e.type, vk, mods);
+    }
+    case 'char': {
+      if (!router.hasFocus()) return false;
+      const code = String(e.keyCode).charCodeAt(0);
+      // Enter's own keyDown already carries its text into the frame, as the player's does.
+      if (code < 32) return true;
+      return router.char(code);
+    }
+    default:
+      return false;
+  }
 }
 
 function onInput(m) {
@@ -6872,7 +6918,7 @@ function testBoxesNote(set) {
     code: 'run code (the Console, the Mod Editor, the UI Workbench, debuggers on mods): the Console runs as the player, so what stays refused in windows is reachable through it; the player was told',
     saves: 'use the Save Manager (load, save, delete)',
     agent: `use REDagent and other assistants, up to $${TEST_AGENT_CAP_USD.toFixed(2)} of the player's key this session`,
-    tools: 'let tools on this PC call mods',
+    tools: "let tools on this PC and you call mods' tools (test_call runs a running mod's tools by name)",
   };
   const on = TEST_BOXES.filter((b) => set.has(b));
   return on.length ? `The player ticked: ${on.map((b) => words[b]).join('; ')}.` : "The player ticked no box: REDnode's own windows stay closed to window_input.";
@@ -6895,10 +6941,12 @@ function answerTestAsk(aid, allow, minutes, boxes = []) {
 }
 
 /** The running session of a token, its call counted, or null. */
-function testSessionCall(token, tool) {
+function testSessionCall(token, tool, { modTool = false } = {}) {
   const s = token ? testSessions.get(token) : null;
   if (!s || s.ends <= Date.now()) return null;
   s.calls++;
+  // A mod's tool run by test_call counts under the tools box too, beside the editor tools' calls.
+  if (modTool) s.toolCalls++;
   log(`Test session: ${s.name} ran ${tool}`);
   notifyLauncher();
   return s;
@@ -8007,6 +8055,7 @@ function mcpHost() {
       end: (ctx) => endTestSession(ctx?.token, 'the assistant ended it'),
       call: testSessionCall,
       note: noteTestCall,
+      boxes: (ctx) => [...sessionBoxes(ctx)],
     },
     playInput,
     setOverlayMode,

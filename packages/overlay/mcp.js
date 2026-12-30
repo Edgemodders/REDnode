@@ -1677,8 +1677,30 @@ function createMcp(host) {
         async ({ tool, args }, extra) => {
           const t = own.get(tool);
           const names = testable();
-          if (!t) return fail(`No REDnode tool "${tool}" is offered now (no such tool, or the player switched it off). test_call runs: ${names.join(', ')}`);
-          if (tool === 'mod_call') return fail("Mods' tools are outside test sessions: call mod_call itself, which asks the player");
+          // A running mod's own tool (0.107.0, the owner's choice of 2026-12-30): run under the session's
+          // "Tools and assistants call mods" box, as the editor channel's service calls are.
+          const mt = !t && host.modTools ? host.modTools(who).find((m) => modToolName(m.pkg, m.fn.name) === tool) : null;
+          if (mt) {
+            if (mt.fn.readonly) return fail(`${tool} only reads, so call it directly`);
+            if (!host.testSession.boxes?.(ctx)?.includes('tools')) {
+              return fail(`${tool} is a mod's tool: in a test session it needs the box "Tools and assistants call mods", which the player did not tick (or no test session runs for you). Or call ${tool} itself, which asks the player.`);
+            }
+            let input = args ?? {};
+            const shape = toolInput(mt.fn);
+            if (shape) {
+              const parsed = z.object(shape).safeParse(input);
+              if (!parsed.success) return fail(`${tool}'s arguments: ${parsed.error.message}`);
+              input = parsed.data;
+            }
+            if (!host.testSession.call(ctx?.token, tool, { modTool: true })) return fail(`No test session for ${who.name}: call test_session_start, and the player allows it in the game.`);
+            const started = Date.now();
+            const out = await runModTool(mt.pkg, mt.fn.name, input);
+            const said = (out?.content ?? []).map((c) => (c.type === 'text' ? c.text : `[${c.type}]`)).join(' ');
+            host.testSession.note(who, tool, !out?.isError, Date.now() - started, `a mod's tool · ${said}`.slice(0, 160));
+            return out;
+          }
+          if (!t) return fail(`No REDnode tool "${tool}" is offered now (no such tool, or the player switched it off). test_call runs: ${names.join(', ')}, and with the session's box "Tools and assistants call mods" any running mod's tool that asks first (mod_services lists them)`);
+          if (tool === 'mod_call') return fail("Call a mod's tool by its own name in test_call (such as edgefx__play), with the session's box \"Tools and assistants call mods\"; or call mod_call itself, which asks the player");
           if (!names.includes(tool)) {
             return fail(`${tool} ${t.config.annotations?.readOnlyHint ? 'only reads' : 'does not ask the player'}, so call it directly. test_call runs: ${names.join(', ')}`);
           }

@@ -12,6 +12,19 @@ How to keep it:
 
 ## Unreleased
 
+### New
+
+- In a test session with the box **Tools and assistants call mods**, `test_call` runs a running mod's own tools by name (EDGEfx's play, Shadow Box), with the arguments checked by the tool's own schema; tools that only read are called directly as before.
+
+### Changed
+
+- The box "Let tools on this PC call mods" is now **Tools and assistants call mods**, since it covers the assistant running mods' tools too.
+- The launcher's TEST line puts the time left and the counts first and the assistant's name last, so a long name is what gets cut, and its tooltip no longer flickers away as the line updates; `tools: n calls` counts the mods' tools an assistant ran too.
+
+### Fixed
+
+- `window_input` reaches pages inside an `<iframe>` from another address (EDGEphone's screen): clicks, drags, the wheel and keys go into the frame as the player's own input does, and each such step says `inFrame: true`.
+
 ## 0.106.3 (2026-12-30)
 
 <!-- nexus

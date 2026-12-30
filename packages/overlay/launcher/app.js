@@ -265,29 +265,44 @@ function showMcpClients(list) {
 
 // Test sessions (#57 step 2): an assistant the player allowed, in the game, to change the game
 // for a test without asking each step. A line each, with the time left and End.
+// The red TEST line per running test session (0.107.0): the time left, the calls and the boxes come
+// first and the assistant's name last, so a long name ("Claude Code (plugin:edge:rednode)") is what
+// gets cut, and each line is updated in place, so its tooltip survives the launcher's refreshes.
+const testLines = new Map(); // session id -> { line, text, end }
+const TEST_BOX = { look: 'Look round REDnode', mods: 'Change mods and settings', code: 'Run code', saves: 'Saves', agent: 'REDagent and other assistants', tools: 'Tools and assistants call mods' };
 function showTestSessions(list) {
   $('tests').hidden = !list.length;
-  $('tests').replaceChildren(
-    ...list.map((s) => {
+  const ids = new Set(list.map((s) => s.id));
+  for (const [id, l] of testLines) if (!ids.has(id)) { l.line.remove(); testLines.delete(id); }
+  for (const s of list) {
+    let l = testLines.get(s.id);
+    if (!l) {
       const line = el('div', 'test');
-      const what = el('span', 'what');
-      const mins = Math.max(1, Math.ceil(s.leftMs / 60000));
-      const tools = s.tools ? ` · tools: ${s.toolCalls} call${s.toolCalls === 1 ? '' : 's'}` : '';
-      // The boxes the player ticked (0.106.0), short, and in full in the tooltip.
-      const BOX = { look: 'Look round REDnode', mods: 'Change mods and settings', code: 'Run code', saves: 'Saves', agent: 'REDagent and other assistants', tools: 'Tools on this PC call mods' };
-      const boxes = (s.boxes ?? []).filter((b) => b !== 'tools');
-      what.append(el('b', '', 'TEST'), ` ${s.assistant} · ${mins} min left · ${s.calls} call${s.calls === 1 ? '' : 's'}${boxes.length ? ` · ${boxes.join(', ')}` : ''}${tools}`);
-      what.title = `${s.assistant} can change the game for a test without asking each step, until ${new Date(s.ends).toLocaleTimeString()}.${(s.boxes ?? []).length ? `\nAlso: ${s.boxes.map((b) => BOX[b] ?? b).join('; ')}${s.agentCapUSD ? ` (REDagent up to $${s.agentCapUSD.toFixed(2)})` : ''}.` : ''}${s.why ? `\nFor: ${s.why}` : ''}`;
+      const text = el('span', 'what');
       const end = document.createElement('rn-button');
       end.textContent = 'End';
       end.addEventListener('click', async () => {
         showTestSessions(await window.rednode.apps.endTestSession(s.id));
         RednodeUI.notify(`${s.assistant}'s test session ended`, { title: 'Test session' });
       });
-      line.append(what, end);
-      return line;
-    }),
-  );
+      line.append(text, end);
+      $('tests').append(line);
+      l = { line, text, end };
+      testLines.set(s.id, l);
+    }
+    const mins = Math.max(1, Math.ceil(s.leftMs / 60000));
+    const boxes = (s.boxes ?? []).filter((b) => b !== 'tools');
+    const tools = s.tools ? ` · tools: ${s.toolCalls} call${s.toolCalls === 1 ? '' : 's'}` : '';
+    const words = ` ${mins} min left · ${s.calls} call${s.calls === 1 ? '' : 's'}${boxes.length ? ` · ${boxes.join(', ')}` : ''}${tools} · ${s.assistant}`;
+    if (l.text.dataset.words !== words) {
+      l.text.dataset.words = words;
+      l.text.replaceChildren(el('b', '', 'TEST'), words);
+    }
+    const tip = `${s.assistant} can change the game for a test without asking each step, until ${new Date(s.ends).toLocaleTimeString()}.${(s.boxes ?? []).length ? `\nAlso: ${s.boxes.map((b) => TEST_BOX[b] ?? b).join('; ')}${s.agentCapUSD ? ` (REDagent up to $${s.agentCapUSD.toFixed(2)})` : ''}.` : ''}${s.why ? `\nFor: ${s.why}` : ''}`;
+    // The kit moves a shown tooltip's title to data-rn-title: change whichever holds it.
+    if (l.text.hasAttribute('data-rn-title')) l.text.setAttribute('data-rn-title', tip);
+    else l.text.title = tip;
+  }
 }
 
 // Developer mode: a debug button on every window's title bar, next to close.

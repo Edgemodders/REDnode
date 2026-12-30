@@ -327,13 +327,26 @@ function createWindowInput(deps) {
       return r;
     };
     const mods = (s) => [s.ctrl && 'control', s.shift && 'shift', s.alt && 'alt'].filter(Boolean);
-    const send = (e) => {
+    // An event over a frame in another process goes through the window's router, as the
+    // player's own do (deps.route, main.js); true then, so the step's answer can say so.
+    const held = new Set();
+    let stepFramed = false;
+    const send = async (e) => {
+      if (w.win.isDestroyed()) throw new Error('The window closed');
+      if (e.type === 'mouseDown') held.add(e.button);
+      else if (e.type === 'mouseUp') held.delete(e.button);
+      if (deps.route && (await deps.route(w, e, held))) {
+        stepFramed = true;
+        return true;
+      }
       if (w.win.isDestroyed()) throw new Error('The window closed');
       wc.sendInputEvent(e);
+      return false;
     };
 
     for (const [i, s] of steps.entries()) {
       if (w.win.isDestroyed()) throw new Error(`step ${i + 1}: the window closed`);
+      stepFramed = false;
       // The session may have ended, or changed, since the last step.
       const nowBoxes = getBoxes();
       if (nowBoxes.size !== boxes.size || [...nowBoxes].some((b) => !boxes.has(b))) {
@@ -350,7 +363,7 @@ function createWindowInput(deps) {
         const target = s.click ?? s.hover ?? s.scroll;
         const r = await resolve(target, i, !!s.click, s.click && s.double ? 'dblclick' : null);
         const m = mods(s);
-        send({ type: 'mouseMove', x: r.x, y: r.y, modifiers: m });
+        await send({ type: 'mouseMove', x: r.x, y: r.y, modifiers: m });
         if (s.click) {
           const button = s.button === 'right' ? 'right' : s.button === 'middle' ? 'middle' : 'left';
           const times = s.double ? 2 : 1;
@@ -361,13 +374,13 @@ function createWindowInput(deps) {
               const why = refusal(again.need, boxes);
               if (why) throw new Error(`step ${i + 1}: after the first click, the point is on a control that is refused: ${why}`);
             }
-            send({ type: 'mouseDown', x: r.x, y: r.y, button, clickCount: n, modifiers: [...m, `${button}ButtonDown`] });
-            send({ type: 'mouseUp', x: r.x, y: r.y, button, clickCount: n, modifiers: m });
+            await send({ type: 'mouseDown', x: r.x, y: r.y, button, clickCount: n, modifiers: [...m, `${button}ButtonDown`] });
+            await send({ type: 'mouseUp', x: r.x, y: r.y, button, clickCount: n, modifiers: m });
           }
           results.push({ step: i + 1, clicked: { x: r.x, y: r.y }, button, ...(s.double ? { double: true } : {}), at: r.at, ...(r.count > 1 ? { matches: r.count } : {}) });
         } else if (s.scroll) {
           const delta = Number(s.delta ?? s.scroll?.delta ?? s.scroll?.dy ?? -120);
-          send({ type: 'mouseWheel', x: r.x, y: r.y, deltaX: 0, deltaY: delta, modifiers: m });
+          await send({ type: 'mouseWheel', x: r.x, y: r.y, deltaX: 0, deltaY: delta, modifiers: m });
           results.push({ step: i + 1, scrolled: { x: r.x, y: r.y, delta }, at: r.at });
         } else {
           results.push({ step: i + 1, hovered: { x: r.x, y: r.y }, at: r.at });
@@ -377,15 +390,15 @@ function createWindowInput(deps) {
         const to = await resolve(s.drag.to, i, true, 'drop');
         const m = mods(s);
         const n = Math.max(2, Math.min(60, Number(s.drag.steps) || 12));
-        send({ type: 'mouseMove', x: from.x, y: from.y, modifiers: m });
-        send({ type: 'mouseDown', x: from.x, y: from.y, button: 'left', clickCount: 1, modifiers: [...m, 'leftButtonDown'] });
+        await send({ type: 'mouseMove', x: from.x, y: from.y, modifiers: m });
+        await send({ type: 'mouseDown', x: from.x, y: from.y, button: 'left', clickCount: 1, modifiers: [...m, 'leftButtonDown'] });
         for (let k = 1; k <= n; k++) {
           const x = Math.round(from.x + ((to.x - from.x) * k) / n);
           const y = Math.round(from.y + ((to.y - from.y) * k) / n);
-          send({ type: 'mouseMove', x, y, modifiers: [...m, 'leftButtonDown'] });
+          await send({ type: 'mouseMove', x, y, modifiers: [...m, 'leftButtonDown'] });
           await sleep(16);
         }
-        send({ type: 'mouseUp', x: to.x, y: to.y, button: 'left', clickCount: 1, modifiers: m });
+        await send({ type: 'mouseUp', x: to.x, y: to.y, button: 'left', clickCount: 1, modifiers: m });
         results.push({ step: i + 1, dragged: { from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y } }, at: from.at });
       } else if (s.type !== undefined || s.key !== undefined) {
         // Keys go to the focused element: never a guarded one (a key field, say).
@@ -394,25 +407,27 @@ function createWindowInput(deps) {
         if (why) throw new Error(`step ${i + 1}: the focused field is refused: ${why}`);
         w.win.focusOnWebView();
         if (s.type !== undefined) {
-          for (const ch of String(s.type)) send({ type: 'char', keyCode: ch });
+          for (const ch of String(s.type)) await send({ type: 'char', keyCode: ch });
           results.push({ step: i + 1, typed: String(s.type).length, into: f.none ? null : f.at });
         } else {
           const keyCode = keyCodeOf(s.key);
           if (!keyCode) throw new Error(`step ${i + 1}: unknown key "${s.key}" (Enter, Tab, Esc, Backspace, Delete, Space, the arrows, Home, End, PageUp, PageDown, F1 to F24, or one character)`);
           const m = mods(s);
-          send({ type: 'keyDown', keyCode, modifiers: m });
+          await send({ type: 'keyDown', keyCode, modifiers: m });
           // A printable key without Ctrl or Alt types its character too, as a keyboard does.
-          if (keyCode.length === 1 && !s.ctrl && !s.alt) send({ type: 'char', keyCode: s.shift ? keyCode.toUpperCase() : keyCode, modifiers: m });
-          if (keyCode === 'Space' && !s.ctrl && !s.alt) send({ type: 'char', keyCode: ' ', modifiers: m });
+          if (keyCode.length === 1 && !s.ctrl && !s.alt) await send({ type: 'char', keyCode: s.shift ? keyCode.toUpperCase() : keyCode, modifiers: m });
+          if (keyCode === 'Space' && !s.ctrl && !s.alt) await send({ type: 'char', keyCode: ' ', modifiers: m });
           // Enter presses a focused button and submits a form on its character, as a keyboard sends.
-          if (keyCode === 'Enter' && !s.ctrl && !s.alt) send({ type: 'char', keyCode: '\r', modifiers: m });
-          send({ type: 'keyUp', keyCode, modifiers: m });
+          if (keyCode === 'Enter' && !s.ctrl && !s.alt) await send({ type: 'char', keyCode: '\r', modifiers: m });
+          await send({ type: 'keyUp', keyCode, modifiers: m });
           results.push({ step: i + 1, key: [...m, keyCode].join('+'), into: f.none ? null : f.at });
         }
       } else {
         throw new Error(`step ${i + 1}: one of click, hover, scroll, drag, type, key or wait`);
       }
       if (Date.now() - started > MAX_TOTAL_MS + 5000) throw new Error(`step ${i + 1}: the steps took over a minute`);
+      // The step reached a page inside a frame (an <iframe> from another address).
+      if (stepFramed && results.length) results[results.length - 1].inFrame = true;
       await sleep(30); // let the page react before the next step reads it
     }
     log(`Window input: ${name} sent ${steps.length} step${steps.length === 1 ? '' : 's'} to ${id}${boxes.size ? ` (test session boxes: ${[...boxes].join(', ')})` : ''}`);
