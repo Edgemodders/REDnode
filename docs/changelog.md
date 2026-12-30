@@ -17,7 +17,6 @@ How to keep it:
 <!-- nexus
 Needs: game 2.51 and RED4ext 1.32.0 or later
 New: a test session's six boxes let an assistant use REDnode's own windows, only as far as you tick
-New: an assistant's use of REDagent in a test session is capped at $2.00 of your key
 New: sound_trace lists the sounds and voice lines the game starts, for tests without listening
 New: a test session can let tools on your PC call mods without asking each time
 Changed: a tool's request waits 15 minutes, and "nobody answered" is no longer reported as denied
