@@ -4,6 +4,13 @@ What changed in each release of the Save Manager pack, for its Nexus page and it
 
 ## Unreleased
 
+## 0.1.3 (2026-12-30)
+
+<!-- nexus
+Needs: REDnode 0.84.0 or later; the test session guards need REDnode 0.106.0
+Changed: in a REDnode test session, an assistant loads, saves, deletes or moves saves only with the Saves box
+-->
+
 ### Changed
 
 - In a test session you allow in REDnode 0.106.0 or later, an assistant may load, save, delete or move saves in Save Manager only if you ticked the **Saves** box; with **Look round REDnode** alone it can browse and select. Double-click, Enter and dragging into a folder count as changes too.

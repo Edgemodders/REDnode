@@ -12,9 +12,23 @@ How to keep it:
 
 ## Unreleased
 
+## 0.106.3 (2026-12-30)
+
+<!-- nexus
+Needs: game 2.51 and RED4ext 1.32.0 or later
+New: a test session's six boxes let an assistant use REDnode's own windows, only as far as you tick
+New: an assistant's use of REDagent in a test session is capped at $2.00 of your key
+New: sound_trace lists the sounds and voice lines the game starts, for tests without listening
+New: a test session can let tools on your PC call mods without asking each time
+Changed: a tool's request waits 15 minutes, and "nobody answered" is no longer reported as denied
+Fixed: closing a mod while its people speak no longer crashes the game
+Fixed: game_input waits out a trailing wait; window_input takes a scroll amount in its target
+Fixed: world.speak says plainly when its speaking slots are not installed
+-->
+
 ### New
 
-- **`sound_trace`**, a read-only MCP tool: the names of the sound events the game posts for a few seconds (a voice line, a footstep), as proof that a sound was started without hearing it. Nothing is recorded.
+- **`sound_trace`**, a read-only MCP tool: the names of the sound events the game posts for up to 45 seconds (a voice line, a footstep), as proof that a sound was started without hearing it. Nothing is recorded.
 - **A test session lets an assistant use REDnode's own windows, by the boxes you tick**: the Test session window lists six boxes, all off each time: **Look round REDnode** (open, scroll, filter and select in the launcher, Mod Manager, Pins, Mod log and Task Manager, and browse the Mod Editor, UI Workbench, API Docs and Save Manager), **Change mods and settings** (switches, settings, most permissions, spaces, pins, restarts, Get, Update and Remove), **Run code** (the Console, editing and running in the Mod Editor and UI Workbench, debuggers on mods, Developer mode, End task; the Console can reach anything on your PC, which the window says), **Saves** (load, save and delete in the Save Manager), **REDagent and other assistants** (REDagent's chat, up to $2.00 of your key a session, counted by REDnode, with REDagent 0.4.8) and **Tools on this PC call mods**. In any session these stay yours alone: REDnode's own questions (like the Test session window), permissions for your keys, REDnode's tools, the assistant and admin, choosing who answers mods' questions, which tools assistants have, the MCP server and sign-ins, and your keys. Each control that needs a box is checked twice: before an assistant's click is sent, and in the page itself as it arrives. `window_controls` shows which box each control needs. The launcher's TEST line lists the session's boxes.
 - **`agent.testSession()` and `agent.testSessionSpent(usd)`** (experimental), for the assistant package: the running test session that lets assistants use it, its spending cap and what it has spent, counted by REDnode.
 - **A test session can also let tools call mods**: the Test session window has a switch, off by default, "Also let tools on this PC call mods while this runs". With it on, a tool such as EDGEdirector in VS Code calls a mod's service through the editor channel without the Editor request window until the session ends; a tool you denied stays denied, and live TweakDB changes and archive swaps from tools still ask. The launcher's TEST line counts those calls.
@@ -26,9 +40,6 @@ How to keep it:
 ### Fixed
 
 - `world.speak` says plainly when REDnode's speaking slots are not installed in the game (their archive or `.xl` missing from `archive\pc\mod`), where it swapped and then timed out waiting for a scene phase.
-- `sound_trace` reads at most 45 seconds: an MCP call that takes about a minute times out.
-
-- The Test session window fits on screen with its six boxes (two columns, a wider window, its Allow and Deny always in view) and can be dragged by its title bar; on a 4K screen its bottom, with the buttons, fell below the screen.
 
 - `game_input` waits out a wait at the end of a play before it answers.
 - `window_input` takes a scroll's amount inside its target too (`delta` or `dy`), and refuses a key it does not know, by name, where it used to drop it without a word.
