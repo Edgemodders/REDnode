@@ -102,3 +102,15 @@ REDnode 0.84.0 and the pack's `save-manager` app copied into the game's apps fol
 ### SM1 test: results
 
 **Passed** on 2026-12-01 on the dev PC (REDnode 0.84.0), all 11 steps, with two fixes during the run: Save Manager 0.1.1 (step 4: dragging never started, since the web's drag and drop hands a drag to Windows, which never sees an overlay window; now the page drags with pointer events) and 0.1.2 (step 10: the library picker could not leave Save Manager's data folder; now drives, shortcuts, a path to type, Up and New folder). Step 6 saved in 1.1 s; step 8's delete (12:34:28, index 0) was checked against the list after; step 9's load reached the world 5.1 s after the game's call, with a wait before it that the player noticed (the game's list of 941 saves asked for first; 0.1.2's status line gives both times). A later load with 0.1.2 felt faster to the player, with no change to the load itself (unverified why: the game may answer its list faster once it has read it). A save made from Save Manager gets the game's own picture without the overlay ("My Save 1", checked by the player on 2026-12-01): the game takes its screenshot from its own frame, before REDnode draws.
+
+## Save Manager 0.1.3: the test session's guards (check)
+
+Save Manager 0.1.3 carries REDnode 0.106.0's test session guards (its controls name the Saves box), nothing else. REDnode 0.106.3 or later in the game, Save Manager 0.1.3 switched on in the Mod Manager with its **saves** permission allowed, a save loaded, and an assistant connected to REDnode. Steps 1 to 5 change nothing; step 6 makes a save and step 7 deletes it, each by the owner's word for that step. RN58.
+
+1. **Do:** the assistant asks for a test session; tick **Look round REDnode** only and press **Allow**. **Should see:** the launcher's TEST line shows look.
+2. **Do:** the assistant opens Save Manager and clicks one save. **Should see:** the save is selected and its details show.
+3. **Do:** the assistant presses **Save here**. **Should see:** refused, naming the Saves box; no save is made.
+4. **Do:** the assistant double-clicks a save. **Should see:** refused, naming the Saves box; nothing loads.
+5. **Do:** the assistant drags a save onto a folder in the tree. **Should see:** refused; the save stays where it was in the library.
+6. **Do (makes a save: the owner's word first):** end the session; a new one with **Look** and **Saves** ticked. The assistant opens a folder of its own and presses **Save here** with a name of its own. **Should see:** a new save in that folder.
+7. **Do (deletes a save: the owner's word first):** the assistant selects that new save, presses **Delete** and confirms in the dialog. **Should see:** the save is gone from the game's list.
