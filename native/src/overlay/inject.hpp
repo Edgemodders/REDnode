@@ -30,6 +30,8 @@ constexpr size_t MaxSteps = 500;
 constexpr int MaxTotalMs = 60000;
 constexpr int DefaultPressMs = 60; // a key or click with no hold: down, then up this much later
 constexpr int MovePieceMs = 10;    // a mouse move spread over time goes in pieces this far apart
+constexpr int MaxPointPixels = 16384; // a point step's x and y, in the back buffer's pixels
+constexpr int PointSettleMs = 50;     // after a point step, before the next: the game reads the cursor each frame
 
 // A virtual-key code for a key's name ("W", "Space", "F5", "Shift", "Up") or its number, else 0.
 inline UINT KeyVk(std::string_view aName)
@@ -97,7 +99,8 @@ struct Event
         Key,
         Move,
         Button,
-        Wheel
+        Wheel,
+        Point // the game's menu cursor placed (pointOn) or let go
     };
     Kind kind = Kind::Key;
     int at = 0; // ms from the start
@@ -106,6 +109,8 @@ struct Event
     int button = 0; // 0 left, 1 right, 2 middle
     int dx = 0, dy = 0;
     int wheel = 0; // in Windows' units, 120 a notch
+    bool pointOn = false;
+    int px = 0, py = 0; // Point: in the back buffer's pixels
 };
 
 inline bool Num(const json::Value* aV, double& aOut)
@@ -136,6 +141,8 @@ inline int ButtonOf(const json::Value* aV)
 //   { mouse: { dx: 200, dy: 0, over: 300 } }   a relative move, spread over 300 ms in pieces
 //   { click: "left", hold: 100 }   a button down, then up
 //   { wheel: -1 }              notches, positive away from the player
+//   { point: { x: 960, y: 540 } }   the game's menu cursor at that place, in the back buffer's
+//                                   pixels, held after the play; { point: false } lets it go
 // Steps run one after another: a hold waits for its key to come up before the next step.
 // A key held down by { down: true } and never let up is let up at the end.
 inline bool Timeline(const json::Value& aSteps, std::vector<Event>& aOut, std::string& aError)
@@ -293,9 +300,30 @@ inline bool Timeline(const json::Value& aSteps, std::vector<Event>& aOut, std::s
             e.wheel = static_cast<int>(n) * WHEEL_DELTA;
             aOut.push_back(e);
         }
+        else if (const auto* p = s.Get("point"))
+        {
+            Event e{Event::Kind::Point, t};
+            if (p->kind == json::Value::Kind::Bool && !p->boolean)
+            {
+                aOut.push_back(e); // let go
+                continue;
+            }
+            double x = -1, y = -1;
+            if (p->kind != json::Value::Kind::Object || !Num(p->Get("x"), x) || !Num(p->Get("y"), y) || x < 0 || y < 0 ||
+                x > MaxPointPixels || y > MaxPointPixels)
+            {
+                aError = at + "point is { x, y } in the game's picture pixels (0 to 16384), or false to let it go";
+                return false;
+            }
+            e.pointOn = true;
+            e.px = static_cast<int>(x);
+            e.py = static_cast<int>(y);
+            aOut.push_back(e);
+            t += PointSettleMs; // the game reads the cursor in its next frames
+        }
         else
         {
-            aError = at + "needs key, wait, mouse, click or wheel";
+            aError = at + "needs key, wait, mouse, click, wheel or point";
             return false;
         }
         if (t > MaxTotalMs)
@@ -365,11 +393,12 @@ inline RAWINPUT MakeRaw(const Event& aE, HANDLE aDevice, UINT& aSize)
                                              RI_MOUSE_MIDDLE_BUTTON_UP};
             m.usButtonFlags = aE.down ? downs[aE.button] : ups[aE.button];
         }
-        else
+        else if (aE.kind == Event::Kind::Wheel)
         {
             m.usButtonFlags = RI_MOUSE_WHEEL;
             m.usButtonData = static_cast<USHORT>(static_cast<SHORT>(aE.wheel));
         }
+        // A point: a still mouse record (no move, no button), so the game looks at its cursor.
     }
     r.header.dwSize = aSize;
     return r;

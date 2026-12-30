@@ -77,6 +77,15 @@ int main()
     Check(!Steps(R"([{"wheel":0}])", e, error), "a wheel of 0 refused");
     Check(!Steps(R"([{"jump":true}])", e, error), "a step of no kind refused");
 
+    Check(Steps(R"([{"point":{"x":960,"y":540}},{"click":"left"},{"point":false}])", e, error) && e.size() == 4,
+          "a point, a click and a let-go: four events");
+    Check(e.size() == 4 && e[0].kind == Event::Kind::Point && e[0].pointOn && e[0].px == 960 && e[0].py == 540 &&
+              e[1].at == PointSettleMs && e[3].kind == Event::Kind::Point && !e[3].pointOn,
+          "the point comes first, the click after the game has read it, then the let-go");
+    Check(!Steps(R"([{"point":{"x":10}}])", e, error) && error.find("point") != std::string::npos, "a point without y refused");
+    Check(!Steps(R"([{"point":{"x":-1,"y":5}}])", e, error), "a point off the picture refused");
+    Check(!Steps(R"([{"point":true}])", e, error), "point: true refused (false lets go)");
+
     UINT size = 0;
     const HANDLE device = reinterpret_cast<HANDLE>(0x1234);
     Event key{Event::Kind::Key, 0, VK_LSHIFT, true};
@@ -103,6 +112,13 @@ int main()
     r = MakeRaw(wheel, device, size);
     Check(r.data.mouse.usButtonFlags == RI_MOUSE_WHEEL && static_cast<SHORT>(r.data.mouse.usButtonData) == -120,
           "the wheel's raw record");
+    Event point{Event::Kind::Point};
+    point.pointOn = true;
+    point.px = 100;
+    r = MakeRaw(point, device, size);
+    Check(r.header.dwType == RIM_TYPEMOUSE && r.data.mouse.usButtonFlags == 0 && r.data.mouse.lLastX == 0 &&
+              r.data.mouse.lLastY == 0,
+          "a point's raw record is a still mouse: no move, no wheel");
 
     std::printf("%s\n", g_failed ? "SOME FAILED" : "all passed");
     return g_failed ? 1 : 0;

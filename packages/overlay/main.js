@@ -6817,7 +6817,9 @@ function endTestSession(token, why) {
   if (!s) return false;
   clearTimeout(s.timer);
   testSessions.delete(token);
-  if (inputPlay?.token === token) bridgeCall('input.stop', {}).catch(() => {});
+  // A play under way, or the game's menu cursor held by this session's last play, ends with it.
+  if (inputPlay?.token === token || pointHeldBy === token) bridgeCall('input.stop', {}).catch(() => {});
+  if (pointHeldBy === token) pointHeldBy = undefined;
   log(`Test session: ${s.name}'s session ended (${why}) after ${Math.round((Date.now() - s.started) / 60000)} min and ${s.calls} call${s.calls === 1 ? '' : 's'}`);
   notifyLauncher();
   return true;
@@ -6990,6 +6992,8 @@ async function setOverlayMode(who, next) {
   return { mode: said, was, changed: true };
 }
 
+// Whose play holds the game's menu cursor (a point step), so their session's end lets it go.
+let pointHeldBy;
 async function playInput(ctx, who, { steps, closeOverlay }) {
   if (inputPlay) throw new Error('Another play is under way: wait for its answer');
   const own = (inputPlay = { token: ctx?.token ?? null });
@@ -7005,10 +7009,14 @@ async function playInput(ctx, who, { steps, closeOverlay }) {
     const until = Date.now() + started.ms + 30000;
     await new Promise((r) => setTimeout(r, started.ms));
     let last = null;
+    let point = null;
     let trouble = null;
     while (!last && Date.now() < until) {
       const s = await bridgeCall('input.state', {}).catch((err) => void (trouble = err.message));
-      if (s && s.playing !== started.play && s.last?.play === started.play) last = s.last;
+      if (s && s.playing !== started.play && s.last?.play === started.play) {
+        last = s.last;
+        point = s.point ?? null;
+      }
       else if (!connected) throw new Error('The game went away during the play');
       else await new Promise((r) => setTimeout(r, 100));
     }
@@ -7022,6 +7030,8 @@ async function playInput(ctx, who, { steps, closeOverlay }) {
     let tail = 0;
     for (let i = steps.length - 1; i >= 0 && steps[i]?.wait !== undefined; i--) tail += Math.max(0, Number(steps[i].wait) || 0);
     if (complete && tail) await new Promise((r) => setTimeout(r, Math.min(tail, 60000)));
+    if (point) pointHeldBy = own.token;
+    else if (steps.some((s) => s?.point !== undefined)) pointHeldBy = undefined;
     return {
       played: complete,
       ...(complete ? {} : { why: last.why }),
@@ -7030,6 +7040,9 @@ async function playInput(ctx, who, { steps, closeOverlay }) {
       ms: last.ms + (complete ? tail : 0),
       inFront: last.inFront,
       ...(unread > 0 ? { note: `The game did not read ${unread} of ${last.posted} events: it was loading, or not taking input` } : {}),
+      ...(point
+        ? { point: 'held: the game reads its menu cursor there until { point: false }, your session ends, or the player moves the mouse at the game. The player\'s own pointer did not move' }
+        : {}),
     };
   } finally {
     if (inputPlay === own) inputPlay = null;

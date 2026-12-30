@@ -13,8 +13,19 @@
 //                F10's interactive mode takes the keys, or another play runs. Answers
 //                { play, events, ms, inFront }
 //   input.state  { playing: id | null, last: { play, events, done, ms, why, readByGame, ... } }
-//   input.stop   ends the play, letting up every key and button still down
+//   input.stop   ends the play, letting up every key and button still down, and lets go of a
+//                held point
 // F10 going interactive during a play ends it too: the player takes over.
+//
+// The game's menu cursor (a point step, 0.107.0): the game reads it in two small functions,
+// GetCursorPos then ScreenToClient with its window (2.51: +0xa81480 in floats, +0xa814e0 in
+// whole numbers), and moves it only through ClientToScreen and SetCursorPos (+0xa81530); nothing
+// else in the exe calls either (static reading of the exe's import calls, 2026-12-30). A point
+// step points the exe's own import slots for the two at GameGetCursorPos and GameSetCursorPos
+// below, so the game reads the held point while every other program, REDnode's overlay among
+// them, reads the real pointer, which never moves. The point is held after the play, for a
+// game_image of the hover, until { point: false }, input.stop, or the player moves the real
+// mouse with the game in front. With F10's windows open the game reads the real pointer.
 
 #include "inject.hpp"
 #include "overlay.hpp"
@@ -22,6 +33,7 @@
 #include <intrin.h>
 
 #include <array>
+#include <cstdlib>
 #include <atomic>
 #include <cstdio>
 #include <mutex>
@@ -71,6 +83,179 @@ std::mutex g_endedLock;
 Ended g_ended;
 
 uintptr_t g_imageStart = 0, g_imageEnd = 0;
+
+// ---------- the game's menu cursor ----------
+
+using GetCursorPosFn = BOOL(WINAPI*)(LPPOINT);
+using SetCursorPosFn = BOOL(WINAPI*)(int, int);
+void** g_getSlot = nullptr; // the exe's import slots, once found
+void** g_setSlot = nullptr;
+GetCursorPosFn g_getReal = nullptr; // what the slots held: user32's, or another mod's
+SetCursorPosFn g_setReal = nullptr;
+bool g_slotsTried = false;
+std::atomic<bool> g_pointOn{false};
+std::atomic<int64_t> g_pointXY{0}; // the held point in the window's client pixels: x high, y low
+std::atomic<HWND> g_pointWindow{nullptr};
+std::mutex g_pointLock;
+POINT g_realAt{}; // the real pointer when the point was set
+
+int64_t PackXY(LONG aX, LONG aY)
+{
+    return (static_cast<int64_t>(aX) << 32) | static_cast<uint32_t>(aY);
+}
+
+POINT UnpackXY(int64_t aXY)
+{
+    return {static_cast<LONG>(aXY >> 32), static_cast<LONG>(static_cast<int32_t>(aXY & 0xFFFFFFFF))};
+}
+
+// The exe's import slot for a function, by its DLL's name and its own.
+void** ImportSlot(const char* aDll, const char* aName)
+{
+    const auto base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+    const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress)
+        return nullptr;
+    for (auto* d = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); d->Name; ++d)
+    {
+        if (_stricmp(reinterpret_cast<const char*>(base + d->Name), aDll) != 0 || !d->OriginalFirstThunk)
+            continue;
+        const auto* names = reinterpret_cast<const IMAGE_THUNK_DATA64*>(base + d->OriginalFirstThunk);
+        auto* slots = reinterpret_cast<IMAGE_THUNK_DATA64*>(base + d->FirstThunk);
+        for (size_t i = 0; names[i].u1.AddressOfData; ++i)
+        {
+            if (IMAGE_SNAP_BY_ORDINAL64(names[i].u1.Ordinal))
+                continue;
+            const auto* byName = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(base + names[i].u1.AddressOfData);
+            if (std::strcmp(reinterpret_cast<const char*>(byName->Name), aName) == 0)
+                return reinterpret_cast<void**>(&slots[i].u1.Function);
+        }
+    }
+    return nullptr;
+}
+
+bool WriteSlot(void** aSlot, void* aValue)
+{
+    DWORD old = 0;
+    if (!VirtualProtect(aSlot, sizeof(void*), PAGE_READWRITE, &old))
+        return false;
+    InterlockedExchangePointer(aSlot, aValue);
+    DWORD ignored = 0;
+    VirtualProtect(aSlot, sizeof(void*), old, &ignored);
+    return true;
+}
+
+BOOL WINAPI GameGetCursorPos(LPPOINT aPoint)
+{
+    const BOOL ok = g_getReal(aPoint);
+    if (!g_pointOn.load() || !aPoint || !ok || GetMode() == Mode::Interactive)
+        return ok;
+    const HWND window = g_pointWindow.load();
+    {
+        // The player moved the real mouse at the game: they take over.
+        std::scoped_lock lock(g_pointLock);
+        if (window && GetForegroundWindow() == window &&
+            (std::abs(aPoint->x - g_realAt.x) > 2 || std::abs(aPoint->y - g_realAt.y) > 2))
+        {
+            if (g_pointOn.exchange(false))
+                Log("Input: the player moved the mouse: the held point is let go");
+            return ok;
+        }
+    }
+    POINT p = UnpackXY(g_pointXY.load());
+    if (!window || !ClientToScreen(window, &p))
+        return ok;
+    *aPoint = p;
+    return TRUE;
+}
+
+BOOL WINAPI GameSetCursorPos(int aX, int aY)
+{
+    const HWND window = g_pointWindow.load();
+    if (!g_pointOn.load() || !window)
+        return g_setReal(aX, aY);
+    // The game places its cursor: the held point moves, the player's pointer stays.
+    POINT p{aX, aY};
+    if (ScreenToClient(window, &p))
+        g_pointXY = PackXY(p.x, p.y);
+    return TRUE;
+}
+
+bool PointSlots(std::string& aError)
+{
+    if (g_getReal && g_setReal)
+        return true;
+    if (g_slotsTried)
+    {
+        aError = "the game's cursor could not be reached (see the plugin log)";
+        return false;
+    }
+    g_slotsTried = true;
+    g_getSlot = ImportSlot("USER32.dll", "GetCursorPos");
+    g_setSlot = ImportSlot("USER32.dll", "SetCursorPos");
+    if (!g_getSlot || !g_setSlot)
+    {
+        Log("Input: the game's GetCursorPos or SetCursorPos import was not found: no point steps");
+        aError = "the game's cursor could not be reached (its imports were not found)";
+        return false;
+    }
+    g_getReal = reinterpret_cast<GetCursorPosFn>(*g_getSlot);
+    g_setReal = reinterpret_cast<SetCursorPosFn>(*g_setSlot);
+    const bool get = WriteSlot(g_getSlot, reinterpret_cast<void*>(&GameGetCursorPos));
+    const bool set = get && WriteSlot(g_setSlot, reinterpret_cast<void*>(&GameSetCursorPos));
+    Log("Input: the game's cursor imports %s", get && set ? "redirected" : "NOT redirected");
+    if (!(get && set))
+    {
+        if (get)
+            WriteSlot(g_getSlot, reinterpret_cast<void*>(g_getReal));
+        g_getReal = nullptr;
+        g_setReal = nullptr;
+        aError = "the game's cursor could not be reached (see the plugin log)";
+        return false;
+    }
+    return true;
+}
+
+void UnpointSlots()
+{
+    g_pointOn = false;
+    if (g_getSlot && g_getReal && *g_getSlot == reinterpret_cast<void*>(&GameGetCursorPos))
+        WriteSlot(g_getSlot, reinterpret_cast<void*>(g_getReal));
+    if (g_setSlot && g_setReal && *g_setSlot == reinterpret_cast<void*>(&GameSetCursorPos))
+        WriteSlot(g_setSlot, reinterpret_cast<void*>(g_setReal));
+}
+
+// A point step: the back buffer's pixels to the window's client pixels, and held.
+void HoldPoint(HWND aWindow, int aX, int aY)
+{
+    RECT rc{};
+    GetClientRect(aWindow, &rc);
+    const Screen s = GetScreen();
+    LONG x = aX, y = aY;
+    if (s.backBufferWidth > 0 && s.backBufferHeight > 0 && rc.right > 0 && rc.bottom > 0)
+    {
+        x = static_cast<LONG>(aX * rc.right / s.backBufferWidth);
+        y = static_cast<LONG>(aY * rc.bottom / s.backBufferHeight);
+    }
+    {
+        std::scoped_lock lock(g_pointLock);
+        g_getReal(&g_realAt);
+    }
+    g_pointWindow = aWindow;
+    g_pointXY = PackXY(x, y);
+    if (!g_pointOn.exchange(true))
+        Log("Input: the game's cursor held at %d, %d (the window's %ld, %ld)", aX, aY, x, y);
+}
+
+std::string PointJson()
+{
+    if (!g_pointOn.load())
+        return "null";
+    const POINT p = UnpackXY(g_pointXY.load());
+    return "{\"x\":" + std::to_string(p.x) + ",\"y\":" + std::to_string(p.y) + ",\"in\":\"window\"}";
+}
 
 void FindImage()
 {
@@ -249,6 +434,18 @@ void Play(HWND aWindow, uint32_t aId, std::vector<Event> aEvents)
         start += GetTickCount64() - from;
         if (!going)
             break;
+        if (e.kind == Event::Kind::Point)
+        {
+            if (!e.pointOn)
+            {
+                if (g_pointOn.exchange(false))
+                    Log("Input: the held point is let go");
+                ++end.done;
+                continue;
+            }
+            HoldPoint(aWindow, e.px, e.py);
+            // A still mouse record, so a game that looks at the cursor on mouse input looks now.
+        }
         send(e);
         if (e.kind == Event::Kind::Key)
         {
@@ -320,12 +517,16 @@ std::string Inject(const std::string& aMethod, const json::Value& aParams, std::
     {
         const bool was = g_playing.load();
         g_stop = true;
-        return std::string("{\"stopped\":") + (was ? "true" : "false") + "}";
+        const bool held = g_pointOn.exchange(false);
+        if (held)
+            Log("Input: the held point is let go (stop)");
+        return std::string("{\"stopped\":") + (was ? "true" : "false") + ",\"pointLetGo\":" + (held ? "true" : "false") + "}";
     }
     if (aMethod == "input.state")
     {
         const bool playing = g_playing.load();
-        return "{\"playing\":" + (playing ? std::to_string(g_playId) : std::string("null")) + ",\"last\":" + EndedJson() + "}";
+        return "{\"playing\":" + (playing ? std::to_string(g_playId) : std::string("null")) + ",\"last\":" + EndedJson() +
+               ",\"point\":" + PointJson() + "}";
     }
 
     // input.play
@@ -349,6 +550,9 @@ std::string Inject(const std::string& aMethod, const json::Value& aParams, std::
         return {};
     }
     if (!Attach(aError))
+        return {};
+    if (std::any_of(events.begin(), events.end(), [](const Event& e) { return e.kind == Event::Kind::Point; }) &&
+        !PointSlots(aError))
         return {};
     bool expected = false;
     if (!g_playing.compare_exchange_strong(expected, true))
@@ -376,6 +580,7 @@ void StopInject()
     g_stop = true;
     for (int i = 0; i < 150 && g_playing.load(); ++i)
         Sleep(10);
+    UnpointSlots();
     const auto* sdk = GetSdk();
     if (sdk && sdk->hooking && g_dataOriginal)
         sdk->hooking->Detach(GetHandle(), g_dataAt);

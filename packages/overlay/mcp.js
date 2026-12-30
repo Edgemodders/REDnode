@@ -1572,7 +1572,10 @@ function createMcp(host) {
         description:
           "Plays keys, mouse moves, clicks and the wheel into the game, as the player's own keyboard and mouse would, whether the game is in front or not. " +
           'Steps run one after another, at most 60 seconds in all: { key: "W", hold: 2000 } holds a key for 2 s; { key: "Space" } presses it; ' +
-          '{ wait: 500 }; { mouse: { dx: 400, dy: 0, over: 300 } } turns the view (or moves a menu\'s cursor) by that much over 300 ms; { click: "left" }; { wheel: -1 }. ' +
+          '{ wait: 500 }; { mouse: { dx: 400, dy: 0, over: 300 } } turns the view by that much over 300 ms; { click: "left" }; { wheel: -1 }. ' +
+          '{ point: { x: 960, y: 540 } } puts the game\'s menu cursor (maps, menus, the inventory) at that place, in the pixels of a full-size game_image, ' +
+          'without moving the player\'s own pointer: then { click: "left" } clicks there. The point stays after the play, for a game_image of the hover, ' +
+          'until { point: false }, the test session ends or the player moves the mouse at the game (REDnode 0.107.0). ' +
           'For two at once, put one down and later up: [{ key: "Shift", down: true }, { key: "W", hold: 2000 }, { key: "Shift", up: true }]. ' +
           "Keys left down are let up at the end. The keys do what the player's own bindings say: W, A, S, D walk, Space jumps, M opens the map and Esc the pause menu unless they changed them. " +
           'Answers when the play has ended: whether all of it was played, and why not. It says nothing about what happened in the game: look with game_image, game_state or api_read. ' +
@@ -1597,20 +1600,27 @@ function createMcp(host) {
                     .strict()
                     .optional(),
                   wheel: z.number().int().min(-20).max(20).optional().describe('Notches; positive is away from the player'),
+                  point: z
+                    .union([
+                      z.object({ x: z.number().min(0).max(16384), y: z.number().min(0).max(16384) }).strict(),
+                      z.literal(false),
+                    ])
+                    .optional()
+                    .describe("The game's menu cursor at { x, y } in a full-size game_image's pixels, held after the play; false lets it go"),
                 })
                 .strict(),
             )
             .min(1)
             .max(500)
-            .describe('What to do, in order. Each step has one of key, click, wait, mouse and wheel'),
+            .describe('What to do, in order. Each step has one of key, click, wait, mouse, wheel and point'),
           closeOverlay: z.boolean().optional().describe("When F10's windows are open, close them for the play and open them again after it. Without it the call is refused then"),
         },
         annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
         _meta: ASK_FIRST,
       },
       async ({ steps, closeOverlay }) => {
-        const wrong = steps.findIndex((s) => ['key', 'click', 'wait', 'mouse', 'wheel'].filter((k) => s[k] !== undefined).length !== 1);
-        if (wrong >= 0) return fail(`step ${wrong + 1}: give one of key, click, wait, mouse and wheel`);
+        const wrong = steps.findIndex((s) => ['key', 'click', 'wait', 'mouse', 'wheel', 'point'].filter((k) => s[k] !== undefined).length !== 1);
+        if (wrong >= 0) return fail(`step ${wrong + 1}: give one of key, click, wait, mouse, wheel and point`);
         try {
           return text(await host.playInput(ctx, who, { steps, closeOverlay }));
         } catch (err) {

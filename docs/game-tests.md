@@ -520,3 +520,29 @@ Claude drives it over MCP; the owner allows the session and answers two looks. N
 5. **Do:** Claude clicks an app on EDGEphone's screen with `window_input` (a point from `window_image`). **Should see:** the answer says `inFrame: true`.
 6. **Look:** in a `game_image` or on screen, did the phone open the app Claude clicked?
 7. **Do:** Claude types into a field on the phone's screen, if the app has one (or Frame test's field, if installed). **Should see:** the text shows in the field once, with no doubled letters. Claude ends the session.
+
+### The game's menu cursor: built (REDnode 0.107.0, 2026-12-30)
+
+EDGEweb found that `game_input`'s mouse moves turn the view but leave the menu cursor where the real pointer is (the Hong Kong map's hover, RN20), and the owner's rule is that a test never moves their own pointer: they work on another desktop meanwhile.
+
+**Static reading of the 2.51 exe** (its import calls found with scratchpad `t107/iat.py`, the functions read with `cdbX64 -z`; the exe only read): of the cursor calls the exe imports from USER32, `GetCursorPos` is called from two places only, two small functions that call `ScreenToClient` with the game's window next and hand back the place (+0xa81480 in floats, +0xa814e0 in whole numbers); `SetCursorPos` from one, after `ClientToScreen` (+0xa81530); `GetMessagePos` from one window-message path (+0xa9acc7). So the menu cursor is whatever `GetCursorPos` answers the game.
+
+| Part | Built |
+|---|---|
+| The step | `{ point: { x, y } }` in a full-size `game_image`'s pixels (the back buffer's; the plugin scales them to the window's client pixels); `{ point: false }` lets it go. Each point waits 50 ms before the next step, so a `{ click: "left" }` after it clicks there; a still raw mouse record goes with it, for a game that looks at the cursor on mouse input |
+| The game's view | At the first point step the plugin points the exe's own import slots for `GetCursorPos` and `SetCursorPos` at functions of its own (inject.cpp `ImportSlot`, `PointSlots`): the game reads the held point; the game placing its cursor moves the held point; every other program and module, REDnode's overlay among them, reads the real pointer, which never moves. Put back when the plugin stops, only if the slots still hold REDnode's functions |
+| How long | Held after the play, so a `game_image` shows the hover, until `{ point: false }`, `input.stop`, the test session's end (the host sends `input.stop` for the session whose play holds it), or the player moving the real mouse while the game is in front (more than 2 px). With F10's windows open the game reads the real pointer. A mouse moved on another desktop does not end it |
+| Answers | `game_input` says `point: "held: ..."`; `input.state` gives the held point |
+
+Checks: `REDnode_inject_tests` (the step, its refusals, a still mouse record), scratchpad `t107/run.sh` (the schema, the answer, the session's end sending `input.stop`). Unverified until the game: that the menus take the point (the reading says so), and that clicks in menus come through raw input, as the spike's clicks did.
+
+### The game's menu cursor: test
+
+Claude drives it over MCP with the game on the owner's desktop or another; the owner allows the session and watches their own pointer.
+
+1. **Do:** tell Claude to ask for a test session; tick nothing extra and press Allow. Open Hong Kong's map or the world map (or let Claude open it with `{ key: "M" }`). **Should see:** the map open.
+2. **Do:** leave your mouse still. Claude sends `{ point: { x, y } }` on a map pin (a point from `game_image`) and takes a `game_image`. **Should see:** the answer says `point: "held: ..."`; in the picture the map's cursor is on the pin with its tooltip.
+3. **Look:** did your own Windows pointer stay where you left it?
+4. **Do:** Claude sends `{ point: {...} }` and `{ click: "left" }` on a menu button (the map's filter, or a tab in the inventory). **Should see:** the button acts.
+5. **Do:** with the game in front, move your mouse. **Should see:** the game's cursor follows your mouse again (the held point let go; the plugin log says "the player moved the mouse").
+6. **Do:** Claude holds a point again and ends the session. **Should see:** the game's cursor follows your mouse again.
