@@ -8906,6 +8906,11 @@ app.whenReady().then(() => {
     get appsDirs() {
       return APP_ROOTS.filter((r) => !r.builtin).map((r) => r.dir);
     },
+    // The same folders with what each is, so REDagent puts a new mod in the game's apps folder,
+    // never a tool's development folder (EDGEweb's run, 2026-12-29: it chose EDGEmat's).
+    get appsFolders() {
+      return APP_ROOTS.filter((r) => !r.builtin).map((r) => ({ dir: r.dir, kind: r.dev ? 'dev' : r.own ? 'own' : 'game' }));
+    },
     secret,
     mcpFor,
     bridgeFor,

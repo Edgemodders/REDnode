@@ -15,6 +15,7 @@ How to keep it:
 ### New
 
 - In a test session with the box **Tools and assistants call mods**, `test_call` runs a running mod's own tools by name (EDGEfx's play, Shadow Box), with the arguments checked by the tool's own schema; tools that only read are called directly as before.
+- A Node mod's `pkg.appsFolders` says what each apps folder is: `game` (the game's own, where new mods go), `dev` (a development folder) or `own` (REDnode's own, outside the game); REDagent 0.4.9 uses it to put new mods in the game's folder.
 
 ### Changed
 

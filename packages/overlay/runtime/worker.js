@@ -14,7 +14,7 @@ const { registerHooks } = require('node:module');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-const { id, dir, main, service, sdk, dataDir, appsDirs, debug } = workerData;
+const { id, dir, main, service, sdk, dataDir, appsDirs, appsFolders, debug } = workerData;
 
 // The mod's Debug switch (Mod Manager): Node's inspector, opened from this thread so
 // a debugger attaches to the mod's own thread. A free local port; it does not wait
@@ -26,7 +26,7 @@ if (debug) {
 }
 
 // This package, for `pkg` in the rednode package.
-globalThis[Symbol.for('rednode.package')] = Object.freeze({ id, dir, dataDir, appsDirs });
+globalThis[Symbol.for('rednode.package')] = Object.freeze({ id, dir, dataDir, appsDirs, appsFolders: Object.freeze((appsFolders ?? []).map((f) => Object.freeze({ ...f }))) });
 const sdkUrl = pathToFileURL(sdk).href;
 
 registerHooks({

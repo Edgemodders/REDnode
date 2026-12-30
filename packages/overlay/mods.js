@@ -353,7 +353,7 @@ function createMods(host) {
     const { manifest } = m.entry;
     p.proc.postMessage({
       t: 'start',
-      mod: { id, gen: m.gen, dir: m.entry.dir, main: manifest.main, service: manifest.service, dataDir: host.dataDir(id), appsDirs: host.appsDirs, debug: m.debug },
+      mod: { id, gen: m.gen, dir: m.entry.dir, main: manifest.main, service: manifest.service, dataDir: host.dataDir(id), appsDirs: host.appsDirs, appsFolders: host.appsFolders, debug: m.debug },
       sdk: host.sdk,
     });
   }

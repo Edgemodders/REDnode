@@ -23,6 +23,14 @@ export interface PackageInfo {
    * player's development folders first (REDnode 0.33.0 or later), then the apps folder.
    */
   readonly appsDirs: readonly string[];
+  /**
+   * The same folders with what each is (REDnode 0.107.0 or later): `"game"` for the game's
+   * own apps folder, where the player's mods go; `"dev"` for a development folder (a tool's
+   * repository or the player's project, set in the launcher's Settings); `"own"` for
+   * REDnode's own folder outside the game, where the Mod Manager puts REDagent. A tool that
+   * makes a new package puts it in the first `"game"` folder.
+   */
+  readonly appsFolders?: readonly { readonly dir: string; readonly kind: "game" | "dev" | "own" }[];
 }
 
 /**
