@@ -33,6 +33,7 @@
 #include <Windows.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -84,6 +85,33 @@ uint64_t RigPath(const uint8_t* aRig)
 Layout g_layout;
 bool g_looked = false;
 
+// Regions VirtualQuery found committed and readable, kept for a second: a person's pose, rigs and
+// lists lie in a few of the game's heap regions, and each VirtualQuery can cost a millisecond in
+// the game (found with the world node registry, S24). world.bones held the game thread about
+// 0.2 s a call (EDGEweb, 2026-12-29) whatever bones were asked for. The game's heap keeps its
+// regions; a second is short enough for a region freed meanwhile to be rare (unverified).
+struct Region
+{
+    uintptr_t begin = 0;
+    uintptr_t end = 0;
+    ULONGLONG at = 0;
+};
+constexpr size_t MaxRegions = 64;
+constexpr ULONGLONG RegionKeepMs = 1000;
+thread_local Region t_regions[MaxRegions];
+thread_local size_t t_nextRegion = 0;
+thread_local uint32_t t_queries = 0;
+thread_local uint32_t t_cached = 0;
+thread_local double t_queryMs = 0;
+
+const Region* KnownRegion(uintptr_t aAt, ULONGLONG aNow)
+{
+    for (const Region& r : t_regions)
+        if (aAt >= r.begin && aAt < r.end && aNow - r.at <= RegionKeepMs)
+            return &r;
+    return nullptr;
+}
+
 bool Readable(const void* aAt, size_t aBytes)
 {
     const auto p = reinterpret_cast<uintptr_t>(aAt);
@@ -91,15 +119,29 @@ bool Readable(const void* aAt, size_t aBytes)
         return false;
     uintptr_t at = p;
     const uintptr_t end = p + aBytes;
+    const ULONGLONG now = GetTickCount64();
     while (at < end)
     {
+        if (const Region* known = KnownRegion(at, now))
+        {
+            ++t_cached;
+            at = known->end;
+            continue;
+        }
         MEMORY_BASIC_INFORMATION mbi{};
-        if (!VirtualQuery(reinterpret_cast<void*>(at), &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT)
+        const auto started = std::chrono::steady_clock::now();
+        const SIZE_T got = VirtualQuery(reinterpret_cast<void*>(at), &mbi, sizeof(mbi));
+        t_queryMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+        ++t_queries;
+        if (!got || mbi.State != MEM_COMMIT)
             return false;
         const DWORD prot = mbi.Protect & 0xFF;
         if ((mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || prot == PAGE_EXECUTE)
             return false;
-        at = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+        const uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+        t_regions[t_nextRegion] = {reinterpret_cast<uintptr_t>(mbi.BaseAddress), regionEnd, now};
+        t_nextRegion = (t_nextRegion + 1) % MaxRegions;
+        at = regionEnd;
     }
     return true;
 }
@@ -316,6 +358,16 @@ std::string Quote(const std::string& aText)
     return out + "\"";
 }
 } // namespace
+
+void TakeBonesQueryStats(uint32_t& aQueries, uint32_t& aCached, double& aMs)
+{
+    aQueries = t_queries;
+    aCached = t_cached;
+    aMs = t_queryMs;
+    t_queries = 0;
+    t_cached = 0;
+    t_queryMs = 0;
+}
 
 bool ReadBones(void* aComponent, const BonesWanted& aWanted, const void*& aObject, std::string& aOut, std::string& aError)
 {

@@ -229,6 +229,12 @@ export interface BonesRead {
   components: ComponentBones[];
   /** How long the read took on the game thread, in milliseconds. */
   ms: number;
+  /**
+   * The memory checks of the read (REDnode 0.107.0 or later): how many asked Windows
+   * (`queries`, with their time in `ms`) and how many a region checked in the last second
+   * answered (`cached`). For finding where a slow read's time goes.
+   */
+  checks?: { queries: number; cached: number; ms: number };
   /** When the read was answered (Date.now()). */
   at: number;
 }

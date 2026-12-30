@@ -495,6 +495,9 @@ struct BonesWanted
 };
 bool ReadBones(void* aComponent, const BonesWanted& aWanted, const void*& aObject, std::string& aOut,
                std::string& aError);
+// The memory checks (VirtualQuery) ReadBones made since the last call of this, and their time:
+// world.bones reports them, to show where its time goes. Resets the counts.
+void TakeBonesQueryStats(uint32_t& aQueries, uint32_t& aCached, double& aMs);
 // overlay.cpp
 const RED4ext::v1::Sdk* GetSdk();
 RED4ext::v1::PluginHandle GetHandle();

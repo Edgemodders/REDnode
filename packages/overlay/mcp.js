@@ -922,7 +922,9 @@ function createMcp(host) {
           'its root, face_rig and deformations components share the object, read once, the others answer sameAs), each with its name, parent, ' +
           'rig and transform as t [x,y,z], r [x,y,z,w], s [x,y,z]. space "model" is the live pose relative to the animated root, as the game holds ' +
           'it; "local" (the default) is relative to the parent; "both" gives both. bind adds each bone\'s rig bind pose. Also the level of detail. ' +
-          'Read only. The id comes from world_spawned, world_spawn or world_near.',
+          'Read only. The id comes from world_spawned, world_spawn or world_near. It holds the game thread while it reads: about 0.2 s a call ' +
+          'on 0.106 whatever bones are asked for (less from 0.107.0, which keeps the memory checks of the last second; the answer\'s checks say ' +
+          'how many ran), so read once rather than polling it in a loop.',
         inputSchema: {
           id: z.string().describe('The entity id hash'),
           components: z.array(z.string()).optional().describe('Only these animated components, by name'),

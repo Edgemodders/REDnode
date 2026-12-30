@@ -21,6 +21,7 @@ How to keep it:
 
 - The box "Let tools on this PC call mods" is now **Tools and assistants call mods**, since it covers the assistant running mods' tools too.
 - The launcher's TEST line puts the time left and the counts first and the assistant's name last, so a long name is what gets cut, and its tooltip no longer flickers away as the line updates; `tools: n calls` counts the mods' tools an assistant ran too.
+- `world.bones` keeps the memory regions it checked for a second, so a read asks Windows far less often (it held the game thread about 0.2 s a call whatever bones were asked for), and its answer's `checks` says how many checks ran; `world_bones` says what a read costs.
 
 ### Fixed
 

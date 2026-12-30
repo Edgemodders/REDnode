@@ -2168,6 +2168,11 @@ bool NameList(const Value* aList, std::vector<uint64_t>& aOut, const char* aWhat
 std::string WorldBones(const Value& aParams, std::string& aError)
 {
     const auto started = std::chrono::steady_clock::now();
+    {
+        uint32_t q = 0, c = 0;
+        double m = 0;
+        TakeBonesQueryStats(q, c, m); // counts from an earlier call that stopped early
+    }
     BonesWanted wanted;
     const Value* space = aParams.Get("space");
     const std::string spaceText = space && space->kind == Value::Kind::String ? space->text : "local";
@@ -2260,8 +2265,12 @@ std::string WorldBones(const Value& aParams, std::string& aError)
         return {};
     }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
-    char tail[48];
-    std::snprintf(tail, sizeof(tail), "],\"ms\":%.2f}", ms);
+    uint32_t queries = 0, cached = 0;
+    double queryMs = 0;
+    TakeBonesQueryStats(queries, cached, queryMs);
+    char tail[160];
+    std::snprintf(tail, sizeof(tail), "],\"ms\":%.2f,\"checks\":{\"queries\":%u,\"cached\":%u,\"ms\":%.2f}}", ms, queries, cached,
+                  queryMs);
     return out + tail;
 }
 
