@@ -89,6 +89,7 @@ export function gameState() {
     mainMenu: sim.mainMenu,
     world: sim.connected && !sim.mainMenu,
     pauseMenu: false,
+    loading: false,
     overlay: sim.overlay,
   };
 }

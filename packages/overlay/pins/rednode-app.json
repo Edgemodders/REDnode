@@ -11,6 +11,6 @@
   "anchor": "top-left",
   "x": 0,
   "y": 0,
-  "hideWith": ["menu", "photo-mode", "main-menu"],
+  "hideWith": ["menu", "photo-mode", "main-menu", "loading"],
   "open": false
 }

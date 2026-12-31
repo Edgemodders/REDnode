@@ -331,7 +331,7 @@ let nextRequestId = 1;
 // {event: 'state'} whenever it, the link or the overlay mode changes. Until the plugin's
 // first one, the main menu with no world: a mod linked while the game starts must not
 // take it for a loaded save (#25).
-let uiState = { menu: false, photoMode: false, scene: false, mainMenu: true, world: false, pauseMenu: false };
+let uiState = { menu: false, photoMode: false, scene: false, mainMenu: true, world: false, pauseMenu: false, loading: true };
 let lastStateJson = '';
 
 /** Node mods (mods.js), created when the app is ready. */
@@ -415,7 +415,8 @@ let nextFrameId = 1;
 
 const ANCHORS = ['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right'];
 // Game states a window can hide with (manifest hideWith). The plugin reads them from the game.
-const HIDE_WITH = ['menu', 'photo-mode', 'scene', 'main-menu'];
+// loading (0.107.0): a loading screen, from a load (V not in the world) or fast travel's.
+const HIDE_WITH = ['menu', 'photo-mode', 'scene', 'main-menu', 'loading'];
 
 // The audio files the Sound API plays (sound.play, a manifest's "sounds").
 const SOUND_TYPES = new Set(['.wav', '.ogg', '.mp3', '.flac']);
@@ -2270,7 +2271,7 @@ function gameState() {
     overlay: mode,
     overlayBy: modeBy,
     mouse: mouseTake && !mouseTake.waiting ? mouseTake.id : null,
-    ...(connected ? uiState : { menu: false, photoMode: false, scene: false, mainMenu: false, world: false, pauseMenu: false }),
+    ...(connected ? uiState : { menu: false, photoMode: false, scene: false, mainMenu: false, world: false, pauseMenu: false, loading: false }),
   };
 }
 
@@ -2933,7 +2934,8 @@ function onGameMessage(m) {
       stateChanged();
       return;
     case 'ui-state': {
-      const next = { menu: !!m.menu, photoMode: !!m.photoMode, scene: !!m.scene, mainMenu: !!m.mainMenu, world: !!m.world, pauseMenu: !!m.pauseMenu };
+      // loading: an older plugin sends none, so it follows world there.
+      const next = { menu: !!m.menu, photoMode: !!m.photoMode, scene: !!m.scene, mainMenu: !!m.mainMenu, world: !!m.world, pauseMenu: !!m.pauseMenu, loading: m.loading === undefined ? !m.world : !!m.loading };
       const changed = JSON.stringify(next) !== JSON.stringify(uiState);
       onUiStateForSound(uiState, next);
       if (next.world && !uiState.world) weatherAfterLoad();

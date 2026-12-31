@@ -12,6 +12,12 @@
 // | pause-menu | the game's pause menu (Esc in the world): REDnode.reds marks   |
 // |            | its scenario's enter and leave (0.67.2); off again once the    |
 // |            | game leaves its menus or goes to the main menu                 |
+// | loading    | a loading screen (0.107.0): world off (a load, from the main  |
+// |            | menu or in a game), or the FastTRavelSystem blackboard's      |
+// |            | FastTravelLoadingScreenStarted set and ...Finished not (fast  |
+// |            | travel keeps the player, so world stays on; the two flags'    |
+// |            | meaning is unverified: each change is logged, and a fast      |
+// |            | travel screen longer than 60 s no longer counts)              |
 // | world      | V is in the world (#25): a player, not IsPreGame, and attached |
 // |            | (PlayerPuppet.OnGameAttached seen, and no OnDetach of the main |
 // |            | player since). False while the game starts, at the main menu   |
@@ -96,6 +102,47 @@ rtti::Handle Def(const char* aName)
 {
     auto* slot = static_cast<rtti::Handle*>(rtti::Property(BlackboardDefs(), aName));
     return slot ? *slot : rtti::Handle{};
+}
+
+// A Bool of one of the game's blackboards: -1 when it cannot be read.
+int BoardBool(const char* aBoard, const char* aField)
+{
+    auto def = Def(aBoard);
+    void* id = rtti::Property(def, aField);
+    if (!id)
+        return -1;
+    auto system = rtti::GameSystem("GetBlackboardSystem");
+    rtti::Handle board;
+    RED4ext::StackArgs_t getArgs;
+    getArgs.emplace_back(nullptr, &def);
+    if (!rtti::Call(system, "Get", &board, getArgs) || !board)
+        return -1;
+    bool value = false;
+    RED4ext::StackArgs_t args;
+    args.emplace_back(nullptr, id);
+    if (!rtti::Call(board, "GetBool", &value, args))
+        return -1;
+    return value ? 1 : 0;
+}
+
+// Fast travel's loading screen, from its blackboard; logs each change of the two flags.
+constexpr uint64_t FastTravelCapMs = 60000;
+int g_lastFtStarted = -2, g_lastFtFinished = -2;
+uint64_t g_ftSince = 0;
+bool FastTravelLoading()
+{
+    const int started = BoardBool("FastTRavelSystem", "FastTravelLoadingScreenStarted");
+    const int finished = BoardBool("FastTRavelSystem", "FastTravelLoadingScreenFinished");
+    if (started != g_lastFtStarted || finished != g_lastFtFinished)
+    {
+        g_lastFtStarted = started;
+        g_lastFtFinished = finished;
+        Log("Overlay: fast travel's loading screen flags: started %d, finished %d", started, finished);
+        g_ftSince = NowMs();
+    }
+    if (started != 1 || finished == 1)
+        return false;
+    return NowMs() - g_ftSince < FastTravelCapMs;
 }
 
 bool InMenu()
@@ -269,6 +316,8 @@ void PollGameState(uint64_t aFrame)
     }
     if (!(state & StateMainMenu) && (g_scripts ? g_attached.load() : true) && !g_detachedPlayer)
         state |= StateWorld;
+    if (!(state & StateWorld) || (player && FastTravelLoading()))
+        state |= StateLoading;
 
     const int mainMenu = (state & StateMainMenu) ? 1 : 0;
     if (mainMenu != g_lastMainMenu)
@@ -295,6 +344,7 @@ void PollGameState(uint64_t aFrame)
                  ",\"mainMenu\":" + (state & StateMainMenu ? "true" : "false") +
                  ",\"world\":" + (state & StateWorld ? "true" : "false") +
                  ",\"pauseMenu\":" + (state & StatePauseMenu ? "true" : "false") +
+                 ",\"loading\":" + (state & StateLoading ? "true" : "false") +
                  ",\"sceneTier\":" + std::to_string(tier) + "}");
     }
 }
@@ -313,6 +363,7 @@ void ResendGameState()
 void LeaveWorld()
 {
     g_state.fetch_and(~uint32_t(StateWorld));
+    g_state.fetch_or(uint32_t(StateLoading));
     g_resend = true;
 }
 } // namespace rednode::overlay::detail

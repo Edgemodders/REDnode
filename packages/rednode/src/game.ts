@@ -167,6 +167,12 @@ export interface GameState {
   world: boolean;
   /** The game's pause menu (Esc in the world) is open, its Save, Load and Settings pages too. `menu` is also true then. From REDnode 0.67.2. */
   pauseMenu: boolean;
+  /**
+   * The game shows a loading screen: a load (from the main menu or in a game, when
+   * {@link GameState.world} is false) or fast travel's loading screen, where V stays in the
+   * world. From REDnode 0.107.0; the fast travel part is unverified.
+   */
+  loading: boolean;
   /** The overlay's input mode, switched with F10. */
   overlay: "passive" | "interactive" | "hidden";
   /**
@@ -596,6 +602,7 @@ function toState(raw: Record<string, unknown> | undefined): GameState {
     mainMenu: connected && !!s.mainMenu,
     world: connected && !!s.world,
     pauseMenu: connected && !!s.pauseMenu,
+    loading: connected && (s.loading === undefined ? !s.world : !!s.loading),
     overlay: s.overlay ?? "passive",
     overlayBy: s.overlayBy === "package" ? "package" : "player",
     mouse: typeof s.mouse === "string" ? s.mouse : null,

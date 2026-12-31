@@ -26,6 +26,7 @@ How to keep it:
 
 ### Fixed
 
+- World pins no longer show on a loading screen (a load in a game, or fast travel): their window hides with the new `hideWith` value `loading`, which any HUD widget may use too, and `game.state()` has `loading`.
 - `window_input` reaches pages inside an `<iframe>` from another address (EDGEphone's screen): clicks, drags, the wheel and keys go into the frame as the player's own input does, and each such step says `inFrame: true`.
 
 ## 0.106.3 (2026-12-30)

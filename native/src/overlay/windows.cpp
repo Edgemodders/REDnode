@@ -16,7 +16,7 @@
 //      bottom-right. x and y are offsets from that point of the screen to the same
 //      point of the window, so "bottom-right" with x -20 puts the window 20 px from the right edge.
 //      "kind":"hud" makes a window that is drawn but never takes input or focus.
-//      "hideWith":["menu","photo-mode","scene","main-menu"] hides it while the game shows those.
+//      "hideWith":["menu","photo-mode","scene","main-menu","loading"] hides it while the game shows those.
 //      "onHud":false shows it only in interactive mode, not during gameplay (passive mode).
 //      HUD widgets are always on the HUD. Default true.
 //      "layer":"tool" puts it in the tool layer: always above packages' windows, drawn
@@ -547,7 +547,8 @@ void HandleWindowCommand(const std::string& aJson)
             w->onHud = w->hud || json::Bool(aJson, "onHud", true);
             w->hideWith = 0;
             for (const auto& [name, bit] : {std::pair{"\"menu\"", StateMenu}, std::pair{"\"photo-mode\"", StatePhotoMode},
-                                            std::pair{"\"scene\"", StateScene}, std::pair{"\"main-menu\"", StateMainMenu}})
+                                            std::pair{"\"scene\"", StateScene}, std::pair{"\"main-menu\"", StateMainMenu},
+                                            std::pair{"\"loading\"", StateLoading}})
             {
                 const auto list = aJson.find("\"hideWith\":");
                 if (list != std::string::npos && aJson.find(name, list) < aJson.find(']', list))

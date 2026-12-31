@@ -190,6 +190,7 @@ A HUD widget is drawn over the game but never takes input, like the game's own H
 | `photo-mode` | Photo mode is on |
 | `scene` | A cinematic scene plays (the game's scene tier 4 or higher; unverified) |
 | `main-menu` | There is no player: the main menu and loading screens |
+| `loading` | A loading screen: a load from the main menu or in a game, and fast travel's (REDnode 0.107.0; the fast travel part unverified). World pins hide with it |
 
 The REDnode plugin does the hiding, in the same frame the game changes state. To react in the page as well, listen for `ui-state`:
 
