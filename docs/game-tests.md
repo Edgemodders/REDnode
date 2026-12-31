@@ -586,3 +586,13 @@ Found while driving menus, for a later build:
 | `game_saves` timed out once ("no list of saves within 10 s") just after a new save with the Save screen open | The game's list of saves may be busy while it writes one: a second try after a moment, or a longer wait right after a save (unverified) |
 
 **The game's menu cursor: passed (2026-12-31).** Step 5 by the owner on REDnode 0.107.2: with EDGEweb's point held on the BODY perk screen since 14:28, the owner moved the mouse with the game in front, and the game's cursor followed it again ("Yes, it's on a perk tree screen as normal and the cursor works as it did before"); the log at 14:31:35: "Input: the player moved the mouse: the held point is let go". On a perk screen rather than the map the step names. With steps 1 to 4 and 6 by EDGEweb's runs, all six steps have passed.
+
+**Mods' tools, frames and the TEST line: passed (2026-12-31).** Step 2 on REDnode 0.107.2, about 16:36, run by EDGEweb with the owner's cursor held still on the TEST line: the tooltip stayed up, whole and unchanged, for about 40 seconds while the calls went 39 to 42 and the minutes 285 to 284 (who, the end time, the boxes, "REDagent up to $2.00", "For: ..."). With steps 1, 3 to 7 by EDGEweb's runs, all seven have passed.
+
+Noted from that run, for a later build:
+
+| Found | What to do |
+|---|---|
+| The tooltip closes when the game loses focus, the cursor still drawn on the line | As designed (EDGEweb and the owner agree): nothing |
+| A `window_input` hover, then a wait, left no tooltip in a `window_image` taken straight after | A hover that holds until the next step or call (a `{ hover, hold: true }`), so a script can photograph a tooltip without the owner |
+| The mod remove-doors logs "world.setVisible ... not streamed in" as an ERROR every 10 s | A repeated refusal of the same kind could log once, then quietly count (the mod's own retry) |
