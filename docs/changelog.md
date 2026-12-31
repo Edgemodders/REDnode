@@ -28,7 +28,7 @@ How to keep it:
 ### Fixed
 
 - After an archive swap, a package that removes one of its spawns itself while REDnode respawns it (EDGEfab's Shadow Box on show) no longer ends up with two copies: the respawn is dropped, or its new copy removed with the old id within 10 s.
-- World pins no longer show on a loading screen (a load in a game, or fast travel): their window hides with the new `hideWith` value `loading`, which any HUD widget may use too, and `game.state()` has `loading`.
+- World pins no longer show on a loading screen (a load in a game, or fast travel): their window hides with the new `hideWith` value `loading`, which any HUD widget may use too, and `game.state()` has `loading`. The loading screen counts until it goes, not only until V is back in the world (the game's own loading layer, read through Codeware).
 - `window_input` reaches pages inside an `<iframe>` from another address (EDGEphone's screen): clicks, drags, the wheel and keys go into the frame as the player's own input does, and each such step says `inFrame: true`.
 
 ## 0.106.3 (2026-12-30)

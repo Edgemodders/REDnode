@@ -13,6 +13,10 @@
 // |            | its scenario's enter and leave (0.67.2); off again once the    |
 // |            | game leaves its menus or goes to the main menu                 |
 // | loading    | a loading screen (0.107.0): world off (a load, from the main  |
+// |            | menu or in a game), the game's inkLoadingLayer active with    |
+// |            | its window visible (0.107.2: V attaches while the bar is up;  |
+// |            | unverified what "active" means for it: logged, and ignored    |
+// |            | past 2 minutes with V in the world), or                       |
 // |            | menu or in a game), or the FastTRavelSystem blackboard's      |
 // |            | FastTravelLoadingScreenStarted set and ...Finished not (fast  |
 // |            | travel keeps the player, so world stays on; the two flags'    |
@@ -127,6 +131,34 @@ int BoardBool(const char* aBoard, const char* aField)
 
 // Fast travel's loading screen, from its blackboard; logs each change of the two flags.
 constexpr uint64_t FastTravelCapMs = 60000;
+constexpr uint64_t LoadingLayerCapMs = 120000;
+int g_lastLoadingLayer = -2;
+uint64_t g_loadingLayerSince = 0;
+bool g_loadingLayerCapped = false;
+
+// The loading layer, logged at each change, and no longer counted once it has stayed on for 2
+// minutes with V in the world (a layer that stays active would otherwise hide pins for good).
+bool LoadingLayerUp(bool aWorld)
+{
+    const int shown = LoadingScreenShown();
+    if (shown != g_lastLoadingLayer)
+    {
+        Log("Overlay: the game's loading layer %s", shown == 1 ? "shown" : shown == 0 ? "gone" : "unreadable");
+        g_lastLoadingLayer = shown;
+        g_loadingLayerSince = NowMs();
+        g_loadingLayerCapped = false;
+    }
+    if (shown != 1)
+        return false;
+    if (aWorld && NowMs() - g_loadingLayerSince > LoadingLayerCapMs)
+    {
+        if (!g_loadingLayerCapped)
+            Log("Overlay: the loading layer has been shown for 2 minutes with V in the world: not counted as loading");
+        g_loadingLayerCapped = true;
+        return false;
+    }
+    return true;
+}
 int g_lastFtStarted = -2, g_lastFtFinished = -2;
 uint64_t g_ftSince = 0;
 bool FastTravelLoading()
@@ -316,7 +348,7 @@ void PollGameState(uint64_t aFrame)
     }
     if (!(state & StateMainMenu) && (g_scripts ? g_attached.load() : true) && !g_detachedPlayer)
         state |= StateWorld;
-    if (!(state & StateWorld) || (player && FastTravelLoading()))
+    if (!(state & StateWorld) || (player && FastTravelLoading()) || LoadingLayerUp((state & StateWorld) != 0))
         state |= StateLoading;
 
     const int mainMenu = (state & StateMainMenu) ? 1 : 0;

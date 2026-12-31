@@ -1244,4 +1244,46 @@ void ClearInkRead()
     g_entryLines.clear();
     g_tried.clear();
 }
+
+// The game's loading screen (0.107.2): its own full-screen layer, inkLoadingLayer, active with its
+// window visible. V attaches to the world while the loading bar is still up (EDGEweb's run of
+// 0.107.1), so "world" alone ends a load too early. Found once through Codeware's layer list,
+// then held weakly and read each poll; looked up again at most every 2 s while not found.
+// 1 shown, 0 not, -1 not readable (no Codeware, or no such layer yet). Game thread.
+int LoadingScreenShown()
+{
+    static WeakHandle<ink::Layer> s_layer;
+    static WeakHandle<IScriptable> s_window;
+    static uint64_t s_lookedAt = 0;
+    auto layer = s_layer.Lock();
+    if (!layer)
+    {
+        const uint64_t now = NowMs();
+        if (s_lookedAt && now - s_lookedAt < 2000)
+            return -1;
+        s_lookedAt = now;
+        static const CClass* loadingClass = ClassOf("inkLoadingLayer");
+        std::string error;
+        for (auto& l : Layers(error))
+        {
+            const bool named = l.name == "inkLoadingLayer";
+            const bool typed = l.layer && loadingClass && l.layer->GetType()->IsA(loadingClass);
+            if ((named || typed) && l.native)
+            {
+                s_layer = l.native;
+                s_window = l.window;
+                layer = l.native;
+                Log("Overlay: the game's loading layer found (%s)", named ? "by name" : "by class");
+                break;
+            }
+        }
+        if (!layer)
+            return -1;
+    }
+    if (!layer->active)
+        return 0;
+    auto window = s_window.Lock();
+    ink::Widget* w = window ? AsWidget(window) : nullptr;
+    return !w || w->visible ? 1 : 0;
+}
 } // namespace rednode::overlay::detail

@@ -184,6 +184,7 @@ enum : uint32_t
 void PollGameState(uint64_t aFrame); // game thread
 bool InMainMenu();                     // the last poll's main-menu state (no player, or IsPreGame)
 bool InWorld();                        // V is in the world, as of the last poll and the last script event
+int LoadingScreenShown();              // inkread.cpp: the game's loading layer shown (1), not (0), unreadable (-1)
 uint32_t GetUiState();               // any thread
 void ResendGameState();              // send the state again, e.g. to a new host
 
