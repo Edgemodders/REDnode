@@ -521,6 +521,8 @@ Claude drives it over MCP; the owner allows the session and answers two looks. N
 6. **Look:** in a `game_image` or on screen, did the phone open the app Claude clicked?
 7. **Do:** Claude types into a field on the phone's screen, if the app has one (or Frame test's field, if installed). **Should see:** the text shows in the field once, with no doubled letters. Claude ends the session.
 
+**First run on 0.107.0 (2026-12-30, 19:28 to 19:37, EDGEweb's run; the owner had ticked all six boxes): steps 1, 3, 5, 6 and 7 as expected.** Step 1: the line read "478 min left · 16 calls · look, mods, code, saves, agent · tools: 2 calls · Claude Code (plugin:edge:rednode)", time and counts first, the name last. Step 3: `shadow_box__show` through `test_call` opened the Shadow Box with no dialog and the count went up. Step 5: `window_input` on EDGEphone's screen answered `inFrame: true`. Step 6: Night City Now opened by a click inside the phone; clicks, drags, Esc and scrolling all work there (EDGEmobile's MB9 steps 2 to 7 passed this way). Step 7: Frame test's text went in once in frame A and once in the scaled frame B; a click in the inner frame counted 1, trusted. Left: step 2 (the owner's look at the tooltip) and step 4 (a session without the tools box, for the start of the owner's next session). Noted: the Shadow Box said it could not take the mouse until Solo is allowed for it in the Mod Manager, as designed for `ui.takeMouse`.
+
 ### The game's menu cursor: built (REDnode 0.107.0, 2026-12-30)
 
 EDGEweb found that `game_input`'s mouse moves turn the view but leave the menu cursor where the real pointer is (the Hong Kong map's hover, RN20), and the owner's rule is that a test never moves their own pointer: they work on another desktop meanwhile.
@@ -535,6 +537,8 @@ EDGEweb found that `game_input`'s mouse moves turn the view but leave the menu c
 | Answers | `game_input` says `point: "held: ..."`; `input.state` gives the held point |
 
 Checks: `REDnode_inject_tests` (the step, its refusals, a still mouse record), scratchpad `t107/run.sh` (the schema, the answer, the session's end sending `input.stop`). Unverified until the game: that the menus take the point (the reading says so), and that clicks in menus come through raw input, as the spike's clicks did.
+
+**First run on 0.107.0 (2026-12-30, EDGEweb, the game on Desktop 2 and not in front, the owner on Desktop 1): steps 2 and 4 failed.** The point step answered "held" and the plugin logged the imports redirected and the point held, but the game's cursor stayed where it was, and a click on the map's FAST TRAVEL filter did nothing. A real move after the point made the cursor jump to the owner's real pointer (GetPhysicalCursorPos 3079, 1173; the cursor at about 3087, 1180 in the picture), so the menus read the place on mouse input by another route. **Found by reading again:** the function at +0xa9ac60 handles raw mouse movement and, for a move that is not zero, calls `GetMessagePos` and `ScreenToClient` and places the cursor there (events 0xE4 and 0xE5, one per axis); for a posted WM_INPUT, `GetMessagePos` is the real pointer when it was posted. The still record that went with a point moved nothing, since that path needs a move. **REDnode 0.107.1** redirects the exe's `GetMessagePos` slot too, and sends a move of 2 counts and its opposite with each point (in the world the view turns back). Steps 3, 5 and 6 not run.
 
 ### The game's menu cursor: test
 

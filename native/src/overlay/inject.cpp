@@ -20,10 +20,14 @@
 // The game's menu cursor (a point step, 0.107.0): the game reads it in two small functions,
 // GetCursorPos then ScreenToClient with its window (2.51: +0xa81480 in floats, +0xa814e0 in
 // whole numbers), and moves it only through ClientToScreen and SetCursorPos (+0xa81530); nothing
-// else in the exe calls either (static reading of the exe's import calls, 2026-12-30). A point
-// step points the exe's own import slots for the two at GameGetCursorPos and GameSetCursorPos
-// below, so the game reads the held point while every other program, REDnode's overlay among
-// them, reads the real pointer, which never moves. The point is held after the play, for a
+// else in the exe calls either (static reading of the exe's import calls, 2026-12-30). But the
+// menus place their cursor on raw mouse movement (+0xa9ac60): for a move that is not zero, the
+// game calls GetMessagePos and ScreenToClient and puts the cursor there, so a posted WM_INPUT
+// placed it at the real pointer (EDGEweb's run of 0.107.0, 2026-12-30). A point step points the
+// exe's own import slots for GetCursorPos, GetMessagePos and SetCursorPos at GameGetCursorPos,
+// GameGetMessagePos and GameSetCursorPos below, and sends a move of 2 counts and its opposite,
+// so the menus look; the game reads the held point while every other program, REDnode's overlay
+// among them, reads the real pointer, which never moves. The point is held after the play, for a
 // game_image of the hover, until { point: false }, input.stop, or the player moves the real
 // mouse with the game in front. With F10's windows open the game reads the real pointer.
 
@@ -88,10 +92,13 @@ uintptr_t g_imageStart = 0, g_imageEnd = 0;
 
 using GetCursorPosFn = BOOL(WINAPI*)(LPPOINT);
 using SetCursorPosFn = BOOL(WINAPI*)(int, int);
+using GetMessagePosFn = DWORD(WINAPI*)();
 void** g_getSlot = nullptr; // the exe's import slots, once found
 void** g_setSlot = nullptr;
+void** g_msgSlot = nullptr;
 GetCursorPosFn g_getReal = nullptr; // what the slots held: user32's, or another mod's
 SetCursorPosFn g_setReal = nullptr;
+GetMessagePosFn g_msgReal = nullptr;
 bool g_slotsTried = false;
 std::atomic<bool> g_pointOn{false};
 std::atomic<int64_t> g_pointXY{0}; // the held point in the window's client pixels: x high, y low
@@ -147,28 +154,47 @@ bool WriteSlot(void** aSlot, void* aValue)
     return true;
 }
 
-BOOL WINAPI GameGetCursorPos(LPPOINT aPoint)
+// The held point on the screen, while one is held; false lets the game read the real pointer.
+// The player moving the real mouse while the game is in front lets it go.
+bool HeldOnScreen(POINT& aOut)
 {
-    const BOOL ok = g_getReal(aPoint);
-    if (!g_pointOn.load() || !aPoint || !ok || GetMode() == Mode::Interactive)
-        return ok;
+    if (!g_pointOn.load() || GetMode() == Mode::Interactive)
+        return false;
     const HWND window = g_pointWindow.load();
+    if (!window)
+        return false;
+    POINT real{};
+    if (g_getReal && g_getReal(&real))
     {
-        // The player moved the real mouse at the game: they take over.
         std::scoped_lock lock(g_pointLock);
-        if (window && GetForegroundWindow() == window &&
-            (std::abs(aPoint->x - g_realAt.x) > 2 || std::abs(aPoint->y - g_realAt.y) > 2))
+        if (GetForegroundWindow() == window && (std::abs(real.x - g_realAt.x) > 2 || std::abs(real.y - g_realAt.y) > 2))
         {
             if (g_pointOn.exchange(false))
                 Log("Input: the player moved the mouse: the held point is let go");
-            return ok;
+            return false;
         }
     }
-    POINT p = UnpackXY(g_pointXY.load());
-    if (!window || !ClientToScreen(window, &p))
-        return ok;
-    *aPoint = p;
-    return TRUE;
+    aOut = UnpackXY(g_pointXY.load());
+    return ClientToScreen(window, &aOut) != FALSE;
+}
+
+BOOL WINAPI GameGetCursorPos(LPPOINT aPoint)
+{
+    POINT p{};
+    if (aPoint && HeldOnScreen(p))
+    {
+        *aPoint = p;
+        return TRUE;
+    }
+    return g_getReal(aPoint);
+}
+
+DWORD WINAPI GameGetMessagePos()
+{
+    POINT p{};
+    if (HeldOnScreen(p))
+        return static_cast<DWORD>(MAKELONG(static_cast<SHORT>(p.x), static_cast<SHORT>(p.y)));
+    return g_msgReal();
 }
 
 BOOL WINAPI GameSetCursorPos(int aX, int aY)
@@ -185,7 +211,7 @@ BOOL WINAPI GameSetCursorPos(int aX, int aY)
 
 bool PointSlots(std::string& aError)
 {
-    if (g_getReal && g_setReal)
+    if (g_getReal && g_setReal && g_msgReal)
         return true;
     if (g_slotsTried)
     {
@@ -195,23 +221,29 @@ bool PointSlots(std::string& aError)
     g_slotsTried = true;
     g_getSlot = ImportSlot("USER32.dll", "GetCursorPos");
     g_setSlot = ImportSlot("USER32.dll", "SetCursorPos");
-    if (!g_getSlot || !g_setSlot)
+    g_msgSlot = ImportSlot("USER32.dll", "GetMessagePos");
+    if (!g_getSlot || !g_setSlot || !g_msgSlot)
     {
-        Log("Input: the game's GetCursorPos or SetCursorPos import was not found: no point steps");
+        Log("Input: the game's GetCursorPos, SetCursorPos or GetMessagePos import was not found: no point steps");
         aError = "the game's cursor could not be reached (its imports were not found)";
         return false;
     }
     g_getReal = reinterpret_cast<GetCursorPosFn>(*g_getSlot);
     g_setReal = reinterpret_cast<SetCursorPosFn>(*g_setSlot);
+    g_msgReal = reinterpret_cast<GetMessagePosFn>(*g_msgSlot);
     const bool get = WriteSlot(g_getSlot, reinterpret_cast<void*>(&GameGetCursorPos));
     const bool set = get && WriteSlot(g_setSlot, reinterpret_cast<void*>(&GameSetCursorPos));
-    Log("Input: the game's cursor imports %s", get && set ? "redirected" : "NOT redirected");
-    if (!(get && set))
+    const bool msg = set && WriteSlot(g_msgSlot, reinterpret_cast<void*>(&GameGetMessagePos));
+    Log("Input: the game's cursor imports %s", get && set && msg ? "redirected (GetCursorPos, SetCursorPos, GetMessagePos)" : "NOT redirected");
+    if (!(get && set && msg))
     {
         if (get)
             WriteSlot(g_getSlot, reinterpret_cast<void*>(g_getReal));
+        if (set)
+            WriteSlot(g_setSlot, reinterpret_cast<void*>(g_setReal));
         g_getReal = nullptr;
         g_setReal = nullptr;
+        g_msgReal = nullptr;
         aError = "the game's cursor could not be reached (see the plugin log)";
         return false;
     }
@@ -225,6 +257,8 @@ void UnpointSlots()
         WriteSlot(g_getSlot, reinterpret_cast<void*>(g_getReal));
     if (g_setSlot && g_setReal && *g_setSlot == reinterpret_cast<void*>(&GameSetCursorPos))
         WriteSlot(g_setSlot, reinterpret_cast<void*>(g_setReal));
+    if (g_msgSlot && g_msgReal && *g_msgSlot == reinterpret_cast<void*>(&GameGetMessagePos))
+        WriteSlot(g_msgSlot, reinterpret_cast<void*>(g_msgReal));
 }
 
 // A point step: the back buffer's pixels to the window's client pixels, and held.
@@ -444,7 +478,16 @@ void Play(HWND aWindow, uint32_t aId, std::vector<Event> aEvents)
                 continue;
             }
             HoldPoint(aWindow, e.px, e.py);
-            // A still mouse record, so a game that looks at the cursor on mouse input looks now.
+            // The menus place their cursor only on a move that is not zero: a move of 2 counts and
+            // its opposite, so they read the held point (in the world the view turns back).
+            Event nudge{Event::Kind::Move, e.at};
+            nudge.dx = 2;
+            send(nudge);
+            Sleep(20);
+            nudge.dx = -2;
+            send(nudge);
+            ++end.done;
+            continue;
         }
         send(e);
         if (e.kind == Event::Kind::Key)
