@@ -84,6 +84,29 @@ function hashText(value) {
   }
 }
 
+// The box round every visible piece a node draws ([x, y, w, h]), from a read with boxes: its
+// leaves (pieces holding nothing), since a holder's own box may be a size it never draws at.
+// Null when the read has no boxes.
+function boxRound(node) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const walk = (n, top) => {
+    if (!top && (n.visible === false || Number(n.opacity) === 0)) return;
+    const kids = n.children ?? [];
+    if (kids.length) {
+      kids.forEach((c) => walk(c, false));
+      return;
+    }
+    const b = n.box;
+    if (!Array.isArray(b) || !(b[2] > 0 && b[3] > 0)) return;
+    x0 = Math.min(x0, b[0]);
+    y0 = Math.min(y0, b[1]);
+    x1 = Math.max(x1, b[0] + b[2]);
+    y1 = Math.max(y1, b[1] + b[3]);
+  };
+  walk(node, true);
+  return x0 < x1 && y0 < y1 ? [x0, y0, x1 - x0, y1 - y0] : null;
+}
+
 /**
  * The markup for a tree read with props, and the project's script.
  * root: ink.read's root node. place: { box, layerSize } of the original on screen, to put the
@@ -138,11 +161,15 @@ export function toSource(root, { box = null, layerSize = null, path = '', name =
     if (PANELS[tag]) attr('pad', sidesText(layout.padding ?? {}));
     else if (tag === 'widget' && sidesText(layout.padding ?? {})) notes.add('padding on <widget> left out');
 
-    // A size of its own, or the drawn size when it has none and does not fit its content.
-    const fits = p.fitToContent === true;
+    // A size of its own, or the drawn size when it has none and does not fit its content. An
+    // inkFlex is drawn by its children, whatever its size says: its 100 x 100 is the unused
+    // default (EDGEweb's run of 0.4.1 on the quest tracker, 2026-12-30), so it fits.
+    const flexDefault = tag === 'widget' && /Flex/.test(node.class ?? '') && round(p.size?.X) === 100 && round(p.size?.Y) === 100;
+    const fits = p.fitToContent === true || flexDefault;
     const size = p.size ?? {};
     const drawn = node.drawn ?? [0, 0];
     const fitsByItself = tag === 'column' || tag === 'row' || tag === 'text';
+    if (fits && !fitsByItself) attr('fit', 'true');
     if (!fits && size.X > 0 && size.Y > 0) {
       attr('width', round(size.X));
       attr('height', round(size.Y));
@@ -183,20 +210,29 @@ export function toSource(root, { box = null, layerSize = null, path = '', name =
 
   const tree = write(root, '', null, 0);
 
-  // Beside the original: to its right, else to its left, else below it.
+  // Beside the original: to its right, else to its left, else below it. The original's box is
+  // the box round every visible piece it draws, when the read has boxes: its root's own box can
+  // be a size it never draws at (an inkFlex's 100 x 100), and its pieces may lie outside it.
   let x = 80;
   let y = 80;
-  if (box) {
-    const [bx, by, bw, bh] = box;
+  const drawnBox = boxRound(root);
+  const placeBox = drawnBox ?? box;
+  // Where the root's top-left lies within that box: the mount places the root.
+  const [offX, offY] = drawnBox && root.box ? [root.box[0] - drawnBox[0], root.box[1] - drawnBox[1]] : [0, 0];
+  if (placeBox) {
+    const [bx, by, bw, bh] = placeBox;
     const width = layerSize?.[0] ?? 3840;
     const height = layerSize?.[1] ?? 2160;
     if (bx + bw + 40 + bw <= width) [x, y] = [bx + bw + 40, by];
     else if (bx - bw - 40 >= 0) [x, y] = [bx - bw - 40, by];
     else [x, y] = [bx, Math.min(by + bh + 40, Math.max(0, height - bh))];
+    x += offX;
+    y += offY;
   }
   if (stopped) notes.add(`stopped at ${MAX_WIDGETS} widgets or where the read stopped`);
 
-  const day = date.toISOString().slice(0, 10);
+  // The PC's own date, not UTC's (the header said the next day in the evening).
+  const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const what = (path || name || root.class).replace(/--/g, '- -');
   const header = [
     `<!-- A copy of the game's ${what}, made with To source in the UI Workbench on ${day}:`,

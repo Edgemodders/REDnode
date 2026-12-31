@@ -4,6 +4,12 @@ What changed in each release of the UI Tools pack, for its Nexus page and its Gi
 
 ## Unreleased
 
+### Fixed
+
+- **To source** copies sizes as the game draws them: an inkFlex the game sizes by its children (its 100 x 100 is an unused default) and an image that fits its texture now carry `fit="true"`, so a copied quest tracker no longer draws its name and objective on top of each other or loses its icon. Needs REDnode 0.107.1 or later.
+- To source places the copy clear of everything the original draws, not of its root's own box, which could be a size it never draws at.
+- The copy's first comment gives the PC's own date, not the next day in the evening.
+
 ## 0.1.0 (2026-11-03)
 
 <!-- nexus

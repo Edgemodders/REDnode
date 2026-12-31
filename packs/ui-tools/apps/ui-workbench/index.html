@@ -544,7 +544,8 @@
     try {
       // A HUD piece's own window covers the whole screen: start from what it holds (UT3b's run).
       while (w.class === 'inkVirtualWindow' && w.children.length === 1) w = await ink.inspect(w.children[0]);
-      const r = await ink.read({ id: w.id }, { props: true, boxes: false, max: 5000 });
+      // With boxes: the copy is placed beside everything the original draws (workbench-source.js).
+      const r = await ink.read({ id: w.id }, { props: true, boxes: true, max: 5000 });
       const base = nameOf(w);
       const s = toSource(r.root, { box: w.box, layerSize: inkSize, path: w.path, name: `${base} copy`, cut: r.cut });
       const p = await window.uiWorkbenchEdit.fromSource(`${base} copy`, {

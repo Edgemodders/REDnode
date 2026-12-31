@@ -110,6 +110,12 @@ export interface InkProps {
   width?: number;
   /** The node's height. */
   height?: number;
+  /**
+   * Sizes the node by what it holds (an image by its texture part, a `<widget>` such as an
+   * inkFlex by its children), as the game's own widgets with fitToContent do. Panels and text
+   * with no size fit already. From REDnode 0.107.1.
+   */
+  fit?: boolean;
   /** Space around the node: one number for every side, or `[left, top, right, bottom]`. */
   margin?: number | readonly [number, number, number, number];
   /** Its color (a tint: text and shapes take it as their color). */
@@ -487,6 +493,8 @@ function wire(s: State): Record<string, unknown> {
   // Panels and text with no size take their content's, so an anchor such as top-right
   // places them by their real size (a panel's own size reads 0x0 in the game).
   else if (s.tag === "column" || s.tag === "row" || s.tag === "text") out.fitToContent = true;
+  // fit: sized by what it holds, as the game's widgets with fitToContent (To source writes it).
+  if (p.fit !== undefined) out.fitToContent = p.fit;
 
   // The game look: asked for, or implied by a tone or a text style.
   const textStyle = s.tag === "text" && p.style !== undefined ? TEXT_STYLES[p.style] : undefined;
@@ -873,7 +881,7 @@ const SOURCES: readonly InkSource[] = [
 const KINDS: Record<string, Kind> = {
   id: "string", look: ["game", "plain"], tone: Object.keys(TONES), align: ["left", "center", "right", "top", "bottom", "fill"],
   grow: "number", anchor: Object.keys(ANCHORS), x: "number", y: "number", width: "number", height: "number",
-  margin: "sides", color: "string", opacity: "number", visible: "boolean",
+  margin: "sides", color: "string", opacity: "number", visible: "boolean", fit: "boolean",
   gap: "number", pad: "sides",
   text: "string", key: "string", bind: SOURCES, format: "string", decimals: "number", style: Object.keys(TEXT_STYLES),
   size: "number", font: "string", weight: "string", case: ["upper", "lower", "original"], textAlign: ["left", "center", "right"],
@@ -882,7 +890,7 @@ const KINDS: Record<string, Kind> = {
   direction: ["column", "row"], items: "data",
   layer: ["hud"], class: "string",
 };
-const BASE_ATTRS = ["id", "look", "tone", "align", "grow", "anchor", "x", "y", "width", "height", "margin", "color", "opacity", "visible"];
+const BASE_ATTRS = ["id", "look", "tone", "align", "grow", "anchor", "x", "y", "width", "height", "fit", "margin", "color", "opacity", "visible"];
 const PANEL_ATTRS = [...BASE_ATTRS, "gap", "pad"];
 // What each tag takes, and what may go inside it.
 const MARKUP_TAGS: Record<string, { attrs: string[]; inside: "nodes" | "text" | "none" | "item" }> = {
