@@ -626,7 +626,7 @@ struct Reader
 // image's atlas and part.
 const std::vector<const char*> SourceProps = {"fitToContent", "layout", "renderTransform", "size", "tintColor",
                                               "opacity", "childMargin", "fontSize", "fontStyle", "letterCase",
-                                              "textHorizontalAlignment", "textureAtlas", "texturePart"};
+                                              "textHorizontalAlignment", "textureAtlas", "texturePart", "childOrder"};
 
 void NodeJson(Reader& aReader, const Obj& aWidget, int aDepth, std::string& aOut)
 {

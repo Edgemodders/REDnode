@@ -116,6 +116,17 @@ export interface InkProps {
    * with no size fit already. From REDnode 0.107.1.
    */
   fit?: boolean;
+  /**
+   * Its own horizontal alignment where its parent places it by alignment (a `<widget>` such as an
+   * inkFlex, or across a `row`): `"left"`, `"center"`, `"right"` or `"fill"`. The game's default
+   * is fill; a `row`'s children start at its left unless one is given. From REDnode 0.107.2.
+   */
+  hAlign?: "left" | "center" | "right" | "fill";
+  /**
+   * Its own vertical alignment, as {@link hAlign}: `"top"`, `"center"`, `"bottom"` or `"fill"`.
+   * A `column`'s children start at its top unless one is given. From REDnode 0.107.2.
+   */
+  vAlign?: "top" | "center" | "bottom" | "fill";
   /** Space around the node: one number for every side, or `[left, top, right, bottom]`. */
   margin?: number | readonly [number, number, number, number];
   /** Its color (a tint: text and shapes take it as their color). */
@@ -476,6 +487,10 @@ function wire(s: State): Record<string, unknown> {
       if (!table[align]) throw new Error(`ink: "${align}" is not an align: use left, center, right, top, bottom or fill`);
       out[parentTag === "column" ? "hAlign" : "vAlign"] = table[align];
     }
+    // Along the panel, a child starts at its top (column) or left (row): the game's default, fill,
+    // gives each child the panel's whole length, so nothing stacks (To source's copies, 2026-12-31).
+    if (parentTag === "column" && p.vAlign === undefined) out.vAlign = "Top";
+    if (parentTag === "row" && p.hAlign === undefined) out.hAlign = "Left";
     if (p.grow !== undefined) {
       out.sizeRule = p.grow > 0 ? "Stretch" : "Fixed";
       out.sizeCoefficient = p.grow;
@@ -495,6 +510,17 @@ function wire(s: State): Record<string, unknown> {
   else if (s.tag === "column" || s.tag === "row" || s.tag === "text") out.fitToContent = true;
   // fit: sized by what it holds, as the game's widgets with fitToContent (To source writes it).
   if (p.fit !== undefined) out.fitToContent = p.fit;
+  // hAlign, vAlign: the node's own alignment on both axes, where its parent places it so.
+  if (p.hAlign !== undefined) {
+    const v = ({ left: "Left", center: "Center", right: "Right", fill: "Fill" } as Record<string, string>)[p.hAlign];
+    if (!v) throw new Error(`ink: "${p.hAlign}" is not an hAlign: use left, center, right or fill`);
+    out.hAlign = v;
+  }
+  if (p.vAlign !== undefined) {
+    const v = ({ top: "Top", center: "Center", bottom: "Bottom", fill: "Fill" } as Record<string, string>)[p.vAlign];
+    if (!v) throw new Error(`ink: "${p.vAlign}" is not a vAlign: use top, center, bottom or fill`);
+    out.vAlign = v;
+  }
 
   // The game look: asked for, or implied by a tone or a text style.
   const textStyle = s.tag === "text" && p.style !== undefined ? TEXT_STYLES[p.style] : undefined;
@@ -882,6 +908,7 @@ const KINDS: Record<string, Kind> = {
   id: "string", look: ["game", "plain"], tone: Object.keys(TONES), align: ["left", "center", "right", "top", "bottom", "fill"],
   grow: "number", anchor: Object.keys(ANCHORS), x: "number", y: "number", width: "number", height: "number",
   margin: "sides", color: "string", opacity: "number", visible: "boolean", fit: "boolean",
+  hAlign: ["left", "center", "right", "fill"], vAlign: ["top", "center", "bottom", "fill"],
   gap: "number", pad: "sides",
   text: "string", key: "string", bind: SOURCES, format: "string", decimals: "number", style: Object.keys(TEXT_STYLES),
   size: "number", font: "string", weight: "string", case: ["upper", "lower", "original"], textAlign: ["left", "center", "right"],
@@ -890,7 +917,7 @@ const KINDS: Record<string, Kind> = {
   direction: ["column", "row"], items: "data",
   layer: ["hud"], class: "string",
 };
-const BASE_ATTRS = ["id", "look", "tone", "align", "grow", "anchor", "x", "y", "width", "height", "fit", "margin", "color", "opacity", "visible"];
+const BASE_ATTRS = ["id", "look", "tone", "align", "grow", "anchor", "x", "y", "width", "height", "fit", "hAlign", "vAlign", "margin", "color", "opacity", "visible"];
 const PANEL_ATTRS = [...BASE_ATTRS, "gap", "pad"];
 // What each tag takes, and what may go inside it.
 const MARKUP_TAGS: Record<string, { attrs: string[]; inside: "nodes" | "text" | "none" | "item" }> = {

@@ -35,6 +35,9 @@ const ANCHORS = {
 };
 const H_ALIGN = { Left: 'left', Center: 'center', Right: 'right' };
 const V_ALIGN = { Top: 'top', Center: 'center', Bottom: 'bottom' };
+// Both axes, fill included, for hAlign and vAlign (REDnode 0.107.2).
+const H_ALL = { Left: 'left', Center: 'center', Right: 'right', Fill: 'fill' };
+const V_ALL = { Top: 'top', Center: 'center', Bottom: 'bottom', Fill: 'fill' };
 const CASES = { UpperCase: 'upper', LowerCase: 'lower' };
 const TEXT_ALIGN = { Center: 'center', Right: 'right' };
 
@@ -140,6 +143,13 @@ export function toSource(root, { box = null, layerSize = null, path = '', name =
     if (!NO_NAME.has(node.name ?? '')) attr('id', node.name);
 
     const inPanel = parentTag === 'column' || parentTag === 'row';
+    // The node's own alignment on both axes (the game places a flex's and a panel's children by it).
+    // REDnode's default is the game's, fill, except along a panel, where a child starts at the top
+    // of a column and the left of a row: write each axis that differs from what the copy would get.
+    const hDefault = parentTag === 'row' ? 'Left' : 'Fill';
+    const vDefault = parentTag === 'column' ? 'Top' : 'Fill';
+    if (!isRoot && layout.HAlign && layout.HAlign !== hDefault && H_ALL[layout.HAlign] && parentTag !== 'column') attr('hAlign', H_ALL[layout.HAlign]);
+    if (!isRoot && layout.VAlign && layout.VAlign !== vDefault && V_ALL[layout.VAlign] && parentTag !== 'row') attr('vAlign', V_ALL[layout.VAlign]);
     if (inPanel) {
       const align = parentTag === 'column' ? H_ALIGN[layout.HAlign] : V_ALIGN[layout.VAlign];
       attr('align', align);
@@ -200,7 +210,10 @@ export function toSource(root, { box = null, layerSize = null, path = '', name =
     const pad = '  '.repeat(depth + 1);
     const open = `${pad}<${tag}${attrs.length ? ` ${attrs.join(' ')}` : ''}`;
     if (tag === 'text') return `${open}>${inner}</text>\n`;
-    const kids = HOLDS[tag] ? node.children ?? [] : [];
+    // Children drawn back to front (childOrder Backward) are written in that order, so the copy,
+    // drawing in the written order, draws the same one on top (the quest tracker's icon).
+    const kids0 = HOLDS[tag] ? node.children ?? [] : [];
+    const kids = p.childOrder === 'Backward' ? [...kids0].reverse() : kids0;
     if (HOLDS[tag] && (node.children?.length ?? 0) < (node.count ?? 0)) stopped = true;
     // A panel's child margin spaces every child: added to each child's own.
     const childMargin = (tag === 'column' || tag === 'row') && p.childMargin ? p.childMargin : null;

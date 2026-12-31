@@ -17,6 +17,8 @@ How to keep it:
 - In a test session with the box **Tools and assistants call mods**, `test_call` runs a running mod's own tools by name (EDGEfx's play, Shadow Box), with the arguments checked by the tool's own schema; tools that only read are called directly as before.
 - A Node mod's `pkg.appsFolders` says what each apps folder is: `game` (the game's own, where new mods go), `dev` (a development folder) or `own` (REDnode's own, outside the game); REDagent 0.4.9 uses it to put new mods in the game's folder.
 - `game_input` takes a `point` step: the game's menu cursor (the map, menus, the inventory) goes to a place in the game's picture, without moving your own mouse pointer, and stays there for a picture of the hover until the assistant lets it go, its test session ends or you move the mouse at the game.
+- Ink markup's `hAlign` and `vAlign`: a node's own alignment on both axes, where a flex or a panel places it; a `column`'s children now start at its top and a `row`'s at its left unless told otherwise (the game's default, fill, gave every child the panel's whole length, so compound children did not stack).
+- `ink.read` with props reports `childOrder`.
 - Ink markup's `fit` attribute: a node sized by what it holds (an image by its texture part, a `<widget>` such as an inkFlex by its children), as the game's widgets with fitToContent; UI Workbench's To source writes it.
 
 ### Changed
