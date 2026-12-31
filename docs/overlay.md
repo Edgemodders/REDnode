@@ -1495,3 +1495,19 @@ From EDGEweb's run with the owner on REDnode 0.107.2: presses on the phone's ico
 | The trailing page | The entity's place is read once a frame, in REDnode's update at the start of the game's frame, while the game moves an item in V's hand later in that frame (likely, unverified). `world.surface` takes `lead` (experimental, -1 to 3): the face moves along the entity's last movement by that many frames. Try 0, 1 and 2 during a take-out clip; the right value says which frame the drawing is on |
 
 A scripted click on a face (for tests without the owner) is still missing: `game_input` refuses while the overlay is interactive, and `window_input` goes to the page, not through the face.
+
+### Immersive mode: proposal (the owner's ask, 2026-12-31; not built)
+
+The owner, after the phone run (MB10): an overlay mode called Immersive "that shows only the requested overlay app and nothing else (no launcher) until the mode is canceled". Solo stays as it is (one app's windows with the launcher, to cut clutter for apps such as EDGEbuilder). What the run met: with `ui.takeMouse` and solo, the launcher's tab ("SOLO EDGEphone, END") and the open Mod Manager stayed over the phone in V's hand (solo leaves the tool layer), and a click outside the phone sent the overlay to passive, ended solo and brought the pinned windows up over the scene.
+
+| Question | Proposed |
+|---|---|
+| The call | `ui.immersive(true)` / `ui.immersive(false)` in the package, with its own permission `immersive` (allowed in the Mod Manager, as solo is), since it hides REDnode's own tools |
+| What shows | Only the asking package's windows and faces, and its own HUD widgets. Hidden: the launcher and its tab, the tool layer (Mod Manager, Console, Mod log), every other package's windows, HUD widgets and world pins. The game's own HUD is the game's, untouched |
+| Always shown, whatever the app | REDnode's question windows (Test session, Key request, Editor request, Connect), on top, so nothing can ask the player out of sight. While an assistant's test session runs, a small red TEST mark stays in a corner (the launcher's line is hidden) |
+| A click outside the app's windows | Does nothing to the mode: it goes to the game as a click on empty screen would, the mouse stays with the app (`ui.takeMouse`), nothing comes up |
+| The way out | F10 always ends it and opens the overlay as now; Esc ends it unless the app takes Esc itself (the Keyboard Lock); the app's `ui.immersive(false)`; the package stopping; a load or the main menu |
+| What the player is told | The first time each game run, a short note at the screen's edge for 3 s: "Immersive: F10 to leave" |
+| Beside solo | Separate. Immersive ends solo while it runs and gives it back after |
+
+To decide with the owner before building: the permission (its own, recommended), what a click outside does (nothing, recommended), the TEST mark, and the note.
