@@ -880,6 +880,12 @@ const mine = new Map<string, SpawnedEntry>();
 const scenes = new Map<string, string[]>(); // scene name -> id hashes
 const sceneHidden = new Map<string, string[]>(); // scene name -> the registry's node ids its removals hid (N2b)
 const respawnHandlers = new Set<(before: EntityId, after: EntityId) => void>();
+// A swap's respawn under way, by the old id; and what each was respawned as, for a short while.
+// A package that removes the old id itself (to spawn its own, as EDGEfab's Shadow Box does on
+// show) would otherwise leave the respawned copy standing beside its own (EDGEweb, 2026-12-30).
+const respawning = new Map<string, { cancelled: boolean }>();
+const replacedBy = new Map<string, { after: EntityId; at: number }>();
+const REPLACED_KEEP_MS = 10000;
 const unsettled = new Set<string>(); // people spawned with wait: false, settled once they attach
 let listening = false;
 
@@ -920,18 +926,44 @@ async function placeOf(id: EntityId): Promise<{ position: WorldPoint; orientatio
 // Removes the entity and spawns it again with the same options, where it is now (#27):
 // it loads its files anew.
 async function respawn(entry: SpawnedEntry, changes: Partial<SpawnOptions> = {}): Promise<EntityId> {
-  const place = await placeOf(entry.id);
-  const options: SpawnOptions = { ...(place ? { ...entry.options, ...place, yaw: undefined } : entry.options), ...changes };
-  await world.remove(entry.id).catch(() => false);
-  const { id } = await world.spawn(options);
-  const after = mine.get(id.hash);
-  if (after && entry.scene) {
-    after.scene = entry.scene;
-    const list = scenes.get(entry.scene);
-    if (list) list.splice(list.indexOf(entry.id.hash), 1, id.hash);
+  const old = entry.id.hash;
+  const state = { cancelled: false };
+  respawning.set(old, state);
+  try {
+    const place = await placeOf(entry.id);
+    const options: SpawnOptions = { ...(place ? { ...entry.options, ...place, yaw: undefined } : entry.options), ...changes };
+    await removeSpawn(entry.id).catch(() => false);
+    const { id } = await world.spawn(options);
+    if (state.cancelled) {
+      // The package removed the old one meanwhile: it is not wanted again.
+      await removeSpawn(id).catch(() => false);
+      return id;
+    }
+    const after = mine.get(id.hash);
+    if (after && entry.scene) {
+      after.scene = entry.scene;
+      const list = scenes.get(entry.scene);
+      if (list) list.splice(list.indexOf(old), 1, id.hash);
+    }
+    for (const h of respawnHandlers) h(entry.id, id);
+    // Noted after the handlers, so one that removes the old id to tidy up keeps the new one.
+    replacedBy.set(old, { after: id, at: Date.now() });
+    for (const [k, v] of replacedBy) if (Date.now() - v.at > REPLACED_KEEP_MS) replacedBy.delete(k);
+    return id;
+  } finally {
+    respawning.delete(old);
   }
-  for (const h of respawnHandlers) h(entry.id, id);
-  return id;
+}
+
+// Removes one of this package's spawns (its pin, its notes, the entity).
+async function removeSpawn(id: EntityId | string): Promise<boolean> {
+  const hash = idOf(id).hash;
+  const pin = mine.get(hash)?.pin;
+  if (pin !== undefined) await world.unpin(pin).catch(() => false);
+  mine.delete(hash);
+  unsettled.delete(hash);
+  lastJump.delete(hash);
+  return (await script("Delete", idOf(id))) === true;
 }
 
 // #59: the collision a spawn's ground line looks for, and how far up and down it looks.
@@ -1532,6 +1564,9 @@ export const world = {
    * Calls the handler when REDnode spawned one of this package's entities again, with its
    * old and new id. It does so after an archive swap that changed a file the entity uses,
    * so the entity shows the new version (see `archives.reload`). Returns a function that stops it.
+   * If your package removes the old id itself meanwhile (to spawn its own copy), the respawn is
+   * dropped and its new copy goes too, also when the remove comes up to 10 s after the respawn,
+   * so no second copy is left (REDnode 0.107.1).
    */
   onRespawn(handler: (before: EntityId, after: EntityId) => void): () => void {
     listen();
@@ -2272,12 +2307,16 @@ export const world = {
 
   /** Removes an entity spawned with {@link world.spawn}. */
   async remove(id: EntityId | string): Promise<boolean> {
-    const pin = mine.get(idOf(id).hash)?.pin;
-    if (pin !== undefined) await world.unpin(pin).catch(() => false);
-    mine.delete(idOf(id).hash);
-    unsettled.delete(idOf(id).hash);
-    lastJump.delete(idOf(id).hash);
-    return (await script("Delete", idOf(id))) === true;
+    const hash = idOf(id).hash;
+    // Removed while a swap respawns it, or just after: the respawned copy goes too.
+    const pending = respawning.get(hash);
+    if (pending) pending.cancelled = true;
+    const replaced = replacedBy.get(hash);
+    if (replaced) {
+      replacedBy.delete(hash);
+      if (Date.now() - replaced.at <= REPLACED_KEEP_MS && mine.has(replaced.after.hash)) await removeSpawn(replaced.after).catch(() => false);
+    }
+    return removeSpawn(id);
   },
 
   /** Entity events for an entity spawned elsewhere (by its ID), as {@link world.on} delivers them. */
