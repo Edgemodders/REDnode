@@ -4156,3 +4156,16 @@ EDGEweb's run (REDnode 0.106.1): REDcode's Try in Game got "scenes.play: no phas
 ### A swap's respawn beside a package's own (REDnode 0.107.1, 2026-12-30)
 
 EDGEweb's run on 0.107.0: Shadow Box's show right after `archives_reload` with refresh left two copies of the object in one place (seen as thick eyebrows: see-through parts drawn twice). The swap's refresh respawns a package's spawns that use a swapped file inside the package (world.ts `respawn`); Shadow Box's show removed the old id and spawned its own meanwhile, and the respawn's copy reached `onRespawn` after Shadow Box had replaced its entry, so nobody removed it. **Mended in world.ts:** a package's `world.remove` of an id under respawn cancels it (its new copy goes at once, no handler is told), and a remove of an id respawned in the last 10 s takes the new copy with it (noted after the handlers run, so a handler that tidies up keeps it). Stand-in check: scratchpad `t107/respawn-check.mjs` (6). EDGEfab can mend its own side too (in `onRespawn`, remove `after` when it owns no `before`).
+
+### Instanced meshes (#74, EDGEbuilder): the static reading so far (2026-12-30)
+
+EDGEbuilder's #74: an instanced mesh (`worldInstancedMeshNode`, several copies of one mesh in one node entry, such as three trash cans in `exterior_-23_18_0_0`, entry 3232) cannot be hidden, outlined or picked live. Read so far, from the code only (no game run):
+
+| Part | What is known | Source |
+|---|---|---|
+| Why hide and outline miss it | `ProxyOf` (worldnodes.cpp) knows render proxies for bent meshes, decals, instanced destructibles and the mesh family. `worldInstancedMeshNodeInstance` is not a `worldMeshNodeInstance`, so it gets none: `setVisible` only notes it hidden, and `highlight` refuses | REDnode |
+| Where its proxies are | Not one proxy but a list: `DynArray<SharedPtr<RenderProxy>>` at +0xE8 of the node instance (its mesh at +0xB8). These are RED Hot Tools' offsets from before 2.5. An instanced destructible's moved between 2.31 and 2.5 (RHT +0x190, REDnode found +0xC8 on 2.5), so 2.51's must be read in the game | RED Hot Tools (MIT), `src/Red/WorldNode.hpp` |
+| One copy | Unverified whether the list holds one proxy per copy, or per mesh part with the copies in one instance buffer. If per copy, hiding one copy is one proxy's visibility | Not read yet |
+| The copies' places | `worldInstancedMeshNode` keeps one box per copy at +0x50 (`DynArray<Box>`, RHT, before 2.5); its RTTI also holds the copies' transforms buffer. REDbridge's `sector.nodes` reads the copies offline already (EDGEbuilder uses it) | RED Hot Tools; REDbridge |
+
+**Plan (proposed):** one diagnostic build that logs `worldInstancedMeshNodeInstance`'s fields once (the class line `LogInstanceClass` has, switched on for that class only) and, at a pick of entry 3232, the length of the list near +0xE8 and each entry's vtable. One run in the game, then: (1) hide and outline the whole entry through every proxy in the list; (2) `instances` in `world.node` from the node's boxes, and picks against them; (3) one copy, if the list turns out per copy. Each step stops for its own test. Its place in the order is the owner's.
