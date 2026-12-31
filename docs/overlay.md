@@ -1511,3 +1511,5 @@ The owner, after the phone run (MB10): an overlay mode called Immersive "that sh
 | Beside solo | Separate. Immersive ends solo while it runs and gives it back after |
 
 To decide with the owner before building: the permission (its own, recommended), what a click outside does (nothing, recommended), the TEST mark, and the note.
+
+**Agreed by the owner on 2026-12-31, every recommendation:** a click outside does nothing; its own `immersive` permission; REDnode's question windows, a small TEST mark while a test session runs, and a 3 s "Immersive: F10 to leave" note once a game run always show. EDGEmobile's notes (2026-12-31): EDGEphone would call `ui.immersive` in place of `ui.takeMouse` plus solo; its face keeps its input; EDGEphone takes Esc itself (in an app it goes home, on the home screen it puts the phone away). EDGEmobile also relays the owner's second wish, not part of Immersive: a package showing and hiding its own window from its mod (`ui.show(true|false)` or `ui.toggle()`, with the cursor as an app key gives it), so one key serves both of EDGEphone's modes. Building Immersive for 0.107.4.

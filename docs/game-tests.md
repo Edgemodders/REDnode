@@ -596,3 +596,5 @@ Noted from that run, for a later build:
 | The tooltip closes when the game loses focus, the cursor still drawn on the line | As designed (EDGEweb and the owner agree): nothing |
 | A `window_input` hover, then a wait, left no tooltip in a `window_image` taken straight after | A hover that holds until the next step or call (a `{ hover, hold: true }`), so a script can photograph a tooltip without the owner |
 | The mod remove-doors logs "world.setVisible ... not streamed in" as an ERROR every 10 s | A repeated refusal of the same kind could log once, then quietly count (the mod's own retry) |
+
+**sound_trace and unnamed events (EDGEweb, 2026-12-31):** event 4074177262 (`sa_airdrop_package_land`) has no name in the catalogue, so a `match` of "airdrop" finds nothing though the game posts it. For a later build: also hash the match text with Wwise's FNV-1 (lower case) and compare it with each event's id, so an unnamed event matches by its full name.
