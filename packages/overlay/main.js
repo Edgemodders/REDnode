@@ -5174,6 +5174,7 @@ function surfaceCall(id, method, params) {
     fov: Number.isFinite(Number(params.fov)) && Number(params.fov) > 0 ? Number(params.fov) : undefined,
     flat: params.flat === true,
     input: params.input === true,
+    lead: Number.isFinite(Number(params.lead)) ? Math.max(-1, Math.min(3, Number(params.lead))) : undefined,
   };
   const first = !surfaces.has(at);
   surfaces.set(at, { pkg: id, key, spec });

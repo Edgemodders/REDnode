@@ -999,6 +999,17 @@ void OnMouseButton(bool aDown, const char* aButton)
             const Hit hit = HitTest(g_mouseX, g_mouseY, &probe);
             Log("Overlay: press at %.0f,%.0f went to window %u; under it:%s", g_mouseX, g_mouseY,
                 hit.window ? hit.window->id : 0u, DescribePoint(g_mouseX, g_mouseY).c_str());
+            // On a face in the world (#78): where on the face, and the page point it maps to, to see
+            // why a press seems to miss (EDGEweb's phone run, 2026-12-31).
+            if (hit.window)
+            {
+                const SurfaceInput* f = FaceOf(&probe, hit.window->id);
+                float u, v;
+                if (f && !f->flat && FacePoint(*f, probe, u, v))
+                    Log("Overlay: that press is on window %u's face at u %.3f, v %.3f: page point %.0f,%.0f of %ux%u (cursor in NDC %.4f, %.4f)",
+                        hit.window->id, u, v, u * float(hit.window->width), v * float(hit.window->height), hit.window->width,
+                        hit.window->height, probe.ndcX, probe.ndcY);
+            }
             const std::string place = !hit.window ? PinPlaceClick(aButton, (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) : std::string();
             const uint32_t pin = place.empty() && !hit.window && std::string_view(aButton) == "left" ? PinAt(g_mouseX, g_mouseY) : 0;
             if (!place.empty())

@@ -714,6 +714,13 @@ export interface SurfaceOptions {
    * Off by default: input stays with the window where it is on the screen. From REDnode 0.104.0.
    */
   input?: boolean;
+  /**
+   * Experimental: moves the face along the entity's last movement by this many frames, from -1
+   * (a frame behind) to 3. REDnode reads the entity's place once a frame, which may be a frame
+   * behind the one drawn while it moves (a phone taken out of a pocket); 1 makes up one frame.
+   * 0 by default. From REDnode 0.107.3; which value matches is unverified.
+   */
+  lead?: number;
 }
 
 /** What {@link world.pin} takes (#43). */

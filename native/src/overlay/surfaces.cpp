@@ -15,6 +15,7 @@
 #include "overlay.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -34,6 +35,10 @@ struct Surface
     float fovDeg = 0; // 0: the camera's own
     bool flat = false;
     bool input = false; // #78: the mouse on the face reaches the window
+    float lead = 0;     // frames to move the face along the entity's last movement (-1 to 3; 0.107.3)
+    bool hasLast = false; // the entity's place the frame before, for lead
+    float lastAt[3] = {0, 0, 0};
+    float lastTurn[4] = {0, 0, 0, 1};
     // From the last game frame.
     bool shown = false;
     std::array<surface::Clip, 4> clip{};
@@ -113,6 +118,7 @@ bool HandleSurfaceCommand(const std::string& aJson)
             s.flat = flat && flat->kind == json::Value::Kind::Bool && flat->boolean;
             const json::Value* input = item.Get("input");
             s.input = input && input->kind == json::Value::Kind::Bool && input->boolean;
+            s.lead = std::clamp(NumberOr(item.Get("lead"), 0), -1.0f, 3.0f);
             list.push_back(s);
         }
     }
@@ -151,7 +157,35 @@ void UpdateSurfaces(uint64_t aFrame)
             why = "the entity: " + why;
         else
         {
-            const auto corners = surface::Corners({at[0], at[1], at[2]}, {turn[0], turn[1], turn[2], turn[3]}, s.face);
+            // lead: along the movement since the frame before (the place by a straight line, the turn
+            // by a normalised blend of the two quaternions, on the same side).
+            float drawAt[3] = {at[0], at[1], at[2]};
+            float drawTurn[4] = {turn[0], turn[1], turn[2], turn[3]};
+            if (s.lead != 0 && s.hasLast)
+            {
+                for (int k = 0; k < 3; ++k)
+                    drawAt[k] = at[k] + (at[k] - s.lastAt[k]) * s.lead;
+                float last[4] = {s.lastTurn[0], s.lastTurn[1], s.lastTurn[2], s.lastTurn[3]};
+                if (last[0] * turn[0] + last[1] * turn[1] + last[2] * turn[2] + last[3] * turn[3] < 0)
+                    for (float& c : last)
+                        c = -c;
+                float len = 0;
+                for (int k = 0; k < 4; ++k)
+                {
+                    drawTurn[k] = turn[k] + (turn[k] - last[k]) * s.lead;
+                    len += drawTurn[k] * drawTurn[k];
+                }
+                len = std::sqrt(len);
+                if (len > 1e-6f)
+                    for (float& c : drawTurn)
+                        c /= len;
+                else
+                    std::copy(turn, turn + 4, drawTurn);
+            }
+            std::copy(at, at + 3, s.lastAt);
+            std::copy(turn, turn + 4, s.lastTurn);
+            s.hasLast = true;
+            const auto corners = surface::Corners({drawAt[0], drawAt[1], drawAt[2]}, {drawTurn[0], drawTurn[1], drawTurn[2], drawTurn[3]}, s.face);
             s.shown = surface::Project(cam, corners, s.fovDeg, g_fovMode, s.clip);
             if (!s.shown)
                 why = "behind the camera";
@@ -173,6 +207,9 @@ void UpdateSurfaces(uint64_t aFrame)
             s.shown = w.shown;
             s.clip = w.clip;
             s.why = w.why;
+            s.hasLast = w.hasLast;
+            std::copy(w.lastAt, w.lastAt + 3, s.lastAt);
+            std::copy(w.lastTurn, w.lastTurn + 4, s.lastTurn);
         }
     }
     g_us += us;

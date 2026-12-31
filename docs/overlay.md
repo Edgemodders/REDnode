@@ -1484,3 +1484,14 @@ REDnode 0.104.0, Surface spike 0.2.0, in the game. Before: switch on **Surface s
 | World-space UI | Labels attached to 3D objects would need the camera through the bridge each frame and would draw over everything. Research item |
 | Steam Deck and Proton | Untested. D3D12 runs through vkd3d-proton there |
 
+
+### The phone in V's hand: presses and the trailing page (MB10, 2026-12-31)
+
+From EDGEweb's run with the owner on REDnode 0.107.2: presses on the phone's icons felt imprecise, and the page trails the phone by a frame or two while it moves (the take-out and put-away clips), none of it at rest.
+
+| Part | In the next build (0.107.3) |
+|---|---|
+| Where a press lands | The plugin's press line now adds, for a press on a face, its u, v on the face, the page point it maps to and the cursor in NDC, so a press that seems to miss can be read against the page |
+| The trailing page | The entity's place is read once a frame, in REDnode's update at the start of the game's frame, while the game moves an item in V's hand later in that frame (likely, unverified). `world.surface` takes `lead` (experimental, -1 to 3): the face moves along the entity's last movement by that many frames. Try 0, 1 and 2 during a take-out clip; the right value says which frame the drawing is on |
+
+A scripted click on a face (for tests without the owner) is still missing: `game_input` refuses while the overlay is interactive, and `window_input` goes to the page, not through the face.
