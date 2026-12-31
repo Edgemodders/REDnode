@@ -566,3 +566,21 @@ EDGEweb's session, allowed at 09:02 for 350 minutes, answered "No test session" 
 | The session's end | Its timer finds the session itself, wherever it is kept now |
 
 Checks: scratchpad `t107/oauth-check.cjs` (6: the old token ends at a renewal, the old refresh token works once, another sign-in of the same client keeps working); `t107/run.sh` and `t106/run.sh` pass. The carry-over itself is unverified until a session outlives a token in the game.
+
+### REDnode 0.107.2 in the game: results (2026-12-31, EDGEweb's runs; the owner's deploy at 13:51)
+
+| Test | Result |
+|---|---|
+| World pins on a loading screen | **Passed** (13:57): no pin while the loading screen and its bar were up; they came back with the world |
+| UI Workbench 0.4.3, To source on the quest tracker | **Passed** (13:58 to 14:00): the copy looks like the original (the quest's name above the objective, the exclamation mark on its icon, the small text in place); a changed name showed after Run. The picture is in the EDGEweb wiki (dfa46f09) |
+| The game's menu cursor, step 6 | As expected (14:20): with a point held in the pause menu, ending the session logged "Input: the held point is let go (stop)" in the same second. Left: step 5, the owner's |
+| Mods' tools, frames and the TEST line, step 4 | As expected (14:27): with only the Saves box ticked, `shadow_box__show` through `test_call` was refused, naming the box "Tools and assistants call mods". Left: step 2, the owner's look |
+| A session carried over a renewed sign-in | Not seen yet: the 13:55 session ran 25 minutes with 95 calls and no renewal |
+
+Found while driving menus, for a later build:
+
+| Found | What to do |
+|---|---|
+| A `{ click: "left" }` with the default 60 ms hold buys no perk on the perk screen; 200 ms does | The perk screen wants a press held a while: say so in `game_input`'s description (a `hold` of 200 ms or more for the game's own buttons), or raise the default for clicks |
+| After a click on a perk, the first point step does not always move the highlight; a second one does | Likely the menu reads the cursor on the next raw move only after its own click handling: a point could send its small move twice, a frame apart (unverified) |
+| `game_saves` timed out once ("no list of saves within 10 s") just after a new save with the Save screen open | The game's list of saves may be busy while it writes one: a second try after a moment, or a longer wait right after a save (unverified) |
