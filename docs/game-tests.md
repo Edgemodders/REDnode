@@ -546,3 +546,5 @@ Claude drives it over MCP with the game on the owner's desktop or another; the o
 4. **Do:** Claude sends `{ point: {...} }` and `{ click: "left" }` on a menu button (the map's filter, or a tab in the inventory). **Should see:** the button acts.
 5. **Do:** with the game in front, move your mouse. **Should see:** the game's cursor follows your mouse again (the held point let go; the plugin log says "the player moved the mouse").
 6. **Do:** Claude holds a point again and ends the session. **Should see:** the game's cursor follows your mouse again.
+
+**The owner's decision (2026-12-30): a test session may swap archives.** Asked after EDGEweb's `test_call { tool: "archives_reload" }` swapped one with no dialog on 0.106.3: as built since 0.86.0, and kept. The assistant's own `archives_reload` runs without asking inside a session the player allowed; tools on this PC (REDcode's Pack and Play over the editor channel) still bring up "A tool asks to swap archives", as chosen on 2026-12-28.
