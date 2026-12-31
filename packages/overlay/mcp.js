@@ -1704,7 +1704,7 @@ function createMcp(host) {
               if (!parsed.success) return fail(`${tool}'s arguments: ${parsed.error.message}`);
               input = parsed.data;
             }
-            if (!host.testSession.call(ctx?.token, tool, { modTool: true })) return fail(`No test session for ${who.name}: call test_session_start, and the player allows it in the game.`);
+            if (!host.testSession.call(ctx, tool, { modTool: true })) return fail(`No test session for ${who.name}: call test_session_start, and the player allows it in the game.`);
             const started = Date.now();
             const out = await runModTool(mt.pkg, mt.fn.name, input);
             const said = (out?.content ?? []).map((c) => (c.type === 'text' ? c.text : `[${c.type}]`)).join(' ');
@@ -1722,7 +1722,7 @@ function createMcp(host) {
             if (!parsed.success) return fail(`${tool}'s arguments: ${parsed.error.message}`);
             input = parsed.data;
           }
-          if (!host.testSession.call(ctx?.token, tool)) {
+          if (!host.testSession.call(ctx, tool)) {
             return fail(`No test session for ${who.name}: call test_session_start, and the player allows it in the game. Or call ${tool} itself, which asks the player.`);
           }
           const started = Date.now();

@@ -98,8 +98,12 @@ function createOAuth(host) {
     const access = random();
     const refresh = random();
     const now = Date.now();
-    store.tokens.push({ hash: sha(access), client: clientId, kind: 'access', expires: now + ACCESS_S * 1000 });
-    store.tokens.push({ hash: sha(refresh), client: clientId, kind: 'refresh', expires: now + REFRESH_MS });
+    // An access token and its refresh token share a pair id: renewing with that refresh token ends
+    // the access token issued with it, so whatever the host keeps by token (a test session) moves
+    // to the new one at once (EDGEweb, 2026-12-31).
+    const pair = random().slice(0, 16);
+    store.tokens.push({ hash: sha(access), client: clientId, kind: 'access', expires: now + ACCESS_S * 1000, pair });
+    store.tokens.push({ hash: sha(refresh), client: clientId, kind: 'refresh', expires: now + REFRESH_MS, pair });
     store.clients[clientId].lastUsed = now;
     prune();
     save();
@@ -296,6 +300,8 @@ h1{margin:0 0 12px;font-size:20px;letter-spacing:.08em;text-transform:uppercase;
         const t = store.tokens.find((x) => x.kind === 'refresh' && x.hash === hash);
         if (!t || (b.client_id && b.client_id !== t.client)) return oauthError(res, 400, 'invalid_grant', 'The refresh token is unknown, lapsed or revoked'), true;
         store.tokens = store.tokens.filter((x) => x !== t); // rotated: each refresh token works once
+        // The access token issued with it ends now: the assistant uses the new one.
+        if (t.pair) store.tokens = store.tokens.filter((x) => !(x.kind === 'access' && x.pair === t.pair));
         json(res, 200, issue(t.client));
         return true;
       }

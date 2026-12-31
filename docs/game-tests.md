@@ -554,3 +554,15 @@ Claude drives it over MCP with the game on the owner's desktop or another; the o
 6. **Do:** Claude holds a point again and ends the session. **Should see:** the game's cursor follows your mouse again.
 
 **The owner's decision (2026-12-30): a test session may swap archives.** Asked after EDGEweb's `test_call { tool: "archives_reload" }` swapped one with no dialog on 0.106.3: as built since 0.86.0, and kept. The assistant's own `archives_reload` runs without asking inside a session the player allowed; tools on this PC (REDcode's Pack and Play over the editor channel) still bring up "A tool asks to swap archives", as chosen on 2026-12-28.
+
+### A test session lost at a renewed sign-in (REDnode 0.107.2, 2026-12-31)
+
+EDGEweb's session, allowed at 09:02 for 350 minutes, answered "No test session" from 13:15 with no "session ended" in the log. Test sessions are kept by the assistant's access token, and those live 24 h (oauth.js `ACCESS_S`): Claude Code renewed its token mid-session, and the session stayed under the old one, unusable by anyone until its time ran out (likely; the tokens were not read). **Mended in 0.107.2:**
+
+| Part | What |
+|---|---|
+| main.js `testSessionKey(ctx)` | When the caller's token holds no session, a live session of the same sign-in client moves to it, with its running play, its held point and a Deny's hold, but only if that session's own token no longer works (two assistants may share one sign-in registration; a working token is another's). Logged: "carried over to its renewed sign-in". Used by `test_call`, `test_session_start`, `test_session_end` and the boxes |
+| oauth.js | An access token and its refresh token share a pair id; renewing with that refresh token ends the access token issued with it, so the move happens at the first call with the new token |
+| The session's end | Its timer finds the session itself, wherever it is kept now |
+
+Checks: scratchpad `t107/oauth-check.cjs` (6: the old token ends at a renewal, the old refresh token works once, another sign-in of the same client keeps working); `t107/run.sh` and `t106/run.sh` pass. The carry-over itself is unverified until a session outlives a token in the game.

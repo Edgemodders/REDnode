@@ -2382,9 +2382,37 @@ function assistGuard(w, boxes, on) {
     w.win.webContents.send('rednode:assist-guard', { id, on, boxes: [...boxes] });
   });
 }
+// The key of the caller's running test session: its token. A session follows its assistant's
+// renewed sign-in: Claude Code renews its access token (they live 24 h) and sessions are kept by
+// token, so a session went silent mid-run (EDGEweb, 2026-12-31). When the caller's token holds none,
+// a live session of the same sign-in client moves to it, but only if that session's own token no
+// longer works: two assistants may share one sign-in registration, and a live token is another's.
+function testSessionKey(ctx) {
+  const token = ctx?.token;
+  if (!token) return null;
+  if (testSessions.has(token)) return token;
+  if (!ctx.client || !oauth) return token;
+  for (const [old, s] of testSessions) {
+    if (s.client !== ctx.client || s.ends <= Date.now()) continue;
+    if (oauth.check(old)) continue; // still a working token: another assistant's session
+    testSessions.delete(old);
+    testSessions.set(token, s);
+    if (inputPlay?.token === old) inputPlay.token = token;
+    if (pointHeldBy === old) pointHeldBy = token;
+    if (testDenied.has(old)) {
+      testDenied.set(token, testDenied.get(old));
+      testDenied.delete(old);
+    }
+    log(`Test session: ${s.name}'s session carried over to its renewed sign-in`);
+    return token;
+  }
+  return token;
+}
+
 // The boxes of the caller's running test session (window_input and window_controls), or none.
 function sessionBoxes(ctx) {
-  const s = ctx?.token ? testSessions.get(ctx.token) : null;
+  const key = testSessionKey(ctx);
+  const s = key ? testSessions.get(key) : null;
   return s && s.ends > Date.now() ? new Set(s.boxes) : new Set();
 }
 const windowInputs = createWindowInput({ windowOfApp: (id) => windowOfApp(id), log: (t) => log(t), policy: windowInputPolicy, guard: assistGuard, route: (w, e, held) => assistRoute(w, e, held) });
@@ -6839,7 +6867,10 @@ function finishTestAsk(a, allowed, why, minutes = a.minutes, boxes = []) {
     const started = Date.now();
     const set = new Set(boxes);
     const s = { sid: nextTestId++, name: a.name, client: a.client, why: a.why, started, ends: started + minutes * 60000, calls: 0, boxes: set, tools: set.has('tools'), toolCalls: 0, agentSpent: 0 };
-    s.timer = setTimeout(() => endTestSession(a.token, 'its time is up'), minutes * 60000);
+    // Found by the session itself at its end, since a renewed sign-in moves it to a new token.
+    s.timer = setTimeout(() => {
+      for (const [k, x] of testSessions) if (x === s) endTestSession(k, 'its time is up');
+    }, minutes * 60000);
     testSessions.set(a.token, s);
     notifyLauncher();
     answer = { allowed: true, session: testSessionView(s) };
@@ -6870,7 +6901,7 @@ function finishTestAsk(a, allowed, why, minutes = a.minutes, boxes = []) {
  * answered there only. Resolves { allowed, session } or { allowed: false, reason }.
  */
 function askTestSession(ctx, who, minutes, why) {
-  const token = ctx?.token;
+  const token = testSessionKey(ctx);
   if (!token) return Promise.resolve({ allowed: false, reason: 'This request has no token of its own' });
   const running = testSessions.get(token);
   if (running) return Promise.resolve({ allowed: true, already: true, session: testSessionView(running) });
@@ -8067,8 +8098,8 @@ function mcpHost() {
     // #57 step 2: test sessions, allowed by the player in the game.
     testSession: {
       ask: askTestSession,
-      end: (ctx) => endTestSession(ctx?.token, 'the assistant ended it'),
-      call: testSessionCall,
+      end: (ctx) => endTestSession(testSessionKey(ctx), 'the assistant ended it'),
+      call: (ctx, tool, opts) => testSessionCall(testSessionKey(ctx), tool, opts),
       note: noteTestCall,
       boxes: (ctx) => [...sessionBoxes(ctx)],
     },
