@@ -304,6 +304,13 @@ function createMods(host) {
           reply(p, id, msg.rid, undefined, err.message);
         }
         return;
+      case 'immersive':
+        try {
+          reply(p, id, msg.rid, host.immersiveFor(id, !!msg.on));
+        } catch (err) {
+          reply(p, id, msg.rid, undefined, err.message);
+        }
+        return;
       case 'secret':
       case 'mcp':
         // A shared key's ask waits for the player, so the answer may come later.

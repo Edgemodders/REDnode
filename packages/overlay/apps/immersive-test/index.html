@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Immersive test</title>
+<script src="rednode://ui/rednode-ui.js"></script>
+<style>
+  html, body { margin: 0; background: transparent; }
+  rn-window { position: absolute; inset: 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  #log { font: 12px var(--rn-mono); color: var(--rn-dim); white-space: pre-wrap; height: 110px; overflow: auto; border: 1px solid var(--rn-line); padding: 6px; }
+</style>
+</head>
+<body theme="hud">
+<rn-window title="Immersive test">
+  <p>Go immersive: only this window shows, REDnode's launcher and tools hide. F10 ends it; Esc too, unless Take Esc is on.</p>
+  <div class="row">
+    <rn-button id="go">Go immersive</rn-button>
+    <rn-button id="end">End</rn-button>
+    <rn-toggle id="esc">Take Esc</rn-toggle>
+  </div>
+  <div id="log"></div>
+</rn-window>
+<script>
+  const log = (t) => { const el = document.getElementById('log'); el.textContent += `${new Date().toLocaleTimeString()} ${t}\n`; el.scrollTop = el.scrollHeight; console.log(`[immersive-test] ${t}`); };
+  document.getElementById('go').addEventListener('click', async () => log(`immersive(true): ${await window.rednode.pkg.immersive(true)}`));
+  document.getElementById('end').addEventListener('click', async () => log(`immersive(false): ${await window.rednode.pkg.immersive(false)}`));
+  document.getElementById('esc').addEventListener('change', async (e) => {
+    const on = e.target.checked ?? e.detail?.checked;
+    try {
+      if (on) await navigator.keyboard.lock(['Escape']);
+      else navigator.keyboard.unlock();
+      log(on ? 'Esc is taken by the page' : 'Esc is the overlay\'s again');
+    } catch (err) {
+      log(`keyboard lock: ${err.message}`);
+    }
+  });
+  window.rednode.on((m) => {
+    if (m?.event === 'immersive') log(`immersive ${m.on ? 'on' : 'off'}${m.why ? ` (${m.why})` : ''}`);
+    if (m?.event === 'keydown' || (m?.event === 'key' && m.key === 'Escape')) log('Esc reached the page');
+  });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') log('Esc reached the page'); });
+</script>
+</body>
+</html>

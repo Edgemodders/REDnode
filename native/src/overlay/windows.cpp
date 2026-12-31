@@ -1028,9 +1028,13 @@ void OnMouseButton(bool aDown, const char* aButton)
             }
             else if (!hit.window)
             {
-                // Empty screen: give input back to the game.
-                SetFocus(actions, 0);
-                leaveInteractive = true;
+                // Empty screen: give input back to the game. In immersive mode (0.107.4) nothing
+                // changes: the app keeps the keyboard and the overlay stays interactive.
+                if (!ClickAwayStays())
+                {
+                    SetFocus(actions, 0);
+                    leaveInteractive = true;
+                }
             }
             else
             {
@@ -1086,7 +1090,7 @@ void OnMouseButton(bool aDown, const char* aButton)
         }
     }
     Run(actions);
-    if (leaveInteractive)
+    if (leaveInteractive && !ClickAwayStays())
         SetMode(ClickAwayHides() ? Mode::Hidden : Mode::Passive);
 }
 

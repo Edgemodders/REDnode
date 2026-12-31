@@ -88,6 +88,10 @@ const BUILTIN_ROOTS = [
   { dir: path.join(__dirname, 'testask'), single: true, builtin: true, prompt: true },
   // The Key binding window: open while the player picks a key for an app (its title bar's Key binding).
   { dir: path.join(__dirname, 'keybind'), single: true, builtin: true, prompt: true },
+  // Immersive mode's mark (0.107.4): a small HUD page, open only while a package holds immersive
+  // mode, with the TEST mark while an assistant's test session runs and the "F10 to leave" note.
+  // A question window in kind (never listed, never hidden), so it shows over the immersive app.
+  { dir: path.join(__dirname, 'immersive'), single: true, builtin: true, prompt: true },
   // World pins (#43): the hidden page that draws the pins' labels, open while any pin is dropped.
   { dir: path.join(__dirname, 'pins'), single: true, builtin: true, pins: true },
   // The Pins window (#43, WP3): every pin, Drop a pin here, Go there, the player's pin sets.
@@ -193,6 +197,9 @@ const PERMISSIONS = {
   bridge: "REDbridge, WolvenKit's engine: reads the game's archives and files, and can write files where the package asks",
   front: "staying above other packages' windows, with REDnode's own tools",
   solo: "hiding every other package's windows while it asks (solo mode)",
+  // Immersive mode (0.107.4, the owner's ask after the phone in V's hand): only its own windows show,
+  // REDnode's launcher and tools hidden too, until it ends. F10 always ends it.
+  immersive: "showing only its own windows, with REDnode's launcher and tools hidden too, until it ends (immersive mode; F10 always ends it)",
   // N2d (#24): world.observer, for an editor's free camera. One package at a time; given back when it stops.
   stream: "making the game load the world around another point than V, such as an editor's camera: while it is on, V's own area may unload around V",
   archives: "swapping archives in the game's mod folder while the game runs (hot-loading)",
@@ -1070,9 +1077,20 @@ function soloHides(w) {
   return !!soloOwner && windowLayer(w) !== 'tool' && ownerOf(w)?.manifest.id !== soloOwner;
 }
 
-// Hidden by an app's key, solo mode or the current space. An app's key wins (its one-app
-// view, or the app it hid), then solo: its package's windows show in every space while it lasts.
+// Immersive mode (0.107.4): only its package's windows show, and REDnode's question windows
+// (Test session, Key request, Editor request, Connect, Key binding) with immersive mode's own mark,
+// so nothing asks the player out of sight. The launcher, the tool layer and every other package's
+// windows and HUD widgets hide.
+let immersiveOwner = null;
+function immersiveHides(w) {
+  return !!immersiveOwner && !w.app.prompt && ownerOf(w)?.manifest.id !== immersiveOwner;
+}
+
+// Hidden by immersive mode, an app's key, solo mode or the current space. Immersive mode wins, then
+// an app's key (its one-app view, or the app it hid), then solo: its package's windows show in
+// every space while it lasts.
 function windowHidden(w) {
+  if (immersiveOwner) return immersiveHides(w);
   const k = appKeyHides(w);
   if (k !== null) return k;
   return soloOwner ? soloHides(w) : spaceHides(w);
@@ -1089,7 +1107,8 @@ function applySolo() {
 // may come before solo starts (a mouse take waiting for the game), and goes when that package's
 // solo ends or the package stops (pinsSoloEnded, checkSolo).
 function applyPinsSolo() {
-  pinsHost.solo(soloOwner && pinsHiddenBy === soloOwner ? soloOwner : null);
+  // Immersive mode shows only its package's pins, as solo with hidePins does.
+  pinsHost.solo(immersiveOwner ?? (soloOwner && pinsHiddenBy === soloOwner ? soloOwner : null));
 }
 
 function pinsSoloEnded(id) {
@@ -1465,7 +1484,8 @@ function onPauseMenu(open) {
 // second press would, instead of passive mode, where windows pinned to the HUD stay. The plugin
 // does it (windows.cpp); the host tells it at each hello and when the switch changes.
 function sendClickAway() {
-  if (connected) sendJson({ cmd: 'overlay.clickAway', hide: settings.hideOnClickAway === true });
+  // stay: in immersive mode a click on empty screen changes nothing (the owner's choice, 2026-12-31).
+  if (connected) sendJson({ cmd: 'overlay.clickAway', hide: settings.hideOnClickAway === true, stay: !!immersiveOwner });
 }
 
 // Load modded saves without the mod check (0.75.0, the launcher's switch, settings.plainModdedLoad,
@@ -1884,18 +1904,21 @@ function applyTake() {
   t.waiting = false;
   t.from = mode;
   t.wasSolo = soloOwner === t.id;
-  if (!t.wasSolo) {
+  // Immersive mode hides more than solo, by itself (immersiveHides); its app keeps Esc only if it
+  // takes it itself (the Keyboard Lock), so Esc ends immersive mode otherwise.
+  if (!t.wasSolo && !t.immersive) {
     try {
       setSolo(t.id, true);
     } catch (err) {
       log(`Mouse: ${t.id}'s take without solo mode (${err.message})`);
     }
   }
+  if (t.immersive) applyImmersive();
   takeModeFor('interactive');
   const top = windowsOfPackage(t.id).filter((w) => !w.app.debugger && !windowHidden(w)).pop();
   if (top) {
     sendJson({ cmd: 'window.front', window: top.id });
-    if (!top.escapeLock) {
+    if (!top.escapeLock && !t.immersive) {
       setEscapeLock(top, true);
       t.escape = top;
     }
@@ -1918,8 +1941,88 @@ function endTake(why, { putBack = true } = {}) {
   }
   log(`Mouse: ${t.id} gave the mouse back (${why})`);
   tellMouse(t.id, false, why);
+  if (t.immersive && immersiveOwner === t.id) endImmersive(why);
   stateChanged();
   notifyLauncher();
+}
+
+// ---------- immersive mode (0.107.4) ----------
+//
+// ui.immersive(true): the package takes the mouse (as ui.takeMouse) and only its windows, faces
+// and HUD widgets show, REDnode's launcher and tools hidden too, until it ends: the package's
+// ui.immersive(false), F10, Esc (unless the package's page takes Esc itself), the package stopping,
+// a load or a game menu (as a mouse take ends). A click on empty screen changes nothing. REDnode's
+// question windows, a small TEST mark while an assistant's test session runs, and a 3 s
+// "Immersive: F10 to leave" note once a game run, always show (the owner's choices, 2026-12-31).
+
+let immersiveNoteShown = false; // the note once a game run (reset at the game's hello)
+
+function tellImmersive(id, on, why) {
+  const message = { event: 'immersive', on, ...(why ? { why } : {}) };
+  for (const w of windowsOfPackage(id)) toPage(w, message);
+  if (mods?.has(id)) mods.toMod(id, message);
+}
+
+// Shows immersive mode: hides the rest, opens the mark.
+function applyImmersive() {
+  applySolo();
+  sendClickAway();
+  const entry = apps.get('immersive');
+  if (entry && !windowOfApp('immersive')) openApp(entry);
+  const note = !immersiveNoteShown;
+  immersiveNoteShown = true;
+  setTimeout(() => updateImmersiveMark(note), 400); // once the mark's page is ready
+}
+
+// The mark's page: the TEST mark while an assistant's test session runs, and the note when asked.
+function updateImmersiveMark(note = false) {
+  const w = windowOfApp('immersive');
+  if (!w) return;
+  const test = [...testSessions.values()].some((s) => s.ends > Date.now());
+  toPage(w, { event: 'immersive', test, ...(note ? { note: 'Immersive: F10 to leave' } : {}) });
+}
+
+function endImmersive(why) {
+  if (!immersiveOwner) return;
+  const id = immersiveOwner;
+  immersiveOwner = null;
+  log(`Immersive mode of ${id} ended (${why})`);
+  closeApp('immersive');
+  applySolo();
+  sendClickAway();
+  tellImmersive(id, false, why);
+  // The mouse goes back with it, unless this came from the take's own end.
+  if (mouseTake?.immersive && mouseTake.id === id) endTake(why);
+  notifyLauncher();
+}
+
+/** ui.immersive(on) from a package: true when on (or waiting for the game to come to the front). */
+function immersiveFor(id, on) {
+  if (!on) {
+    if (immersiveOwner === id) endImmersive('the package ended it');
+    return true;
+  }
+  const refuse = (why) => {
+    log(`Immersive: ${id} may not use immersive mode: ${why}`);
+    if (mods?.has(id)) mods.toMod(id, { event: 'immersive', on: false, why });
+    return false;
+  };
+  if (!isGranted(id, 'immersive')) return refuse('it needs the "immersive" permission, allowed in the Mod Manager');
+  if (!connected) return refuse('REDnode is not connected to the game');
+  if (uiState.menu || uiState.pauseMenu || uiState.mainMenu) return refuse('a game menu is open');
+  if (immersiveOwner === id) return true;
+  if (immersiveOwner) endImmersive(`${apps.get(id)?.manifest.name ?? id} took it`);
+  if (mouseTake) endTake(`${apps.get(id)?.manifest.name ?? id} went immersive`, { putBack: false });
+  immersiveOwner = id;
+  log(`Immersive mode: ${id}`);
+  mouseTake = { id, from: null, waiting: !gameFront, wasSolo: false, escape: null, immersive: true };
+  if (mouseTake.waiting) {
+    log(`Immersive: ${id} starts when the game comes to the front`);
+    return true;
+  }
+  applyTake();
+  tellImmersive(id, true);
+  return true;
 }
 
 /** ui.takeMouse(on) from a package: true when taken (or waiting for the game to come to the front). */
@@ -1961,7 +2064,10 @@ function mouseOnMode(next) {
 // The game came to the front, or left it.
 function onGameFront(front) {
   gameFront = front;
-  if (front && mouseTake?.waiting) applyTake();
+  if (front && mouseTake?.waiting) {
+    applyTake();
+    if (mouseTake?.immersive) tellImmersive(mouseTake.id, true);
+  }
 }
 
 // ---------- the Key binding window ----------
@@ -2255,6 +2361,7 @@ function shouldOpen(entry) {
     if (entry.manifest.id === 'editorask') return editorAsks.length > 0;
     if (entry.manifest.id === 'testask') return testAsks.length > 0;
     if (entry.manifest.id === 'keybind') return !!bindAsk;
+    if (entry.manifest.id === 'immersive') return !!immersiveOwner;
     return !!oauth?.pending();
   }
   if (entry.pins) return pinsHost.count() > 0;
@@ -2935,6 +3042,8 @@ function onGameMessage(m) {
         pauseHide = null;
         modeBeforeTestAsk = null; // a new game: the old one's mode is not this one's
         if (mouseTake) endTake('the game said hello', { putBack: false });
+        if (immersiveOwner) endImmersive('the game said hello');
+        immersiveNoteShown = false;
         modeByTake = null;
         modeBy = 'player';
         gameFront = true;
@@ -7138,6 +7247,7 @@ async function bridgeFor(id, op, method, params) {
 ipcMain.handle('rednode:pkg:bridge', (event, op, method, params) => bridgeFor(packageOf(event), op, method, params));
 ipcMain.handle('rednode:pkg:solo', (event, on) => setSolo(packageOf(event), !!on));
 ipcMain.handle('rednode:pkg:mouse', (event, on) => takeMouseFor(packageOf(event), !!on));
+ipcMain.handle('rednode:pkg:immersive', (event, on) => immersiveFor(packageOf(event), !!on));
 ipcMain.handle('rednode:pkg:hidePins', (event, on) => hidePinsFor(packageOf(event), !!on));
 // The launcher's End solo button.
 ipcMain.handle('rednode:host:end-solo', (event) => {
@@ -7745,6 +7855,7 @@ ipcMain.handle('rednode:apps:grant', (event, id, permission, granted) => {
     applySolo();
   }
   if (permission === 'solo' && !granted && soloOwner === id) endSolo('the player withdrew the permission');
+  if (permission === 'immersive' && !granted && immersiveOwner === id) endImmersive('the player withdrew the permission');
   if (permission === 'stream' && !granted && streamHolder === id) streamGone(id, 'the player withdrew the permission');
   return appList();
 });
@@ -8456,6 +8567,7 @@ function notifyLauncher() {
   setImmediate(() => {
     launcherQueued = false;
     for (const w of windows.values()) if (w.app.pinned || w.app.manager) toPage(w, { event: 'apps' });
+    if (immersiveOwner) updateImmersiveMark();
   });
 }
 
@@ -8973,6 +9085,7 @@ app.whenReady().then(() => {
     },
     soloFor: setSolo,
     mouseFor: takeMouseFor,
+    immersiveFor,
     hidePinsFor,
     // A mod's TweakDB changes are undone each time it stops, restarts and hot reloads included.
     // Its sounds stop too.

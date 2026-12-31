@@ -53,6 +53,8 @@ std::vector<UINT> g_passKeysDown; // window thread only: pressed package keys th
 // Hide on a click in the game (0.69.0, the launcher's switch): a press on empty screen in
 // interactive mode goes to hidden mode instead of passive. {"cmd":"overlay.clickAway","hide":true}
 std::atomic_bool g_clickAwayHides{false};
+// Immersive mode (0.107.4): a press on empty screen changes nothing. {"cmd":"overlay.clickAway","stay":true}
+std::atomic_bool g_clickAwayStays{false};
 
 // Load modded saves without the mod check (0.75.0, the launcher's switch, off by default): the
 // scripts in REDnodeSaves.reds read it when a save is loaded. {"cmd":"saves.plainModded","on":true}
@@ -743,6 +745,11 @@ bool ClickAwayHides()
     return g_clickAwayHides.load();
 }
 
+bool ClickAwayStays()
+{
+    return g_clickAwayStays.load();
+}
+
 bool PlainModdedLoad()
 {
     return g_plainModdedLoad.load();
@@ -762,6 +769,9 @@ bool HandleInputCommand(const std::string& aJson)
         const bool hide = aJson.find("\"hide\":true") != std::string::npos;
         if (g_clickAwayHides.exchange(hide) != hide)
             Log("Overlay: a click in the game %s", hide ? "hides the overlay" : "leaves the overlay passive");
+        const bool stay = aJson.find("\"stay\":true") != std::string::npos;
+        if (g_clickAwayStays.exchange(stay) != stay)
+            Log("Overlay: a click on empty screen %s", stay ? "changes nothing (immersive mode)" : "leaves interactive mode again");
         return true;
     }
     if (aJson.find("\"cmd\":\"keys.bind\"") != std::string::npos)

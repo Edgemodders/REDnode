@@ -1513,3 +1513,27 @@ The owner, after the phone run (MB10): an overlay mode called Immersive "that sh
 To decide with the owner before building: the permission (its own, recommended), what a click outside does (nothing, recommended), the TEST mark, and the note.
 
 **Agreed by the owner on 2026-12-31, every recommendation:** a click outside does nothing; its own `immersive` permission; REDnode's question windows, a small TEST mark while a test session runs, and a 3 s "Immersive: F10 to leave" note once a game run always show. EDGEmobile's notes (2026-12-31): EDGEphone would call `ui.immersive` in place of `ui.takeMouse` plus solo; its face keeps its input; EDGEphone takes Esc itself (in an app it goes home, on the home screen it puts the phone away). EDGEmobile also relays the owner's second wish, not part of Immersive: a package showing and hiding its own window from its mod (`ui.show(true|false)` or `ui.toggle()`, with the cursor as an app key gives it), so one key serves both of EDGEphone's modes. Building Immersive for 0.107.4.
+
+### Immersive mode: built (REDnode 0.107.4, 2026-12-31)
+
+| Part | Built |
+|---|---|
+| The call | `ui.immersive(on)` in ui.ts, through the worker's and the page's transport to the host's `immersiveFor`; the permission `immersive` (PERMISSIONS, the Mod Manager lists it); withdrawing it ends the mode |
+| The mouse | An immersive take: the mouse take of `ui.takeMouse` (interactive, the app's window in front), without solo and without holding Esc for the page. So the player's F10, and Esc unless the page takes it with the Keyboard Lock, end it as a take ends (`mouseOnMode`); so do the package stopping, a load, a game menu or the game's hello |
+| What hides | `windowHidden` hides every window but the package's own and REDnode's question windows (`immersiveHides`), the launcher and the tool layer included; the world pins show only the package's own (`applyPinsSolo`) |
+| A click outside | The plugin's `overlay.clickAway` takes `stay`: a press on empty screen changes nothing, the focus included (input.cpp `ClickAwayStays`, windows.cpp; `REDnode_tests` checks it) |
+| The mark | The built-in page `immersive` (a question window in kind: never listed or hidden), open only while immersive mode runs, at the top right: the TEST mark while an assistant's test session runs, and "Immersive: F10 to leave" for 3 s the first time in a game run |
+| Sample | **Immersive test** (`apps/immersive-test`): Go immersive, End, Take Esc |
+
+Checks: scratchpad `t107/run2.sh` (18: refused without the permission; the take, the click rule, the launcher and other windows hidden, the app's own shown; the mark and its note; a test session's window shown over it and the TEST mark; F10's end; the package's own end), on the dev and packaged host; `t107/run.sh` passes as before.
+
+### Immersive mode: test
+
+Claude or EDGEweb drives the first steps over MCP; the owner looks. Needs REDnode 0.107.4, and Immersive test switched on in the launcher with its **immersive** permission allowed in the Mod Manager.
+
+1. **Do:** open F10, the Mod Manager, and the Console beside Immersive test; press **Go immersive** in Immersive test. **Should see:** only Immersive test's window stays; the launcher, its tab, the Mod Manager and the Console go; for 3 s "Immersive: F10 to leave" at the top right.
+2. **Do:** click on empty screen beside the window. **Should see:** nothing changes: the window stays, the launcher stays hidden, the mouse stays with the overlay.
+3. **Do:** press Esc. **Should see:** immersive mode ends: the launcher and the other windows come back; the log in Immersive test says "immersive off (the player went passive)".
+4. **Do:** switch **Take Esc** on, **Go immersive**, press Esc. **Should see:** Esc reaches the page (its log says so) and immersive mode stays; then press F10: it ends.
+5. **Do:** go immersive again, then let an assistant ask for a test session. **Should see:** the Test session window shows over Immersive test; after Allow, a small red TEST mark at the top right while the session runs.
+6. **Look:** with immersive mode on, does anything of REDnode other than Immersive test, the TEST mark and a question window show?

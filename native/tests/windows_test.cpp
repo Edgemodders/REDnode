@@ -75,6 +75,11 @@ bool ClickAwayHides()
 {
     return g_clickAwayHides; // input.cpp: the launcher's Hide on a click in the game
 }
+bool g_clickAwayStays = false;
+bool ClickAwayStays()
+{
+    return g_clickAwayStays; // input.cpp: immersive mode, a press on empty screen changes nothing
+}
 } // namespace detail
 } // namespace rednode::overlay
 
@@ -235,6 +240,20 @@ int main()
     OnMouseButton(false, "left");
     OnMouseButton(true, "left");
     Check(GetMode() == Mode::Passive, "and without it, passive again");
+    // Immersive mode (0.107.4): a click on empty screen changes nothing, the focus included.
+    g_clickAwayStays = true;
+    SetMode(Mode::Interactive);
+    OnMouseButton(false, "left");
+    g_sent.clear();
+    OnMouseButton(true, "left");
+    Check(GetMode() == Mode::Interactive, "in immersive mode a click on empty screen stays interactive");
+    Check(!SentContains(R"({"event":"focus","window":0})"), "and keeps the focus");
+    OnMouseButton(false, "left");
+    g_clickAwayStays = false;
+    SetMode(Mode::Interactive);
+    OnMouseButton(true, "left");
+    Check(GetMode() == Mode::Passive, "after it, passive again");
+    OnMouseButton(false, "left");
 
     // HUD widgets: drawn, but clicks go through them; hideWith hides them.
     SetMode(Mode::Interactive);

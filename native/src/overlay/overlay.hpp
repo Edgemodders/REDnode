@@ -169,6 +169,7 @@ HWND InputWindow();                   // the game's window, once hooked; else nu
 bool HandleInputCommand(const std::string& aJson);
 bool PlainModdedLoad(); // the launcher's Load modded saves without the mod check, for REDnodeSaves.reds
 bool ClickAwayHides(); // a press on empty screen leaves interactive mode for hidden, not passive
+bool ClickAwayStays(); // immersive mode: a press on empty screen changes nothing (0.107.4)
 
 // gamestate.cpp: what the game is showing, for hideWith. Bits of GetUiState().
 enum : uint32_t

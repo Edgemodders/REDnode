@@ -1,0 +1,13 @@
+{
+  "id": "immersive-test",
+  "name": "Immersive test",
+  "version": "0.1.0",
+  "author": "Edgemodders",
+  "description": "Tries immersive mode (REDnode 0.107.4): a button shows only this window, with REDnode's launcher and tools hidden, until F10, Esc or End. Take Esc keeps Esc for the page, so only F10 or End leave.",
+  "entry": "index.html",
+  "width": 460,
+  "height": 300,
+  "anchor": "center",
+  "open": false,
+  "permissions": ["immersive"]
+}

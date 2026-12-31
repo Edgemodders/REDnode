@@ -14,6 +14,7 @@ How to keep it:
 
 ### New
 
+- **Immersive mode**: `ui.immersive(true)` (the new `immersive` permission) shows only the package's own windows, faces and HUD widgets, with REDnode's launcher and tools hidden too, for an app that is part of the scene, such as a phone in V's hand. A click on empty screen changes nothing; F10, Esc (unless the page takes Esc), the package or a load end it. REDnode's question windows, a small TEST mark while an assistant's test session runs, and a 3 s "Immersive: F10 to leave" note the first time in a game run always show. Sample **Immersive test**.
 - In a test session with the box **Tools and assistants call mods**, `test_call` runs a running mod's own tools by name (EDGEfx's play, Shadow Box), with the arguments checked by the tool's own schema; tools that only read are called directly as before.
 - A Node mod's `pkg.appsFolders` says what each apps folder is: `game` (the game's own, where new mods go), `dev` (a development folder) or `own` (REDnode's own, outside the game); REDagent 0.4.9 uses it to put new mods in the game's folder.
 - `game_input` takes a `point` step: the game's menu cursor (the map, menus, the inventory) goes to a place in the game's picture, without moving your own mouse pointer, and stays there for a picture of the hover until the assistant lets it go, its test session ends or you move the mouse at the game.

@@ -777,6 +777,42 @@ export const ui = {
   },
 
   /**
+   * Immersive mode: this package takes the mouse, as {@link ui.takeMouse} does, and only its own
+   * windows, faces ({@link world.surface}) and HUD widgets show; REDnode's launcher and tools hide
+   * too, for an app that is part of the scene (a phone in V's hand). A click on empty screen changes
+   * nothing. It ends with `immersive(false)`, F10, Esc (unless your page takes Esc itself, with the
+   * Keyboard Lock), the package stopping, a save loading or a game menu opening. REDnode's question
+   * windows (a test session, a key or a tool asking) still show over it, with a small TEST mark
+   * while an assistant's test session runs, and the player sees "Immersive: F10 to leave" for 3 s
+   * the first time in a game run.
+   *
+   * Needs the `"immersive"` permission. Resolves `true` when on, or when it waits for the game to
+   * come to the front; `false` when refused, with the reason in the package's log. Packages hear
+   * `{ event: "immersive", on, why? }` at each start and end, and `mouse` as a take. From REDnode
+   * 0.107.4.
+   *
+   * @example
+   * ```ts
+   * import { ui } from "rednode";
+   *
+   * await ui.immersive(true);   // the phone is in V's hand
+   * // ...
+   * await ui.immersive(false);  // put away
+   * ```
+   */
+  async immersive(on = true): Promise<boolean> {
+    const t = transport() as Transport & { immersive?(on: boolean): Promise<unknown> };
+    const page = (globalThis as { rednode?: { pkg?: { immersive?(on: boolean): Promise<unknown> } } }).rednode?.pkg;
+    const go = t.immersive ? (v: boolean) => t.immersive!(v) : page?.immersive;
+    if (!go) throw new Error("rednode: immersive needs REDnode 0.107.4 or later");
+    try {
+      return (await go(!!on)) === true;
+    } catch (err) {
+      throw cleanError(err);
+    }
+  },
+
+  /**
    * Hides every world pin but this package's own while it holds solo mode (#75): other packages'
    * pins, assistants' and the player's own sets, for a package whose solo view is a room of its
    * own (EDGEfab's Shadow Box). Plain solo leaves the pins, since a world editor in solo needs them.

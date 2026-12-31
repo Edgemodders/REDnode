@@ -57,6 +57,7 @@ globalThis[Symbol.for('rednode.transport')] = {
   requires: () => request({ t: 'requires' }),
   solo: (on) => request({ t: 'solo', on }),
   takeMouse: (on) => request({ t: 'mouse', on }),
+  immersive: (on) => request({ t: 'immersive', on }),
   hidePins: (on) => request({ t: 'hidePins', on }),
   post: (data) => parentPort.postMessage({ t: 'post', data }),
   agent: (msg) => parentPort.postMessage({ t: 'agent', msg }),
