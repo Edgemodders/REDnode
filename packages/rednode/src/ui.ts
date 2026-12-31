@@ -813,6 +813,35 @@ export const ui = {
   },
 
   /**
+   * Shows or hides this package's own view as its app key does (the key the player sets with Key
+   * binding...), so a key of the package's own ({@link ui.hotkey}) can serve the same way: shown,
+   * only this package's windows show, with the cursor; hidden, they go and the game gets its input
+   * back. A page that fills the screen hides only its panels, as with the app key. `true` shows it,
+   * `false` hides it, no argument toggles. Needs the `"solo"` permission, as {@link ui.takeMouse}.
+   * Resolves `true` when done, `false` when refused (no permission, not connected, a game menu open,
+   * or another package in immersive mode). {@link ui.onAppKey} hears the change. From REDnode 0.107.4.
+   *
+   * @example
+   * ```ts
+   * import { ui } from "rednode";
+   *
+   * const phone = ui.hotkey("phone", { name: "Show the phone", default: "K" });
+   * phone.on("down", () => ui.toggleView());  // the package's own key shows and hides it
+   * ```
+   */
+  async toggleView(on?: boolean): Promise<boolean> {
+    const t = transport() as Transport & { toggle?(on?: boolean): Promise<unknown> };
+    const page = (globalThis as { rednode?: { pkg?: { toggle?(on?: boolean): Promise<unknown> } } }).rednode?.pkg;
+    const go = t.toggle ? (v?: boolean) => t.toggle!(v) : page?.toggle;
+    if (!go) throw new Error("rednode: toggleView needs REDnode 0.107.4 or later");
+    try {
+      return (await go(typeof on === "boolean" ? on : undefined)) === true;
+    } catch (err) {
+      throw cleanError(err);
+    }
+  },
+
+  /**
    * Hides every world pin but this package's own while it holds solo mode (#75): other packages'
    * pins, assistants' and the player's own sets, for a package whose solo view is a room of its
    * own (EDGEfab's Shadow Box). Plain solo leaves the pins, since a world editor in solo needs them.

@@ -1605,7 +1605,40 @@ function bringUpPackage(entry) {
 
 function onAppKey(vk, keyMods) {
   const id = Object.entries(appKeys()).find(([, k]) => k && k.vk === vk && ((k.mods | 0) & 7) === keyMods)?.[0];
-  const entry = id && apps.get(id);
+  if (id && apps.get(id)) appKeyAct(id);
+}
+
+// Whether a package's own view is up as its key brings it: the overlay interactive, the package not
+// hidden by its key, a window of it shown, and a full-screen page's panels not set aside.
+function appViewShown(id) {
+  return mode === 'interactive' && !keyHidden.has(id) && !keyPanels.has(id) && windowsOfPackage(id).some((w) => !windowHidden(w));
+}
+
+/**
+ * ui.toggle(on) from a package (0.107.4, the owner's wish relayed by EDGEmobile): its own view shown
+ * or hidden as its app key does, so a package's own key serves (EDGEphone's ui.hotkey in "On screen"
+ * mode). on: true shows it, false hides it, undefined toggles. Needs the "solo" permission, as
+ * ui.takeMouse does, since the view hides other windows and takes the mouse. True when done.
+ */
+function toggleFor(id, on) {
+  const refuse = (why) => {
+    log(`Toggle: ${id} may not show or hide its view: ${why}`);
+    return false;
+  };
+  if (!isGranted(id, 'solo')) return refuse('it needs the "solo" permission, allowed in the Mod Manager');
+  if (!connected) return refuse('REDnode is not connected to the game');
+  if (uiState.menu || uiState.pauseMenu || uiState.mainMenu) return refuse('a game menu is open');
+  if (immersiveOwner) return refuse('a package holds immersive mode');
+  const shown = appViewShown(id);
+  if (on === true && shown) return true;
+  if (on === false && !shown) return true;
+  appKeyAct(id);
+  return true;
+}
+
+// What an app's key does, for its package: show only it with the cursor, or hide it.
+function appKeyAct(id) {
+  const entry = apps.get(id);
   if (!entry) return;
   const shown = windowsOfPackage(id).filter((w) => !windowHidden(w));
   const fills = shown.some((w) => w.app.manifest.fill === 'screen' && !w.app.debugger);
@@ -7248,6 +7281,7 @@ ipcMain.handle('rednode:pkg:bridge', (event, op, method, params) => bridgeFor(pa
 ipcMain.handle('rednode:pkg:solo', (event, on) => setSolo(packageOf(event), !!on));
 ipcMain.handle('rednode:pkg:mouse', (event, on) => takeMouseFor(packageOf(event), !!on));
 ipcMain.handle('rednode:pkg:immersive', (event, on) => immersiveFor(packageOf(event), !!on));
+ipcMain.handle('rednode:pkg:toggle', (event, on) => toggleFor(packageOf(event), typeof on === 'boolean' ? on : undefined));
 ipcMain.handle('rednode:pkg:hidePins', (event, on) => hidePinsFor(packageOf(event), !!on));
 // The launcher's End solo button.
 ipcMain.handle('rednode:host:end-solo', (event) => {
@@ -9086,6 +9120,7 @@ app.whenReady().then(() => {
     soloFor: setSolo,
     mouseFor: takeMouseFor,
     immersiveFor,
+    toggleFor,
     hidePinsFor,
     // A mod's TweakDB changes are undone each time it stops, restarts and hot reloads included.
     // Its sounds stop too.

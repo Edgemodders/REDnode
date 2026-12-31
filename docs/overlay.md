@@ -1537,3 +1537,7 @@ Claude or EDGEweb drives the first steps over MCP; the owner looks. Needs REDnod
 4. **Do:** switch **Take Esc** on, **Go immersive**, press Esc. **Should see:** Esc reaches the page (its log says so) and immersive mode stays; then press F10: it ends.
 5. **Do:** go immersive again, then let an assistant ask for a test session. **Should see:** the Test session window shows over Immersive test; after Allow, a small red TEST mark at the top right while the session runs.
 6. **Look:** with immersive mode on, does anything of REDnode other than Immersive test, the TEST mark and a question window show?
+
+### A package's own view, shown and hidden from its mod (REDnode 0.107.4, 2026-12-31)
+
+The owner's second wish after the phone run, relayed by EDGEmobile: EDGEphone's own key (`ui.hotkey`), in its "On screen" mode, should show and hide its window the way an app key (Key binding...) does. Built as `ui.toggleView(on?)`: the app key's path (`appKeyAct` in main.js, shared with the player's key) run for the calling package. `true` shows the view (only its windows, with the cursor), `false` hides it (the game gets its input back), no argument toggles; a page that fills the screen hides only its panels, as with the key. Needs the `solo` permission, as `ui.takeMouse` does; refused while a package holds immersive mode. (`ui.toggle` was taken: the builder's toggle control.) Checks: scratchpad `t107/run2.sh` (5 more: refused without solo, shown with the cursor, true again changes nothing, toggled hidden, false while hidden changes nothing).

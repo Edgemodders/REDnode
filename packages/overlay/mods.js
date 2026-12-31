@@ -311,6 +311,13 @@ function createMods(host) {
           reply(p, id, msg.rid, undefined, err.message);
         }
         return;
+      case 'toggle':
+        try {
+          reply(p, id, msg.rid, host.toggleFor(id, typeof msg.on === 'boolean' ? msg.on : undefined));
+        } catch (err) {
+          reply(p, id, msg.rid, undefined, err.message);
+        }
+        return;
       case 'secret':
       case 'mcp':
         // A shared key's ask waits for the player, so the answer may come later.
