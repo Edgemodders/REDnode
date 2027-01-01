@@ -4452,20 +4452,24 @@ async function refreshWorn(swapped = null, { preview: withPreview = true } = {})
     const looks = await Promise.all(held.map((w, i) => (ids[i] ? quiet(call({ self, fn: 'GetItemAppearance', args: [v, ids[i]] })) : null)));
     let shown = shownItems(held, ids, looks);
     let skipped = 0;
-    // V's own entity using a swapped file (a garment's meshes may sit on V): every item, as before.
+    // Decided per item, by the item's own entity's files. V's own entity lists the garments' meshes
+    // too, so it matched any worn item's swap and refreshed every item (EDGEweb, 2027-01-01, 0.107.5):
+    // it counts only for an item whose own files cannot be read.
     const want = swapped && swapped.size ? new Set([...swapped].map(hex)) : null;
     const vId = want ? await quiet(call({ self: { $ref: v.$ref }, fn: 'GetEntityID', args: [] })) : null;
     const vFiles = vId?.hash ? await bridgeCall('world.files', { id: String(vId.hash) }).catch(() => null) : null;
-    if (want && !(vFiles?.files ?? []).some((x) => want.has(x))) {
+    const vUses = (vFiles?.files ?? []).some((x) => want?.has(x));
+    if (want) {
       const uses = await Promise.all(
         shown.map(async (w) => {
           const item = held.find((h) => h.slot === w.slot)?.item;
           const eid = item?.$ref ? await quiet(call({ self: { $ref: item.$ref }, fn: 'GetEntityID', args: [] })) : null;
           const hash = eid?.hash ?? null;
-          if (!hash) return true; // not known: refresh it, as before
+          if (!hash) return vUses; // its entity not known: as V's files say
           const f = await bridgeCall('world.files', { id: String(hash) }).catch(() => null);
-          // No files read for it: refresh it, as before.
-          return !f?.files?.length || f.files.some((x) => want.has(x));
+          // No files read for it: as V's files say.
+          if (!f?.files?.length) return vUses;
+          return f.files.some((x) => want.has(x));
         }),
       );
       skipped = shown.filter((_, i) => !uses[i]).length;
