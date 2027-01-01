@@ -3812,9 +3812,11 @@ async function giveActorBack(id, why) {
         await bridgeCall('workspot.signal', { id: String(vid.hash), pause: false }).catch(() => {});
         await new Promise((r) => setTimeout(r, 100));
       }
+      // #84: the fast exit does not end a written workspot's looping clip: tried for 300 ms (it was 2 s),
+      // then the game's own stop, as world.stopWorkspot does.
       await on('SendFastExitSignal', [me, { X: 0, Y: 0, Z: 0 }, false, true, false, false]).catch(() => {});
-      for (const until = Date.now() + 2000; Date.now() < until; ) {
-        await new Promise((r) => setTimeout(r, 100));
+      for (const until = Date.now() + 300; Date.now() < until; ) {
+        await new Promise((r) => setTimeout(r, 50));
         if ((await on('IsActorInWorkspot', [me]).catch(() => false)) !== true) break;
       }
       if ((await on('IsActorInWorkspot', [me]).catch(() => false)) === true) await on('StopInDevice', [me]).catch(() => {});
