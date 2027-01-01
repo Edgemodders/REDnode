@@ -1,7 +1,7 @@
 {
   "id": "immersive",
   "name": "Immersive mode",
-  "version": "0.107.5",
+  "version": "0.107.6",
   "author": "Edgemodders",
   "description": "Shown only while a package holds immersive mode: a small TEST mark while an assistant's test session runs, and the note \"Immersive: F10 to leave\" for 3 seconds the first time in a game run.",
   "entry": "index.html",
