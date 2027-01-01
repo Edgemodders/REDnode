@@ -598,3 +598,5 @@ Noted from that run, for a later build:
 | The mod remove-doors logs "world.setVisible ... not streamed in" as an ERROR every 10 s | A repeated refusal of the same kind could log once, then quietly count (the mod's own retry) |
 
 **sound_trace and unnamed events (EDGEweb, 2026-12-31):** event 4074177262 (`sa_airdrop_package_land`) has no name in the catalogue, so a `match` of "airdrop" finds nothing though the game posts it. For a later build: also hash the match text with Wwise's FNV-1 (lower case) and compare it with each event's id, so an unnamed event matches by its full name.
+
+**A tip for first-person checks (EDGEweb, 2027-01-01):** moving the first-person camera (`GetFPPCameraComponent` on the player, then `SetLocalPosition` and `SetLocalOrientation` through `api_call`) shows V's first-person body from outside, so a check of what V's hands and arms wear in first person takes a minute, not a filmed weapon flourish.
