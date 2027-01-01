@@ -4425,7 +4425,11 @@ function shownItems(held, ids, looks) {
 
 // Applies the appearance of every piece of clothing V wears again. Every game call of a
 // step goes out at once, so the plugin runs them in the same frame: four steps, a few frames.
-async function refreshWorn() {
+// swapped: the swapped archives' path hashes (numbers), or null when not known (RED Hot Tools):
+// only the worn items whose entity uses one of those files are reset, since a reset after an
+// unrelated swap made items a mod adds (EDGEfab's watch, ring and pouch through Equipment-EX)
+// vanish from V's body until a load (EDGEweb, 2027-01-01). Unknown: every item, as before.
+async function refreshWorn(swapped = null) {
   const started = Date.now();
   const refs = [];
   const call = async (params) => {
@@ -4444,13 +4448,34 @@ async function refreshWorn() {
     )).filter(Boolean);
     const ids = await Promise.all(held.map((w) => quiet(call({ self: { $ref: w.item.$ref }, fn: 'GetItemID', args: [] }))));
     const looks = await Promise.all(held.map((w, i) => (ids[i] ? quiet(call({ self, fn: 'GetItemAppearance', args: [v, ids[i]] })) : null)));
-    const shown = shownItems(held, ids, looks);
+    let shown = shownItems(held, ids, looks);
+    let skipped = 0;
+    // V's own entity using a swapped file (a garment's meshes may sit on V): every item, as before.
+    const want = swapped && swapped.size ? new Set([...swapped].map(hex)) : null;
+    const vId = want ? await quiet(call({ self: { $ref: v.$ref }, fn: 'GetEntityID', args: [] })) : null;
+    const vFiles = vId?.hash ? await bridgeCall('world.files', { id: String(vId.hash) }).catch(() => null) : null;
+    if (want && !(vFiles?.files ?? []).some((x) => want.has(x))) {
+      const uses = await Promise.all(
+        shown.map(async (w) => {
+          const item = held.find((h) => h.slot === w.slot)?.item;
+          const eid = item?.$ref ? await quiet(call({ self: { $ref: item.$ref }, fn: 'GetEntityID', args: [] })) : null;
+          const hash = eid?.hash ?? null;
+          if (!hash) return true; // not known: refresh it, as before
+          const f = await bridgeCall('world.files', { id: String(hash) }).catch(() => null);
+          // No files read for it: refresh it, as before.
+          return !f?.files?.length || f.files.some((x) => want.has(x));
+        }),
+      );
+      skipped = shown.filter((_, i) => !uses[i]).length;
+      shown = shown.filter((_, i) => uses[i]);
+    }
     await Promise.all(shown.map((w) => quiet(call({ self, fn: 'ResetItemAppearance', args: [v, w.itemID] }))));
     const items = shown.map((w) => ({ slot: w.slot, appearance: w.appearance }));
     // The preview on its own (#28): with the inventory open, V's base-slot items read
-    // empty_appearance_default and are left out above, while the preview shows them.
-    const preview = await refreshPreview(call, self);
-    return { items, preview, ms: Date.now() - started };
+    // empty_appearance_default and are left out above, while the preview shows them. Only when
+    // something V wears used a swapped file (or the files are not known).
+    const preview = !swapped || !swapped.size || items.length ? await refreshPreview(call, self) : null;
+    return { items, preview, skipped, ms: Date.now() - started };
   } finally {
     if (refs.length) bridgeCall('rtti.release', { refs }).catch(() => {});
   }
@@ -4742,9 +4767,9 @@ async function swapArchives(caller, params) {
   const answer = { reloaded, failed, via: redswap ? 'redswap' : 'red-hot-tools', ms };
   if (reloaded.length && params?.refresh !== false) {
     try {
-      const r = await refreshWorn();
+      const r = await refreshWorn(swapped);
       answer.refreshed = r.items;
-      log(`Archives: refreshed ${r.items.length} worn item${r.items.length === 1 ? '' : 's'} in ${r.ms} ms${r.items.length ? `: ${r.items.map((w) => w.slot).join(', ')}` : ''}`);
+      log(`Archives: refreshed ${r.items.length} worn item${r.items.length === 1 ? '' : 's'} in ${r.ms} ms${r.items.length ? `: ${r.items.map((w) => w.slot).join(', ')}` : ''}${r.skipped ? ` (${r.skipped} left alone: they use none of the swapped files)` : ''}`);
       if (caller.id && r.items.length) mods?.log(caller.id, 'info', `Archives: refreshed what V wears (${r.items.map((w) => w.slot).join(', ')})`);
       if (r.preview) {
         answer.preview = r.preview;
