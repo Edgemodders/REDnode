@@ -701,13 +701,14 @@ function createMcp(host) {
         inputSchema: {
           files: z.array(z.string()).min(1).describe('Full paths, or names of archives in archive/pc/mod'),
           refresh: z.boolean().optional().describe('Refresh what uses the swapped files (what V wears, spawns, entities near V). Default true'),
+          preview: z.boolean().optional().describe("With the refresh, also refresh the inventory's preview of V. Default true"),
         },
         annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
         _meta: ASK_FIRST,
       },
-      async ({ files, refresh }) => {
+      async ({ files, refresh, preview }) => {
         try {
-          return text(await host.reloadArchives(files, refresh));
+          return text(await host.reloadArchives(files, refresh, preview));
         } catch (err) {
           return fail(err.message);
         }

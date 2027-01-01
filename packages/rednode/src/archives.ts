@@ -73,6 +73,8 @@ export interface ReloadOptions {
    * the world (0.39.0 or later; see {@link ReloadResult.world}). Default `true`.
    */
   refresh?: boolean;
+  /** With the refresh, also refresh the inventory's preview of V. Default `true`. From REDnode 0.107.5. */
+  preview?: boolean;
 }
 
 /**

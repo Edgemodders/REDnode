@@ -4431,7 +4431,7 @@ function shownItems(held, ids, looks) {
 // only the worn items whose entity uses one of those files are reset, since a reset after an
 // unrelated swap made items a mod adds (EDGEfab's watch, ring and pouch through Equipment-EX)
 // vanish from V's body until a load (EDGEweb, 2027-01-01). Unknown: every item, as before.
-async function refreshWorn(swapped = null) {
+async function refreshWorn(swapped = null, { preview: withPreview = true } = {}) {
   const started = Date.now();
   const refs = [];
   const call = async (params) => {
@@ -4471,12 +4471,22 @@ async function refreshWorn(swapped = null) {
       skipped = shown.filter((_, i) => !uses[i]).length;
       shown = shown.filter((_, i) => uses[i]);
     }
-    await Promise.all(shown.map((w) => quiet(call({ self, fn: 'ResetItemAppearance', args: [v, w.itemID] }))));
+    // One after another, a few frames apart: every reset in one frame made items a mod adds vanish
+    // from V's body, where one reset alone never did (EDGEweb, 2027-01-01; which part does it, the
+    // frame or the preview's resets, is unverified: archives.reload's preview: false tells).
+    for (const w of shown) {
+      await quiet(call({ self, fn: 'ResetItemAppearance', args: [v, w.itemID] }));
+      await new Promise((r) => setTimeout(r, 50));
+    }
     const items = shown.map((w) => ({ slot: w.slot, appearance: w.appearance }));
     // The preview on its own (#28): with the inventory open, V's base-slot items read
     // empty_appearance_default and are left out above, while the preview shows them. Only when
     // something V wears used a swapped file (or the files are not known).
-    const preview = !swapped || !swapped.size || items.length ? await refreshPreview(call, self) : null;
+    const preview = !withPreview
+      ? { items: [], note: 'left alone (preview: false)' }
+      : !swapped || !swapped.size || items.length
+        ? await refreshPreview(call, self)
+        : null;
     return { items, preview, skipped, ms: Date.now() - started };
   } finally {
     if (refs.length) bridgeCall('rtti.release', { refs }).catch(() => {});
@@ -4503,7 +4513,10 @@ async function refreshPreview(call, self) {
   const ids = await Promise.all(held.map((w) => quiet(call({ self: { $ref: w.item.$ref }, fn: 'GetItemID', args: [] }))));
   const looks = await Promise.all(held.map((w, i) => (ids[i] ? quiet(call({ self, fn: 'GetItemAppearance', args: [p, ids[i]] })) : null)));
   const shown = shownItems(held, ids, looks);
-  await Promise.all(shown.map((w) => quiet(call({ self, fn: 'ResetItemAppearance', args: [p, w.itemID] }))));
+  for (const w of shown) {
+    await quiet(call({ self, fn: 'ResetItemAppearance', args: [p, w.itemID] }));
+    await new Promise((r) => setTimeout(r, 50));
+  }
   return { items: shown.map((w) => ({ slot: w.slot, appearance: w.appearance })) };
 }
 
@@ -4769,7 +4782,7 @@ async function swapArchives(caller, params) {
   const answer = { reloaded, failed, via: redswap ? 'redswap' : 'red-hot-tools', ms };
   if (reloaded.length && params?.refresh !== false) {
     try {
-      const r = await refreshWorn(swapped);
+      const r = await refreshWorn(swapped, { preview: params?.preview !== false });
       answer.refreshed = r.items;
       log(`Archives: refreshed ${r.items.length} worn item${r.items.length === 1 ? '' : 's'} in ${r.ms} ms${r.items.length ? `: ${r.items.map((w) => w.slot).join(', ')}` : ''}${r.skipped ? ` (${r.skipped} left alone: they use none of the swapped files)` : ''}`);
       if (caller.id && r.items.length) mods?.log(caller.id, 'info', `Archives: refreshed what V wears (${r.items.map((w) => w.slot).join(', ')})`);
@@ -8340,7 +8353,7 @@ function mcpHost() {
     windowControls: (id, ctx) => windowInputs.controls(id, sessionBoxes(ctx)),
     windowPlaces,
     call: bridgeCall,
-    reloadArchives: (files, refresh) => reloadArchives({ mcp: true }, { files, refresh }),
+    reloadArchives: (files, refresh, preview) => reloadArchives({ mcp: true }, { files, refresh, preview }),
     // H2c-b: the world near V, and spawns made by assistants.
     worldSpawned: spawnedList,
     worldSpawn: spawnForAgent,
