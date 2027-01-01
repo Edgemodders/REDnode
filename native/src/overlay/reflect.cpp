@@ -2440,7 +2440,7 @@ bool IsReflectMethod(const std::string& aMethod)
            aMethod == "tweakdb.records" || aMethod == "tweakdb.set" || aMethod == "tweakdb.clone" ||
            aMethod == "tweakdb.create" || aMethod == "tweakdb.update" || aMethod == "world.near" ||
            aMethod == "world.files" || aMethod == "world.ray" || aMethod == "world.bones" ||
-           aMethod == "loc.text";
+           aMethod == "loc.text" || aMethod == "world.camera";
 }
 
 // #59, #60: a line through the world's collision.
@@ -2488,10 +2488,31 @@ std::string WorldRay(const json::Value& aParams, std::string& aError)
     return std::string(buf) + JsonString(group) + "}";
 }
 
+// #83: the game's camera now, as world pins read it each frame.
+//   world.camera {} -> {"position":[x,y,z],"forward":[x,y,z],"fov":deg}
+std::string WorldCamera(std::string& aError)
+{
+    pins::Camera cam;
+    if (!ReadCamera(cam, aError) || !cam.valid)
+    {
+        if (aError.empty())
+            aError = "the camera could not be read";
+        return {};
+    }
+    float fx, fy, fz;
+    pins::Forward(cam, fx, fy, fz);
+    char buf[256];
+    std::snprintf(buf, sizeof(buf), "{\"position\":[%.4f,%.4f,%.4f],\"forward\":[%.5f,%.5f,%.5f],\"fov\":%.3f}", cam.px, cam.py, cam.pz,
+                  fx, fy, fz, cam.fovDeg);
+    return buf;
+}
+
 std::string Reflect(const std::string& aMethod, const json::Value& aParams, std::string& aError)
 {
     if (aMethod == "world.ray")
         return WorldRay(aParams, aError);
+    if (aMethod == "world.camera")
+        return WorldCamera(aError);
     if (aMethod == "rtti.call")
         return Call(aParams, aError);
     if (aMethod == "rtti.get")

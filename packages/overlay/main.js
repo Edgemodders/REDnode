@@ -5420,6 +5420,28 @@ async function playerPlace() {
   });
 }
 
+// #83 (EDGEfab's Place in the City): where V stands and looks, for a tool on the editor channel.
+// V's feet and heading as playerPlace gives them, and the ground or wall under the crosshair within
+// 60 m (a line from the camera along its forward). It only reads: no Allow window.
+const PLACE_LOOK_M = 60;
+async function placeFromEditor(editor) {
+  const place = await playerPlace();
+  const answer = { ok: true, at: [place.x, place.y, place.z], ...(place.yaw !== undefined ? { yaw: place.yaw } : {}) };
+  const cam = await bridgeCall('world.camera', {}).catch(() => null);
+  if (cam?.position && cam?.forward) {
+    const [px, py, pz] = cam.position;
+    const [fx, fy, fz] = cam.forward;
+    const hit = await bridgeCall('world.ray', {
+      from: [px, py, pz],
+      to: [px + fx * PLACE_LOOK_M, py + fy * PLACE_LOOK_M, pz + fz * PLACE_LOOK_M],
+      groups: ['Static', 'Terrain', 'Dynamic'],
+    }).catch(() => null);
+    if (hit?.hit && Array.isArray(hit.point)) answer.ground = hit.point;
+  }
+  log(`Editor: ${editor} read where V stands${answer.ground ? ' and looks' : ''}`);
+  return answer;
+}
+
 // Go there: V on the ground beside the pin, 2.5 m from it on the side V comes from, facing it.
 // A pin that follows an entity is gone to where the entity was last seen.
 async function goToPin(id) {
@@ -9063,7 +9085,7 @@ app.whenReady().then(() => {
   // The editor channel (#17): tools on this PC, such as EDGEwave, play game sounds through
   // it. "editorChannel": "off" in settings.json turns it off.
   if (settings.editorChannel !== 'off') {
-    editor = createEditor({ log, version: VERSION, connected: () => connected, bridgeCall, tryLive, serviceCall: serviceCallFromEditor, swapArchives: swapFromEditor });
+    editor = createEditor({ log, version: VERSION, connected: () => connected, bridgeCall, tryLive, serviceCall: serviceCallFromEditor, swapArchives: swapFromEditor, playerPlace: placeFromEditor });
     editor.start();
   } else log('Editor channel: off in settings');
   // Mods start below; one may ask for the kernel's tools at once (mcpFor).

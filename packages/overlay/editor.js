@@ -173,6 +173,22 @@ function createEditor(host) {
     return host.serviceCall(editor, pkg, fn, args);
   }
 
+  // #83: where V stands and looks (EDGEfab's Place in the City). It only reads: no Allow window.
+  async function place(params) {
+    if (!host.playerPlace) return [404, { ok: false, reason: 'Reading where V stands is not available in this REDnode' }];
+    let editor;
+    try {
+      editor = editorOf(params);
+    } catch (err) {
+      return [400, { ok: false, reason: err.message }];
+    }
+    try {
+      return [200, await host.playerPlace(editor)];
+    } catch (err) {
+      return [409, { ok: false, reason: err.message }];
+    }
+  }
+
   // Archives swapped into the running game.
   async function swap(params) {
     if (!host.swapArchives) return [404, { ok: false, reason: 'Archive swaps are not available in this REDnode' }];
@@ -212,6 +228,7 @@ function createEditor(host) {
       '/editor/player.give': give,
       '/editor/service.call': serviceCall,
       '/editor/archives.reload': swap,
+      '/editor/player.place': place,
     }[url.pathname];
     if (!call) return fail(res, 404, `No call ${url.pathname}`);
     if (req.method !== 'POST') return fail(res, 405, 'Use POST');

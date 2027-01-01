@@ -1142,3 +1142,7 @@ An AI agent can read a window's console through the kernel MCP server's `window_
 | [API reference](api/) | The `rednode` package: `game`, `ui` and every type, with examples |
 | [Overlay host](https://github.com/Edgemodders/REDnode/tree/main/packages/overlay) | Running the host, the app list, the demo apps and mods |
 | [Overlay design](overlay.md) | How the overlay works, test results, and the plan |
+
+### Where V stands, for a tool (#83, REDnode 0.107.5)
+
+`POST /editor/player.place` with `{ "editor": "<your tool>" }` answers `{ ok, at: [x, y, z], yaw, ground? }`: V's feet in metres, V's heading in degrees (as `game_state` gives it), and, if a line from the camera along its forward meets the ground or a wall within 60 m, that point. With no save loaded it answers 409 with the reason. It only reads, so no Allow window; it needs the token from editor.json as every editor call does.
