@@ -595,6 +595,13 @@ export interface StopWorkspotOptions {
    * Experimental.
    */
   atEnd?: boolean;
+  /**
+   * For V only (`"player"`, #84): the game's own stop at once, without trying the fast exit first.
+   * The fast exit does not take V out of a written workspot's looping clip, so the default tries it
+   * for 300 ms, then stops V the game's way (about 0.7 s in all, unverified); `now` skips the try.
+   * From REDnode 0.107.5.
+   */
+  now?: boolean;
 }
 
 /** A person's workspot state, as {@link world.workspotState} reads it from the game's workspot system. */
@@ -2054,7 +2061,8 @@ export const world = {
 
   /**
    * Ends a person's workspot. `fast` (the default) leaves it at once; `fast: false` lets the
-   * game stop it its own way. For V, `atEnd` lets the clip V plays now finish first (#70).
+   * game stop it its own way. For V, `atEnd` lets the clip V plays now finish first (#70), and
+   * `now` stops V the game's way at once (#84).
    *
    * @example
    * ```ts
@@ -2064,6 +2072,7 @@ export const world = {
    */
   async stopWorkspot(id: EntityId | string, options: StopWorkspotOptions = {}): Promise<boolean> {
     if (options.atEnd && !isPlayer(id)) throw new Error('world.stopWorkspot: atEnd is for V ("player") only');
+    if (options.now && !isPlayer(id)) throw new Error('world.stopWorkspot: now is for V ("player") only');
     if (isPlayer(id)) {
       // V: out of the workspot, then the tier back, the device removed (endActing).
       const v = await playerRef().catch(() => null);
@@ -2085,10 +2094,14 @@ export const world = {
         const ws = await workspotSystem();
         if (held.size) await letGo(await hashOf(v));
         if ((await ws.IsActorInWorkspot(v).catch(() => false)) === true) {
-          if (options.fast === false || options.atEnd) await ws.StopInDevice(v).catch(() => {});
+          // #84: the fast exit does not take V out of a written workspot's looping clip (EDGEdirector's
+          // Test O: V let go 2.4 to 2.5 s after the call, when this wait was 2 s), so it is tried for
+          // 300 ms only, and `now` skips it.
+          const stopNow = options.fast === false || options.atEnd || options.now;
+          if (stopNow) await ws.StopInDevice(v).catch(() => {});
           else await ws.SendFastExitSignal(v, { X: 0, Y: 0, Z: 0 }, false, true, false, false).catch(() => {});
-          for (const until = Date.now() + 2000; Date.now() < until; ) {
-            await new Promise((r) => setTimeout(r, 100));
+          for (const until = Date.now() + (stopNow ? 1000 : 300); Date.now() < until; ) {
+            await new Promise((r) => setTimeout(r, 50));
             if ((await ws.IsActorInWorkspot(v).catch(() => false)) !== true) break;
           }
           // Still in after the exit signal: the game's own stop, as the spike's Give V back did.

@@ -33,6 +33,7 @@ How to keep it:
 
 ### Fixed
 
+- `world.stopWorkspot("player")` gives V back in well under a second: the fast exit, which does not end a written workspot's looping clip, is tried for 300 ms before the game's own stop, not 2 s; `{ now: true }` stops at once (#84).
 - An archive swap refreshes only what V wears that uses a swapped file: a swap of something else (a scene's workspots) no longer resets every worn item, which made items a mod adds (EDGEfab's watch, ring and pouch through Equipment-EX) vanish from V's body until a load.
 - A test session no longer goes silent when the assistant renews its sign-in (Claude Code's access token lives 24 h): the session, a held menu cursor point and a running play move to the new token, and the renewal ends the old token at once. Another assistant on the same sign-in registration keeps its own.
 - After an archive swap, a package that removes one of its spawns itself while REDnode respawns it (EDGEfab's Shadow Box on show) no longer ends up with two copies: the respawn is dropped, or its new copy removed with the old id within 10 s.
