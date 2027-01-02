@@ -408,13 +408,15 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
         }
       }
       if (!visible().length) return;
-      // Only the labels: the plugin already knows where its followed pins are.
+      // Only the labels: the plugin already knows where its followed pins are. The line colours
+      // go too, or the page draws without their swatches and the next layout drops the lines.
       const list = labels();
-      const json = JSON.stringify(list);
+      const colors = lineColors();
+      const json = JSON.stringify([list, colors]);
       if (json === shown) return;
       shown = json;
       const w = atlasWindow();
-      if (w) toPage(w, { event: 'pins', pins: list });
+      if (w) toPage(w, { event: 'pins', pins: list, colors });
     },
 
     /** The page measured its pieces. */
