@@ -37,7 +37,7 @@
 
 import { api, game, ui, world } from 'rednode';
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 const DRONES = [
   ['Character.arasaka_drone_wyvern_easy', 'Arasaka Wyvern (small attack drone)'],
   ['Character.hil_militech_drone_griffin_easy', 'Militech Griffin'],
@@ -762,6 +762,7 @@ function setPath(b, path) {
   b.steerTo = -1;
   b.lastStateText = '';
   b.nextDecided = false;
+  b.nearIdx = 0;
 }
 
 // A new path from where the drone is now (the owner, 2027-01-02: a maneuver, a repositioning or an
@@ -1038,12 +1039,24 @@ async function steer(b, e, now) {
   if (!b.path) return;
   const d = b.pos;
   const last = b.path.length - 1;
-  const ahead = 20; // the curve has a point every 0.5 m
-  let target = b.steerTo < 1 ? Math.min(last, ahead) : b.steerTo;
-  while (target < last && dist(d, b.path[target]) < 5) target = Math.min(last, target + ahead / 2);
+  const ahead = 20; // the curve has a point every 0.5 m: aim 10 m past the drone
+  // Where the drone is along the path: the nearest point from the last one on (0.5.0 waited to be
+  // within 5 m of its target, and the game stopped it 5.5 m short and called it Success: stuck).
+  let near = b.nearIdx ?? 0;
+  for (let k = near, best = Infinity; k < Math.min(last + 1, near + 80); k++) {
+    const dk = dist(d, b.path[k]);
+    if (dk < best) {
+      best = dk;
+      near = k;
+    }
+  }
+  // A command that ended short still moves the target on.
+  if (b.lastStateText === 'Success' && b.steerTo >= 0 && b.steerTo < last) near = Math.max(near, b.steerTo);
+  b.nearIdx = near;
+  const target = Math.min(last, near + ahead);
   // At the end: within 3.5 m, or the last command reported Success (it stops short: 2.4 m in 0.4.0's run).
   const arrived = target === last && (dist(d, b.path[last]) < 3.5 || (b.steerTo === last && b.lastStateText === 'Success'));
-  b.at = arrived ? pathLength(b.path) : pathLength(b.path.slice(0, target + 1)) - 0.5;
+  b.at = arrived ? pathLength(b.path) : pathLength(b.path.slice(0, near + 1));
   const ai = droneRef.ai;
   if (!ai) return void (b.failed += 1);
   if (arrived) return;
