@@ -4287,3 +4287,23 @@ REDnode 0.108.0, Drone navigation spike 0.2.0, game 2.51. Before: switch on **Dr
 Found on the way: with any pin shown, each `pins.camera` sent the atlas page the labels without the line colours, so the next layout dropped every line. Fixed (76ef33e) in the host.
 
 **Spike 0.3.0** (9b9f67b, deployed 09:34 with the host fix as rednode-37): the move command by default, its state read twice a second and sent again at once when interrupted or ended (every second in a fight); the AI's teleport at 20 a second as an option; the owner's wish for a dramatic fight: dives to V's head height (the low cells, at most 3 m above V's feet) 5 to 9 m in front of V to shoot, climbs to the highest cells (up to about 30 m) 12 to 24 m away when hit, the grid 32 m high by default. Stand-in check `drone/check2.mjs` now 18 (attacks at 1.8 m, escapes at 31.9 m).
+
+### Drone navigation spike: rounds 3 to 5 and where it stands (2027-01-02, paused)
+
+Paused by the owner at 10:45 for EDGEweb's testing, to come back to shortly. The owner tested each round in the game; the log is `rednode-mods.log` (`[drone-nav-spike]`).
+
+| Round (spike) | What the owner saw, and the log | What changed next |
+|---|---|---|
+| 3 (0.3.0) | The AI's teleport at 20 a second less jumpy but still too jumpy to use. The move command flew it, but slowly and in straight lines | The game caps a drone's Walk at 2 m/s (`BaseMovementParams.DroneWalk`, Sprint 11 m/s), and the script asked for Walk on patrol; each command aimed only 6 m ahead with a stop |
+| 4 (0.4.0) | Patrol faster, looked good. It stopped at a path's end (the game stopped it 2.4 m short and said Success; the script wanted 2 m). The hostile drone only hovered: spawning had stopped the script and nothing started it again | 0.5.0 |
+| 5 (0.5.0, 0.5.1) | Moved, then stopped: the game stopped it 5.5 m short of a waypoint and said Success, and the script waited to be within 5 m (0.5.1 fixed it by steering from the nearest point on the path). Then it followed paths on patrol, but zig-zaggy. The hostile drone just sat there: every move and shot command sat **Enqueued** in combat for over a minute, the combat flag set and read back true | 0.6.0, built, not yet in the game |
+
+Checked in the game on the way: the green box stays where it was built (a yellow world pin put at its logged top corner sat exactly where its three lines meet, with V 14 m from its centre); the "following" is being inside a 50 m cage drawn through walls. The grid builds 66,000 rays in about 14.5 s for 25 x 25 x 19 cells of 2 m.
+
+**What works:** the voxel grid, A* paths with bows into arcs, the move command (`AIMoveToCommand`, `ignoreNavigation`) flying a drone in 3D at a pace the script sets (`AIHumanComponent.SetMovementParams` for Sprint: 6 m/s patrol, 3.5 times that in a fight; the read-back matched), chaining paths at their ends (a connected path, else straight back), toughness (about 25 hits from 100 % to 54 %), the green box and the cyan path (world lines).
+
+**What does not:** a transform (`world.move`, with or without the drone's AI component on) and the AI's teleport (jumpy at any rate) as ways to fly it; the script's commands in a fight, where the game's combat AI holds them (Enqueued) or interrupts them.
+
+**Spike 0.6.0** (1920142, staged as rednode-41, not deployed, not run): aim points kept until the drone is within 6 m, passes them or the game says Success (0.5.1 sent about 5 commands a second, each cancelling the last: the zig-zag); `ignoreInCombat` dropped from the move command (0.5.0 added it, likely meaning the command is ignored in combat); a new choice, **Who fights**: the game's combat AI (hostile to the game, as before) or the script only (neutral to the game, so its combat AI never starts and the script flies the fight; whether its shot orders fire then is unknown). Stand-in check: 28.
+
+**Next, when the owner comes back to it:** deploy rednode-41 with the game closed; patrol (is the zig-zag gone?); a fight with each **Who fights** choice. If commands still wait in the game's combat, the routes left are the script-only fight with shots of the script's own (unknown: `AIShootCommand` without a combat target), or the game's combat movement steered through its own inputs (the drone's combat behaviour tree, not read yet). The owner's wishes stay: patrol high and low along curved paths at a good pace, never stopping at a path's end; in a fight 3 to 4 times that pace, dive to V's head height to shoot, pop up, strafe and jink, reposition for a clear shot, climb to about 30 m when hit and come back.
