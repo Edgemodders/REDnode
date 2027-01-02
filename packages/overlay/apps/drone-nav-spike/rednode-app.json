@@ -1,7 +1,7 @@
 {
   "id": "drone-nav-spike",
   "name": "Drone navigation spike (3D voxels)",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Edgemodders",
   "description": "A test of 3D navigation the game's AI does not have: builds a voxel grid of free space around V from ray casts (its box drawn in green with REDnode 0.108.0), spawns an enemy drone made tougher, and flies it with a behaviour script: roaming high and low on its own, attacking low in front of V and strafing, escaping up and away when hit, along smooth curves with banking. Compares four ways to move it and logs how far the drone ends up from where it was sent. Through api and world only.",
   "main": "mod.mjs",

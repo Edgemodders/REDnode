@@ -37,7 +37,7 @@
 
 import { api, game, ui, world } from 'rednode';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const DRONES = [
   ['Character.arasaka_drone_wyvern_easy', 'Arasaka Wyvern (small attack drone)'],
   ['Character.hil_militech_drone_griffin_easy', 'Militech Griffin'],
@@ -54,13 +54,13 @@ const PATH_COLOR = '#00e5ff';
 // Settings, from the window.
 let radius = 24; // metres round V, across
 let cell = 2; // metres
-let height = 16; // metres above V's feet
+let height = 32; // metres above V's feet: a fight spans 2 m (V's head) to 30 m (the owner, 2027-01-02)
 let withDynamic = false;
 let record = DRONES[0][0];
 let hostile = true;
 let toughness = 5;
 let pilot = 'brain'; // brain | game
-let route = 'transform'; // transform | transform-noai | teleport | steer
+let route = 'steer'; // steer | teleport | teleport20 | transform | transform-noai (0.2.0's run: only steer and teleport move a drone)
 let roamSpeed = 4;
 let combatSpeed = 7;
 let holdOwn = false;
@@ -669,7 +669,7 @@ async function pickGoal(b, d, v) {
     for (const [side, cone] of [[b.side, 50], [-b.side, 50], [0, 90]]) {
       const cands = sampleCells(30, (q) => {
         const r = flat(q, v);
-        if (r < 5 || r > 9 || q.z > v.z + 4) return false;
+        if (r < 5 || r > 9 || q.z > v.z + 3) return false; // down to V's head height
         const rel = wrap((Math.atan2(q.y - v.y, q.x - v.x) - fyaw) / DEG);
         return Math.abs(rel) < cone && (!side || Math.sign(rel || 1) === side);
       }, grid.low.length ? grid.low : null)
@@ -688,13 +688,14 @@ async function pickGoal(b, d, v) {
   const away = Math.atan2(d.y - v.y, d.x - v.x) + rand(35, 75) * DEG * (Math.random() < 0.5 ? -1 : 1);
   const cands = sampleCells(30, (q) => {
     const r = flat(q, v);
-    if (r < 12 || r > 20) return false;
+    if (r < 12 || r > 24) return false;
     return Math.abs(wrap((Math.atan2(q.y - v.y, q.x - v.x) - away) / DEG)) < 40;
   }, grid.high.length ? grid.high : null)
     .map((n) => centreOf(n))
     .sort((x, y) => y.z - x.z)
     .slice(0, 6);
-  for (const q of cands) if (!(await seesV(q, v))) return q;
+  // As high as it can (up to 30 m and more): out of V's sight only among the cells near the top.
+  for (const q of cands) if (cands[0].z - q.z <= 3 && !(await seesV(q, v))) return q;
   if (cands.length) return cands[0];
   const any = sampleCells(20, (q) => flat(q, v) > 10, grid.high.length ? grid.high : null).map((n) => centreOf(n));
   return any[0] ?? null;
@@ -899,9 +900,10 @@ async function place(b, e, point, wantYaw, accel, dt, keepIntended = false) {
   // How far off the last move left it: read now, one tick after.
   const reading = quiet(e.GetWorldPosition());
   let sent;
-  if (route === 'teleport') {
+  if (route === 'teleport' || route === 'teleport20') {
     b.tickN = (b.tickN ?? 0) + 1;
-    if (b.tickN % 4 === 0 || !b.intended) {
+    // 5 a second (0.2.0, held but jumpy), or every tick, up to 20 a second
+    if (route === 'teleport20' || b.tickN % 4 === 0 || !b.intended) {
       const ai = droneRef.ai;
       const cmd = ai ? await quiet(api.$new('AITeleportCommand', { position: { X: point.x, Y: point.y, Z: point.z, W: 1 }, rotation: b.yaw, doNavTest: false })) : null;
       sent = cmd ? quiet(ai.SendCommand(cmd)).then(() => true) : Promise.resolve(false);
@@ -933,11 +935,21 @@ async function steer(b, e, now) {
   let target = b.steerTo < 1 ? Math.min(last, 12) : b.steerTo;
   while (target < last && dist(d, b.path[target]) < 2.5) target = Math.min(last, target + 12);
   b.at = target === last && dist(d, b.path[last]) < 2 ? pathLength(b.path) : pathLength(b.path.slice(0, target + 1)) - 0.5;
-  if (target === b.steerTo && now - b.lastSteer < 3000) return;
-  b.steerTo = target;
-  b.lastSteer = now;
   const ai = droneRef.ai;
   if (!ai) return void (b.failed += 1);
+  // In a fight the game's own combat AI interrupts the command (0.2.0's run): read its state twice a
+  // second and send it again at once when it was interrupted or ended, not only every 3 s.
+  const fighting = b.state !== 'roam';
+  let ended = false;
+  if (b.steerCmd && now - (b.lastState ?? 0) > 500) {
+    b.lastState = now;
+    const s = String(await quiet(ai.GetCommandState(b.steerCmd)));
+    ended = /Interrupted|Failure|Cancelled|Success/.test(s);
+    if (/Interrupted/.test(s)) b.interrupts = (b.interrupts ?? 0) + 1;
+  }
+  if (target === b.steerTo && !ended && now - b.lastSteer < (fighting ? 1000 : 3000)) return;
+  b.steerTo = target;
+  b.lastSteer = now;
   const wp = b.path[target];
   await quiet(ai.CancelOrInterruptCommand('AIMoveToCommand', true, true));
   const FIXED = 131072;
@@ -971,7 +983,8 @@ async function report(b) {
   else if (route === 'steer') {
     const s = droneRef.ai && b.steerCmd ? await quiet(droneRef.ai.GetCommandState(b.steerCmd)) : null;
     const wp = b.path ? b.path[Math.max(0, b.steerTo)] : null;
-    mover = `steer: ${b.moves} commands, the last ${s ?? '-'}, ${wp ? `${dist(d, wp).toFixed(1)} m to the waypoint` : 'no path'}`;
+    mover = `steer: ${b.moves} commands (${b.interrupts ?? 0} interrupted), the last ${s ?? '-'}, ${wp ? `${dist(d, wp).toFixed(1)} m to the waypoint` : 'no path'}`;
+    b.interrupts = 0;
   } else {
     mover = `${route}: ${(b.moves / secs).toFixed(1)} moves a second, off by ${b.reads ? (b.offSum / b.reads).toFixed(2) : '-'} m on average, ${b.offMax.toFixed(2)} m at most`;
   }
@@ -1076,7 +1089,7 @@ ui.window({
     ui.row(
       ui.select('Across, round V', opt([[16, '16 m'], [24, '24 m'], [32, '32 m'], [40, '40 m']]), { value: String(radius), onChange: (v) => (radius = Number(v)) }),
       ui.select('Cell', opt([[1.5, '1.5 m'], [2, '2 m'], [3, '3 m']]), { value: String(cell), onChange: (v) => (cell = Number(v)) }),
-      ui.select('Height above V', opt([[10, '10 m'], [16, '16 m'], [24, '24 m']]), { value: String(height), onChange: (v) => (height = Number(v)) }),
+      ui.select('Height above V', opt([[16, '16 m'], [24, '24 m'], [32, '32 m'], [40, '40 m']]), { value: String(height), onChange: (v) => (height = Number(v)) }),
     ),
     ui.toggle('Count Dynamic collision too (cars, props, people)', (on) => (withDynamic = on)),
     ui.toggle("Show the grid's box in green lines (REDnode 0.108.0)", toggleBounds, { checked: true }),
@@ -1097,6 +1110,7 @@ ui.window({
           ['transform', 'Transform, 20 a second'],
           ['transform-noai', 'Transform, its own AI off'],
           ['teleport', "The AI's teleport, 5 a second"],
+          ['teleport20', "The AI's teleport, 20 a second"],
           ['steer', "The AI's move command along the path"],
         ]),
         { value: route, onChange: (v) => (route = v) },
