@@ -4187,3 +4187,35 @@ EDGEweb's run on 0.107.4 (10:51 to 11:09, AutoSave-15): V wore EDGEfab's test wa
 **Passed on REDnode 0.107.6 (2027-01-01, 16:01, EDGEweb, ManualSave-1611, V wearing 10 outfit items: 6 of EDGEfab's, 4 of the game's):** a swap of `edge_ad_test.archive`, which none of V's items use, refreshed nothing ("10 left alone"); a swap of `edgefab_worn.archive` refreshed only EDGEfab's 6 (Mask, Glasses, Waist, WristLeft, FingersLeft, FingersRight) and left the game's vest, trousers, shoes and jumpsuit alone; the inventory's preview of V refreshed all 10, as designed (the preview is a second character, not V in the world); no crash, nothing in the faults log. **The ring in first person, answered:** the game hides an item built on a face-clothing record in first person as soon as any face-record item is put on or reset; a ring built on an outer chest record stays drawn through everything, the refresh included. The game's rule, not the refresh's, and EDGEfab's to choose the record.
 
 **Closed (2027-01-01, EDGEweb):** EDGEfab found the ring's record was its own and mended it on its side. Nothing open for REDnode.
+
+## Drone navigation spike: 3D voxels (built 2027-01-02)
+
+Asked for by the owner on 2027-01-02, after the write-up on NPC navigation in 3D space (a shared doc): a test of a 3D voxel navmesh, with an enemy drone that flies round and enters combat under a simple behaviour script that controls its movement. The game's own navmesh covers walkable surfaces only (agent sizes `Human` and `Vehicle` in `NavGenAgentSize`), so free flight needs a navigation of our own. Through api and world only, no REDnode change: the **Drone navigation spike** (`apps/drone-nav-spike` 0.1.0, not in the player zip), on REDnode 0.88.0 or later.
+
+| Part | What it does |
+|---|---|
+| The grid | Cells of 1.5 to 3 m in a box round V (16 to 40 m across, 10 to 24 m above V's feet, 4 m below). The edge between each pair of neighbouring cell centres is cast both ways with `world.ray` (a ray that starts inside a mesh may not hit it), over Static and Terrain, Dynamic with the switch; 128 rays in flight, since the bridge answers 256 calls a frame. A cell with no blocked edge is safe, which keeps a cell's width between the drone and anything solid; the safe cells reachable from the air 4 m above V are the graph |
+| Paths | A* over the graph with six neighbours, then straightened wherever every point of the line lies in a reachable cell, each straight leg checked with a real ray (a blocked one keeps the grid's steps) |
+| The drone | A drone record spawned in the air with `npc: false` (no hold, not made friendly), then `SetAttitudeTowards(V, AIA_Hostile)` with the switch. Records: Arasaka Wyvern and Octant, Militech Griffin, a friendly Phantom Liberty Wyvern |
+| The behaviour script | Decides every 0.5 s: **patrol** (random reachable cells near home) until it sees V within 25 m, is in combat or is hit; **combat** (a spot 8 to 14 m from V, 2 to 9 m above V's feet, the clearest line to V of six, a new spot every 4 s, `AIShootCommand` every 2.5 s while it sees V); **evade** (when its health falls below 35 %: climb to a far, high cell out of V's sight, 5 s); back to patrol after 8 s with V more than 30 m away and out of combat |
+| Moving it | Ten times a second along the path, by one of three ways: **Transform** (`world.move`, Codeware's `SetWorldTransform`), **the AI's teleport** (`AITeleportCommand`, 5 a second), **the AI's move command** (`AIMoveToCommand` to the path's next waypoint, `ignoreNavigation` on, the next once within 2.5 m). For the first two it sends a hold command first (switch) |
+| What it logs | Every 2 s: the state, how far the drone was from where the last move sent it (average and most), its height above V, whether it sees V, whether the game has it in combat, its high-level state and health. Each state change, path (cells, searched, legs, length, time), hit, and its death |
+
+Stand-in check: scratchpad `drone/check.mjs` (13: a flat ground and a building taller than the grid; the grid's rays, each way of moving never within 0.5 m of the building or below 1 m, the hold and the shot orders, a path from behind the building round it to above V, evasion at low health).
+
+Questions the run answers: does a drone stay where a transform puts it, or does its AI or movement put it back (people: put back within 0.3 s, 2026-12-06)? Does the AI's teleport hold on a drone, and does it look smooth at 5 a second? Does a drone follow `AIMoveToCommand` with `ignoreNavigation` off its navmesh, in the air? Does the hold command stop it shooting? Does `AIShootCommand` make it fire? How long does the grid take in the real game, and does it match the buildings?
+
+### Drone navigation spike: test
+
+REDnode 0.88.0 or later, Drone navigation spike 0.1.0, game 2.51. Before: in the launcher switch on **Drone navigation spike (3D voxels)**; load a save; stand V in an open street with buildings round and room above; keep V's weapon holstered until step 5.
+
+| Step | Do | Should see |
+|---|---|---|
+| 1 | Press **Build the grid here** (24 m, 2 m, 16 m) | The status counts up to 100 %. The log gives the rays, seconds and the reachable cells: note the time, and whether the frame rate dipped |
+| 2 | Press **Spawn the drone** (Arasaka Wyvern, hostile on) | A drone appears about 8 m ahead and 5 m up, with a pink **Drone** pin. The log says hostile (set) |
+| 3 | **Move by: Transform**, press **Start** | The drone flies to spots round V along cyan pins, round buildings rather than through them. **Look:** does it glide smoothly, or jump back and forth? Note the log's "off by" numbers |
+| 4 | Press **Stop**, set **Move by: The AI's teleport**, **Start** | **Look:** does it move smoothly, in steps, or not at all? Note "off by" |
+| 5 | Press **Stop**, set **Move by: The AI's move command to each waypoint**, **Start** | The log gives the command's state and the distance to each waypoint. **Look:** does the drone fly to the waypoints through the air, or stay, or go its own way? |
+| 6 | With one of the ways that moved it, draw a weapon and shoot the drone | The log shows "drone hit", then **evade** below 35 %: it climbs away out of sight, then comes back. **Look:** does it fire at V in combat? |
+| 7 | Press **Stop**, set **Pilot: The game's own AI**, **Start**, then let it fight | Nothing is moved; the log says what the drone does on its own (height, combat state): the comparison |
+| 8 | Press **Remove the drone**, then switch the app off | The drone and the pins are gone |

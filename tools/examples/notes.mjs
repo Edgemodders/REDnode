@@ -625,6 +625,19 @@ export const NOTES = {
     tryThis: ['Press Write and swap, Spawn Angie, Play, then Say the line and watch her mouth.', 'Press Say it, jump at 0.5 s, then Walk 4 m, say it on the way.'],
     preview: 'The preview\'s game has no player, workspots or voices, so the buttons log a failure here: the app is meant for the game.',
   },
+  'drone-nav-spike': {
+    group: 'tests',
+    summary: 'Fly an enemy drone through 3D space the game\'s own navigation does not cover: a voxel grid of free space built from ray casts, A* paths through it, and a simple behaviour script for patrol, combat and evasion.',
+    teaches: ['world.ray', 'world.spawn', 'world.move', 'world.pin', 'AITeleportCommand', 'AIMoveToCommand', 'AIShootCommand', 'game.on'],
+    how: [
+      '**Build the grid here** casts a ray along every edge between neighbouring cell centres round V, both ways, over the Static and Terrain collision. A cell with no blocked edge is safe; the safe cells reachable from the air above V are the graph.',
+      'Paths are A* over that graph with six neighbours, then straightened wherever the grid sees a clear line, and each straight leg checked again with a real ray.',
+      'The behaviour script decides twice a second: patrol to random cells near home, combat at a spot 8 to 14 m from V with a clear line to V (a new spot every 4 s, a shot order while it sees V), evade upward out of sight when its health is low.',
+      'It moves the drone ten times a second by one of three ways, and logs how far the drone really is from where it was sent: the main question, since the game\'s AI puts a person back after a plain transform.',
+    ],
+    tryThis: ['Stand in an open street, press Build the grid here, Spawn the drone, then Start with Move by set to Transform.', 'Stop, set Move by to the AI\'s teleport, Start again, and compare the log\'s "off by" numbers.'],
+    preview: 'The preview\'s game has no collision or drones, so the buttons log a failure here: the app is meant for the game. Needs REDnode 0.88.0.',
+  },
   'surface-spike': {
     group: 'tests',
     summary: 'Draw one of a mod\'s windows as a picture on a rectangle that follows something in the world, such as the phone in V\'s hand (spike R67-1 of #67, for EDGEmobile\'s EDGEphone).',

@@ -1,0 +1,14 @@
+{
+  "id": "drone-nav-spike",
+  "name": "Drone navigation spike (3D voxels)",
+  "version": "0.1.0",
+  "author": "Edgemodders",
+  "description": "A test of 3D navigation the game's AI does not have: builds a voxel grid of free space around V from ray casts, spawns an enemy drone, and flies it with a simple behaviour script (patrol, combat around V with line of sight, evade when hurt) along A* paths through the grid. Compares three ways to move it (Codeware's transform, the AI's teleport command, the AI's move command toward each waypoint) and logs how far the drone ends up from where it was sent. Through api and world only.",
+  "main": "mod.mjs",
+  "open": false,
+  "permissions": [],
+  "requires": {
+    "rednode": ">=0.88.0",
+    "codeware": ">=1.14"
+  }
+}
