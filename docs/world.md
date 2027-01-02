@@ -4270,3 +4270,20 @@ REDnode 0.108.0, Drone navigation spike 0.2.0, game 2.51. Before: switch on **Dr
 | 7 | Shoot it | "drone hit" in the log, then **escape**: **Look:** does it swerve up and away along a curve, hover watching V, then come back from another side? |
 | 8 | **Pilot: The game's own AI**, **Start**, and let it fight | Nothing moved by the script: the comparison |
 | 9 | Load a save, then switch the app off | The drone, the line and the box are gone |
+
+### Drone navigation spike 0.2.0: results (2027-01-02, dev PC, REDnode 0.108.0)
+
+**Partly run** (the owner's notes on the Current Tests page, and `rednode-mods.log`). The first start crashed in RenoDX's DLSS 5 add-on (`renodx_dlss5+0x32391d`, as the quit before it on 0.107.7), not REDnode.
+
+| Step | Result |
+|---|---|
+| 1, 2 | Passed: the green box drew and went with its switch. The plugin drew 42 to 80 parts a frame (box and path). The owner saw it "follow V"; unconfirmed (from inside a 50 m box the edges barely move), to look at again |
+| 3 Transform | **Fails on a drone:** it hovered in place. The read-back followed the script at first, then sat 8 to 28 m from where it was sent |
+| 4 Transform, its AI off | Does not move either (`AIHumanComponent.Toggle(false)` frees nothing) |
+| 5 Teleport; move command | The AI's teleport holds (0.1 to 0.7 m off) but is jumpy at 5 a second. **The AI's move command (`AIMoveToCommand`, `ignoreNavigation`) flies it smoothly in 3D**: it climbed from 1 m to 16 m above V along the path |
+| 6 Attack | Failed as designed: it stayed 12 to 27 m away (the owner). The game's combat AI **interrupts** the move command ("Interrupted" in the log), and 0.2.0 sent it again only every 3 s |
+| 7 Escape | Passed: toughness held (about 25 hits, 100 % to 54 %), and it escaped and came back each time |
+
+Found on the way: with any pin shown, each `pins.camera` sent the atlas page the labels without the line colours, so the next layout dropped every line. Fixed (76ef33e) in the host.
+
+**Spike 0.3.0** (9b9f67b, deployed 09:34 with the host fix as rednode-37): the move command by default, its state read twice a second and sent again at once when interrupted or ended (every second in a fight); the AI's teleport at 20 a second as an option; the owner's wish for a dramatic fight: dives to V's head height (the low cells, at most 3 m above V's feet) 5 to 9 m in front of V to shoot, climbs to the highest cells (up to about 30 m) 12 to 24 m away when hit, the grid 32 m high by default. Stand-in check `drone/check2.mjs` now 18 (attacks at 1.8 m, escapes at 31.9 m).
