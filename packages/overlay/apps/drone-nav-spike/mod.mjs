@@ -37,7 +37,7 @@
 
 import { api, game, ui, world } from 'rednode';
 
-const VERSION = '0.5.1';
+const VERSION = '0.6.0';
 const DRONES = [
   ['Character.arasaka_drone_wyvern_easy', 'Arasaka Wyvern (small attack drone)'],
   ['Character.hil_militech_drone_griffin_easy', 'Militech Griffin'],
@@ -58,6 +58,10 @@ let height = 32; // metres above V's feet: a fight spans 2 m (V's head) to 30 m 
 let withDynamic = false;
 let record = DRONES[0][0];
 let hostile = true;
+// Who fights: 'game' makes the drone hostile in the game's eyes, and its combat AI competes with the
+// script's move commands (0.5.1: they sat Enqueued); 'script' keeps it neutral to the game, so its
+// combat AI never starts, and the script does the fighting moves (and tries its shot orders).
+let fightBy = 'game';
 let toughness = 5;
 let pilot = 'brain'; // brain | game
 let route = 'steer'; // steer | teleport | teleport20 | transform | transform-noai (0.2.0's run: only steer and teleport move a drone)
@@ -586,7 +590,8 @@ const spawnDrone = () =>
     drone = { id };
     const e = await droneEntity(true).catch(() => null);
     let attitude = 'left as the game has it';
-    if (e && hostile) attitude = (await quiet(setAttitude(e, 'AIA_Hostile').then(() => true))) ? 'hostile (set)' : 'hostile (refused)';
+    if (e && hostile && fightBy === 'game') attitude = (await quiet(setAttitude(e, 'AIA_Hostile').then(() => true))) ? 'hostile (set)' : 'hostile (refused)';
+    else if (e && hostile) attitude = (await quiet(setAttitude(e, 'AIA_Neutral').then(() => true))) ? 'neutral to the game, the script fights' : 'neutral (refused)';
     const tough = e ? await toughen(e).catch((err) => `toughness failed: ${err.message}`) : '';
     if (dronePin !== null) await world.unpin(dronePin).catch(() => false);
     dronePin = await world.pin({ at: id, title: 'Drone', style: { color: '#ff4fd8' } }).catch(() => null);
@@ -1053,7 +1058,11 @@ async function steer(b, e, now) {
   // A command that ended short still moves the target on.
   if (b.lastStateText === 'Success' && b.steerTo >= 0 && b.steerTo < last) near = Math.max(near, b.steerTo);
   b.nearIdx = near;
-  const target = Math.min(last, near + ahead);
+  // Keep the aim point until the drone is within 6 m of it, it passed it, or the game said it
+  // arrived; then jump it 10 m on. 0.5.1 moved it with the drone every tick: about 5 commands a
+  // second, each cancelling the move before, and the drone weaved (the owner: "zig-zaggy").
+  let target = b.steerTo;
+  if (target < 0 || target > last || near >= target || b.lastStateText === 'Success' || dist(d, b.path[target]) < 6) target = Math.min(last, near + ahead);
   // At the end: within 3.5 m, or the last command reported Success (it stops short: 2.4 m in 0.4.0's run).
   const arrived = target === last && (dist(d, b.path[last]) < 3.5 || (b.steerTo === last && b.lastStateText === 'Success'));
   b.at = arrived ? pathLength(b.path) : pathLength(b.path.slice(0, near + 1));
@@ -1080,7 +1089,9 @@ async function steer(b, e, now) {
     ended = /Interrupted|Failure|Cancelled|Success/.test(s);
     if (/Interrupted/.test(s)) b.interrupts = (b.interrupts ?? 0) + 1;
   }
-  if (target === b.steerTo && !ended && now - b.lastSteer < (fighting ? 1000 : 3000)) return;
+  // The same aim point is sent again only when its command ended or was interrupted, or in a
+  // fight after 1.5 s (the combat AI may have dropped it without saying).
+  if (target === b.steerTo && !ended && (!fighting || now - b.lastSteer < 1500)) return;
   b.steerTo = target;
   b.lastSteer = now;
   const wp = b.path[target];
@@ -1091,7 +1102,8 @@ async function steer(b, e, now) {
     api.$new('AIMoveToCommand', {
       movementTarget: { worldPosition: { x: fx(wp.x), y: fx(wp.y), z: fx(wp.z) } },
       movementType: 'Sprint', // its pace set by setPace
-      ignoreInCombat: true,
+      // not ignoreInCombat: 0.5.0 set it and every command sat Enqueued in a fight (it likely means the
+      // command is ignored in combat)
       removeAfterCombat: false,
       ignoreNavigation: true,
       useStart: false,
@@ -1236,6 +1248,7 @@ ui.window({
       ui.select('Toughness', opt([[1, 'Normal'], [5, 'Health x5'], [20, 'Health x20']]), { value: String(toughness), onChange: (v) => (toughness = Number(v)) }),
     ),
     ui.toggle('Make it hostile to V', (on) => (hostile = on), { checked: true }),
+    ui.select('Who fights', opt([['game', "The game's combat AI (hostile to the game)"], ['script', 'The script only (neutral to the game)']]), { value: fightBy, onChange: (v) => (fightBy = v) }),
     ui.row(ui.button('Spawn the drone', spawnDrone), ui.button('Remove the drone', removeDrone, { variant: 'ghost' })),
     ui.heading('3. Who flies it'),
     ui.row(
