@@ -1221,6 +1221,29 @@ std::string Call(const Value& aParams, std::string& aError)
     return Invoke(fn, self, *args, aError);
 }
 
+// #85: a static script function called from Node ran with no context, and one that calls a native
+// static (TweakDBInterface.GetNewPerkRecord) read through it and ended the game (EDGEweb's dump,
+// game 2.51). Called from scripts, a static runs in its caller's context; from Node it gets this
+// object of REDnode's own, a plain script object kept for the game's run (never freed, as the other
+// tables are not, so nothing is released at quit). Null when neither class is there.
+IScriptable* StaticContext()
+{
+    static Handle<IScriptable>* s_context = nullptr;
+    if (s_context && *s_context)
+        return s_context->GetPtr();
+    for (const char* name : {"REDnodeFactListener", "inkMenuScenario"})
+    {
+        auto* cls = CRTTISystem::Get()->GetClass(name);
+        auto* raw = cls ? static_cast<IScriptable*>(cls->CreateInstance(true)) : nullptr;
+        if (raw)
+        {
+            s_context = new Handle<IScriptable>(raw);
+            return raw;
+        }
+    }
+    return nullptr;
+}
+
 // Converts the arguments and runs the function on the game thread. The arguments stay
 // in aSlots (for out parameters) and the answer in aRet. rtti.call and REDnode's own
 // native callers (the ink driver, through CallNative) share it.
@@ -1298,7 +1321,9 @@ bool Run(CBaseFunction* fn, Handle<IScriptable>& self, const Value& aArgs, std::
         ret = std::make_unique<Slot>(fn->returnType->type);
 
     unsigned long code = 0;
-    if (!SafeExecute(self ? self.GetPtr() : nullptr, fn, ret ? ret->mem : nullptr, &stack, &code))
+    // A static script function (not a native one) runs in a context of REDnode's own (#85).
+    void* instance = self ? self.GetPtr() : (fn->flags.isStatic && !fn->flags.isNative ? StaticContext() : nullptr);
+    if (!SafeExecute(instance, fn, ret ? ret->mem : nullptr, &stack, &code))
     {
         if (code)
         {

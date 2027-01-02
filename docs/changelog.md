@@ -33,6 +33,7 @@ How to keep it:
 
 ### Fixed
 
+- A static script function called from Node (`api`, `api_call`) runs in a context of REDnode's own, not none: one that called a native static, such as reading a TweakDB record, could end the game (#85).
 - `world.stopWorkspot("player")` gives V back in well under a second: the fast exit, which does not end a written workspot's looping clip, is tried for 300 ms before the game's own stop, not 2 s; `{ now: true }` stops at once (#84).
 - An archive swap refreshes only what V wears that uses a swapped file: a swap of something else (a scene's workspots) no longer resets every worn item, which made items a mod adds (EDGEfab's watch, ring and pouch through Equipment-EX) vanish from V's body until a load.
 - A test session no longer goes silent when the assistant renews its sign-in (Claude Code's access token lives 24 h): the session, a held menu cursor point and a running play move to the new token, and the renewal ends the old token at once. Another assistant on the same sign-in registration keeps its own.
