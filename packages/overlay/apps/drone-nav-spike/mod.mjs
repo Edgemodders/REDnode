@@ -37,7 +37,7 @@
 
 import { api, game, ui, world } from 'rednode';
 
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const DRONES = [
   ['Character.arasaka_drone_wyvern_easy', 'Arasaka Wyvern (small attack drone)'],
   ['Character.hil_militech_drone_griffin_easy', 'Militech Griffin'],
@@ -61,8 +61,10 @@ let hostile = true;
 let toughness = 5;
 let pilot = 'brain'; // brain | game
 let route = 'steer'; // steer | teleport | teleport20 | transform | transform-noai (0.2.0's run: only steer and teleport move a drone)
-let roamSpeed = 4;
-let combatSpeed = 7;
+let roamSpeed = 6;
+let fightTimes = 3.5; // the owner, 2027-01-02: in a fight 3 to 4 times the roaming speed
+let combatSpeed = roamSpeed * fightTimes;
+const setSpeeds = () => (combatSpeed = roamSpeed * fightTimes);
 let holdOwn = false;
 let brainShots = true;
 let showPath = true;
@@ -427,6 +429,42 @@ function densify(points) {
   }
   return out;
 }
+// A leg longer than 6 m gets a bow: a middle point pushed sideways (and a little up or down) by up
+// to a quarter of its length, so even a straight run flies as an arc (the owner saw only straight
+// lines in 0.2.0). Each bow's two halves must stay in reachable cells and pass a ray; else the leg
+// stays straight.
+async function bowLegs(points) {
+  const out = [points[0]];
+  for (let s = 1; s < points.length; s++) {
+    const a = points[s - 1];
+    const c = points[s];
+    const len = dist(a, c);
+    if (len > 6) {
+      const flatLen = Math.hypot(c.x - a.x, c.y - a.y);
+      const nx = flatLen > 0.5 ? -(c.y - a.y) / flatLen : 1;
+      const ny = flatLen > 0.5 ? (c.x - a.x) / flatLen : 0;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      let placed = null;
+      for (const share of [0.25, 0.16, 0.09]) {
+        const amt = Math.min(8, len * share);
+        for (const sgn of [side, -side]) {
+          const mid = lerp(a, c, 0.5);
+          const q = { x: mid.x + nx * amt * sgn, y: mid.y + ny * amt * sgn, z: mid.z + amt * rand(-0.3, 0.4) };
+          if (!gridSees(a, q) || !gridSees(q, c)) continue;
+          if (await quiet(world.ray(a, q, { groups: grid.groups }))) continue;
+          if (await quiet(world.ray(q, c, { groups: grid.groups }))) continue;
+          placed = q;
+          break;
+        }
+        if (placed) break;
+      }
+      if (placed) out.push(placed);
+    }
+    out.push(c);
+  }
+  return out;
+}
+
 async function planPath(fromPoint, toPoint) {
   if (!grid) throw new Error('Build the grid first');
   const t0 = performance.now();
@@ -462,7 +500,8 @@ async function planPath(fromPoint, toPoint) {
       for (let j = anchors[s - 1] + 1; j <= anchors[s]; j++) corners.push(raw[j]);
     }
   }
-  const path = smoothCurve(corners);
+  const bowed = await bowLegs(corners);
+  const path = smoothCurve(bowed);
   const length = pathLength(path);
   return {
     path,
@@ -661,28 +700,39 @@ async function pickGoal(b, d, v) {
     return c.length ? centreOf(c[0]) : null;
   }
   if (b.state === 'attack') {
-    // Low, in front of V, on the side the strafe goes to; a clear line to V if one is.
+    // Constant maneuvers (the owner, 2027-01-02): dive, strafe, pop up and jink in turn, each to a
+    // place with a clear line to V if one is; with V out of sight, reposition for a clear shot first.
     const f = await vForward();
     const fyaw = Math.atan2(f.y, f.x);
-    b.side = -b.side;
-    // The strafe's side first; a side a wall takes up gives way to the other, then a wider cone.
-    for (const [side, cone] of [[b.side, 50], [-b.side, 50], [0, 90]]) {
-      const cands = sampleCells(30, (q) => {
-        const r = flat(q, v);
-        if (r < 5 || r > 9 || q.z > v.z + 3) return false; // down to V's head height
-        const rel = wrap((Math.atan2(q.y - v.y, q.x - v.x) - fyaw) / DEG);
-        return Math.abs(rel) < cone && (!side || Math.sign(rel || 1) === side);
-      }, grid.low.length ? grid.low : null)
-        .map((n) => centreOf(n))
-        .map((q) => ({ q, score: Math.abs(flat(q, v) - 6.5) + 0.2 * dist(q, d) + (dist(q, d) < 2.5 ? 4 : 0) }))
-        .sort((x, y) => x.score - y.score)
-        .slice(0, 5);
-      for (const c of cands) if (await seesV(c.q, v)) return c.q;
-      if (cands.length) return cands[0].q;
-    }
-    // No low cell in front: any cell 5 to 10 m from V, as low as it comes.
-    const any = sampleCells(20, (q) => flat(q, v) > 5 && flat(q, v) < 10).map((n) => centreOf(n)).sort((x, y) => x.z - y.z);
-    return any[0] ?? null;
+    const relOf = (q) => wrap((Math.atan2(q.y - v.y, q.x - v.x) - fyaw) / DEG);
+    const MOVES = ['dive', 'strafe', 'pop', 'jink'];
+    b.move = b.los ? MOVES[(b.moveIdx = ((b.moveIdx ?? -1) + 1) % MOVES.length)] : 'reposition';
+    if (b.move === 'strafe') b.side = -b.side;
+    const rules = {
+      dive: (q) => { const r = flat(q, v); return r >= 4 && r <= 8 && q.z <= v.z + 3 && Math.abs(relOf(q)) < 50; },
+      strafe: (q) => { const r = flat(q, v); const rel = relOf(q); return r >= 5 && r <= 10 && Math.abs(q.z - d.z) <= 3 && Math.abs(rel) < 70 && Math.sign(rel || 1) === b.side; },
+      pop: (q) => { const r = flat(q, v); return r >= 7 && r <= 14 && q.z >= v.z + 6 && q.z <= v.z + 12 && Math.abs(relOf(q)) < 80; },
+      jink: (q) => { const h = dist(q, d); return h >= 3 && h <= 7 && Math.abs(flat(q, v) - flat(d, v)) < 4; },
+      reposition: (q) => { const r = flat(q, v); return r >= 5 && r <= 14 && q.z <= v.z + 12; },
+    };
+    const score = {
+      dive: (q) => Math.abs(flat(q, v) - 6),
+      strafe: (q) => Math.abs(flat(q, v) - 7) + 0.1 * dist(q, d),
+      pop: (q) => Math.abs(q.z - v.z - 9),
+      jink: () => Math.random(),
+      reposition: (q) => dist(q, d),
+    };
+    const list = b.move === 'dive' && grid.low.length ? grid.low : null;
+    const cands = sampleCells(40, rules[b.move], list)
+      .map((n) => centreOf(n))
+      .sort((x, y) => score[b.move](x) - score[b.move](y))
+      .slice(0, 6);
+    for (const q of cands) if (await seesV(q, v)) return q;
+    if (cands.length && b.move !== 'reposition') return cands[0];
+    // Nothing for that move: any cell 5 to 10 m from V with a clear line, as low as it comes.
+    const any = sampleCells(25, (q) => flat(q, v) > 5 && flat(q, v) < 10).map((n) => centreOf(n)).sort((x, y) => x.z - y.z);
+    for (const q of any.slice(0, 6)) if (await seesV(q, v)) return q;
+    return any[0] ?? cands[0] ?? null;
   }
   // escape: up and away, swerving to one side, out of sight if it can be
   const away = Math.atan2(d.y - v.y, d.x - v.x) + rand(35, 75) * DEG * (Math.random() < 0.5 ? -1 : 1);
@@ -716,7 +766,7 @@ async function replan(b, d, v, why) {
   b.path = r.path;
   b.at = 0;
   b.steerTo = -1;
-  say(`  brain (${b.state}): ${why}, to ${fmt(goal)}: ${r.note}`);
+  say(`  brain (${b.state}${b.state === 'attack' && b.move ? `, ${b.move}` : ''}): ${why}, to ${fmt(goal)}: ${r.note}`);
   drawPath(r.path).catch(() => {});
 }
 
@@ -788,8 +838,8 @@ async function decide() {
       await replan(b, d, v, 'on to the next place');
     } else if (!b.path && !b.holdUntil) {
       await replan(b, d, v, 'a new goal');
-    } else if (b.state === 'attack' && (ended || now - b.lastReplan > rand(2000, 3000))) {
-      await replan(b, d, v, 'strafing');
+    } else if (b.state === 'attack' && (ended || now - b.lastReplan > rand(1200, 2000))) {
+      await replan(b, d, v, 'maneuver');
     }
     // Shots while it sees V.
     if (brainShots && route !== 'transform-noai' && (b.state === 'attack' || b.state === 'hover') && b.los && now - b.lastShot > 2000) {
@@ -926,17 +976,31 @@ async function place(b, e, point, wantYaw, accel, dt, keepIntended = false) {
   if (!keepIntended || !b.intended) b.intended = { x: point.x, y: point.y, z: point.z };
 }
 
-// The steer route: the AI's move command to the path's next waypoint, the next once within 2.5 m.
+// The drone's own pace for the move command. The game's drone settings (BaseMovementParams.DroneWalk
+// and DroneSprint) cap Walk at 2 m/s and Sprint at 11 m/s, with slow acceleration for Walk: 0.2.0's
+// roaming crawled. Set through AIHumanComponent.SetMovementParams for Sprint, which every move uses.
+async function setPace(b, ai, speed) {
+  if (b.paceSet === speed) return;
+  b.paceSet = speed;
+  const accel = Math.max(12, speed * 1.5);
+  await quiet(ai.SetMovementParams({ type: 'Sprint', maxSpeed: speed, acceleration: accel, deceleration: accel, rotationSpeed: 99999 }));
+  const back = await quiet(ai.GetMovementParams('Sprint'));
+  say(`  pace: ${speed} m/s asked; the drone's Sprint now reads ${back && typeof back.maxSpeed === 'number' ? `${back.maxSpeed.toFixed(1)} m/s` : 'nothing'}`);
+}
+
+// The steer route: the AI's move command to a point about 10 m ahead on the path, moved on once
+// the drone is within 5 m of it, so it never brakes for a waypoint on the way.
 async function steer(b, e, now) {
   if (!b.path) return;
   const d = b.pos;
   const last = b.path.length - 1;
-  // The curve is dense (every 0.5 m): aim about 6 m ahead along it.
-  let target = b.steerTo < 1 ? Math.min(last, 12) : b.steerTo;
-  while (target < last && dist(d, b.path[target]) < 2.5) target = Math.min(last, target + 12);
+  const ahead = 20; // the curve has a point every 0.5 m
+  let target = b.steerTo < 1 ? Math.min(last, ahead) : b.steerTo;
+  while (target < last && dist(d, b.path[target]) < 5) target = Math.min(last, target + ahead / 2);
   b.at = target === last && dist(d, b.path[last]) < 2 ? pathLength(b.path) : pathLength(b.path.slice(0, target + 1)) - 0.5;
   const ai = droneRef.ai;
   if (!ai) return void (b.failed += 1);
+  await setPace(b, ai, b.state === 'roam' ? roamSpeed : b.state === 'escape' ? Math.round(combatSpeed * 1.2) : Math.round(combatSpeed));
   // In a fight the game's own combat AI interrupts the command (0.2.0's run): read its state twice a
   // second and send it again at once when it was interrupted or ended, not only every 3 s.
   const fighting = b.state !== 'roam';
@@ -957,12 +1021,12 @@ async function steer(b, e, now) {
   const cmd = await quiet(
     api.$new('AIMoveToCommand', {
       movementTarget: { worldPosition: { x: fx(wp.x), y: fx(wp.y), z: fx(wp.z) } },
-      movementType: b.state === 'roam' ? 'Walk' : 'Sprint',
+      movementType: 'Sprint', // its pace set by setPace
       ignoreNavigation: true,
       useStart: false,
       useStop: false,
-      desiredDistanceFromTarget: 1,
-      finishWhenDestinationReached: true,
+      desiredDistanceFromTarget: target === last ? 1 : 3,
+      finishWhenDestinationReached: target === last,
     }),
   );
   if (cmd) {
@@ -1117,8 +1181,8 @@ ui.window({
       ),
     ),
     ui.row(
-      ui.select('Roaming speed', opt([[3, '3 m/s'], [4, '4 m/s'], [6, '6 m/s']]), { value: String(roamSpeed), onChange: (v) => (roamSpeed = Number(v)) }),
-      ui.select('Fighting speed', opt([[5, '5 m/s'], [7, '7 m/s'], [10, '10 m/s']]), { value: String(combatSpeed), onChange: (v) => (combatSpeed = Number(v)) }),
+      ui.select('Roaming speed', opt([[4, '4 m/s'], [6, '6 m/s'], [8, '8 m/s'], [12, '12 m/s']]), { value: String(roamSpeed), onChange: (v) => ((roamSpeed = Number(v)), setSpeeds()) }),
+      ui.select('In a fight', opt([[2, '2x roaming'], [3, '3x roaming'], [3.5, '3.5x roaming'], [4, '4x roaming']]), { value: String(fightTimes), onChange: (v) => ((fightTimes = Number(v)), setSpeeds()) }),
     ),
     ui.toggle('Hold its own AI still (hold command; transform and teleport)', (on) => (holdOwn = on)),
     ui.toggle('The script orders shots while it sees V (AIShootCommand)', (on) => (brainShots = on), { checked: true }),
