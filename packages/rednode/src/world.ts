@@ -656,6 +656,20 @@ export interface SetWeatherResult {
 }
 
 /** One of this package's spawns, as {@link world.spawned} lists them. */
+/** One segment of {@link world.drawLines}: from one point in the world to another. */
+export interface LineSegment {
+  from: WorldPoint;
+  to: WorldPoint;
+}
+
+/** How {@link world.drawLines} and {@link world.drawBox} draw. */
+export interface LineOptions {
+  /** `#rrggbb`. The HUD's cyan by default. */
+  color?: string;
+  /** In screen pixels at 1080p, 1 to 16. Default 2. */
+  width?: number;
+}
+
 /**
  * How a pin looks (#43). Every field is optional; a pin starts from the HUD style, then from
  * the style {@link world.pinStyle} set for all of this package's pins, then its own.
@@ -1515,6 +1529,52 @@ export const world = {
   /** Removes every pin of this package. Answers how many there were. */
   async clearPins(): Promise<number> {
     return (await transport().call("pins.clear", {})) as number;
+  },
+
+  /**
+   * Draws lines in the world, over the game like the pins (they change nothing in the game): each
+   * segment from one point to another, in a colour and a width in screen pixels, drawn by the plugin
+   * every frame so they never lag the camera. Seen through walls; hidden with the pins in menus,
+   * photo mode and the overlay's hidden mode. At most 4096 segments at once over every package.
+   * Answers the set's id for {@link world.clearLines}; they go when the package stops. Since REDnode 0.108.0.
+   *
+   * @example
+   * ```ts
+   * const p = await game.player.position();
+   * const id = await world.drawLines([{ from: p, to: { ...p, z: p.z + 10 } }], { color: "#39ff14", width: 3 });
+   * ```
+   */
+  async drawLines(segments: LineSegment[], options: LineOptions = {}): Promise<number> {
+    if (!Array.isArray(segments) || !segments.length) throw new Error("world.drawLines needs at least one segment: { from, to }");
+    const seg: number[] = [];
+    for (const s of segments) seg.push(s.from.x, s.from.y, s.from.z, s.to.x, s.to.y, s.to.z);
+    return (await transport().call("pins.lines", { seg, ...options })) as number;
+  },
+
+  /**
+   * Draws the outline of a box lined up with the world's axes: its twelve edges, between `min` and
+   * `max` (the opposite corners), as {@link world.drawLines} draws lines. Answers the set's id.
+   * Since REDnode 0.108.0.
+   *
+   * @example
+   * ```ts
+   * const p = await game.player.position();
+   * await world.drawBox({ x: p.x - 10, y: p.y - 10, z: p.z }, { x: p.x + 10, y: p.y + 10, z: p.z + 8 }, { color: "#39ff14" });
+   * ```
+   */
+  async drawBox(min: WorldPoint, max: WorldPoint, options: LineOptions = {}): Promise<number> {
+    const c = (x: number, y: number, z: number): WorldPoint => ({ x: x ? max.x : min.x, y: y ? max.y : min.y, z: z ? max.z : min.z });
+    const edges: LineSegment[] = [];
+    // Corners 0 to 3 round the floor: bit 0 is x, bit 1 is y.
+    for (const [a, b] of [[0, 1], [0, 2], [1, 3], [2, 3]])
+      for (const z of [0, 1]) edges.push({ from: c(a & 1, a >> 1, z), to: c(b & 1, b >> 1, z) });
+    for (const k of [0, 1, 2, 3]) edges.push({ from: c(k & 1, k >> 1, 0), to: c(k & 1, k >> 1, 1) });
+    return world.drawLines(edges, options);
+  },
+
+  /** Removes one of this package's line sets (its id), or all of them. Answers how many went. Since REDnode 0.108.0. */
+  async clearLines(id?: number): Promise<number> {
+    return (await transport().call("pins.clearLines", id === undefined ? {} : { id })) as number;
   },
 
   /**

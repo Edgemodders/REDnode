@@ -168,6 +168,27 @@ int main()
         Check(ok, "a turned, moved camera: a point 37 m along the line is drawn back where it was picked");
     }
 
+    // World lines: a segment's part in front of the camera, on a 1000 x 1000 screen (90 degrees, square).
+    {
+        const Camera c = Straight();
+        float x0, y0, x1, y1;
+        const float a[3] = {-10, 10, 0}, b[3] = {10, 10, 0};
+        const bool on = SegmentOnScreen(c, a, b, FovMode::Vertical, 1000, 1000, x0, y0, x1, y1);
+        Check(on && Near(x0, 0, 0.5f) && Near(x1, 1000, 0.5f) && Near(y0, 500, 0.5f) && Near(y1, 500, 0.5f),
+              "a level segment 10 m ahead, 10 m to each side, runs edge to edge through the middle");
+        const float c0[3] = {0, -5, 0}, c1[3] = {0, -1, 0};
+        Check(!SegmentOnScreen(c, c0, c1, FovMode::Vertical, 1000, 1000, x0, y0, x1, y1), "a segment wholly behind the camera is not drawn");
+        const float d0[3] = {0, -10, 1}, d1[3] = {0, 10, 1};
+        const bool cut = SegmentOnScreen(c, d0, d1, FovMode::Vertical, 1000, 1000, x0, y0, x1, y1);
+        // From behind to 10 m ahead, 1 m up: cut at 0.1 m ahead (1 m up there is far above the top)
+        // and ending at 10 m ahead, 1 m up (y 450).
+        Check(cut && y0 < -1000 && Near(y1, 450, 0.5f) && Near(x0, 500, 0.5f) && Near(x1, 500, 0.5f),
+              "a segment from behind the camera is cut where it comes in front");
+        const float e0[3] = {0, 1000, 1e6f}, e1[3] = {0, 10, 0};
+        SegmentOnScreen(c, e0, e1, FovMode::Vertical, 1000, 1000, x0, y0, x1, y1);
+        Check(y0 >= -1e5f && y0 <= 1e5f, "a point far off the screen is held to 1e5 pixels");
+    }
+
     std::printf(g_failed ? "%d failed\n" : "all passed\n", g_failed);
     return g_failed ? 1 : 0;
 }

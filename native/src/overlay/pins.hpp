@@ -124,6 +124,46 @@ inline void ToScreen(const Projected& p, float aW, float aH, float aMargin, floa
         aSide = vy < 0 ? 3 : 4;
 }
 
+// ---- World lines (world.drawLines): a segment between two world points on the screen ----
+// The part of the segment in front of the camera (aNear metres or more along its forward axis),
+// as two points of a screen of aW x aH pixels. False when none of it is in front. Points far off
+// the screen are kept, held to +-1e5 pixels: the quad drawn from them is clipped by the GPU.
+inline bool SegmentOnScreen(const Camera& c, const float a[3], const float b[3], FovMode aMode, float aW, float aH,
+                            float& x0, float& y0, float& x1, float& y1, float aNear = 0.1f)
+{
+    float ax, ay, az, bx, by, bz;
+    ToCamera(c, a[0] - c.px, a[1] - c.py, a[2] - c.pz, ax, ay, az);
+    ToCamera(c, b[0] - c.px, b[1] - c.py, b[2] - c.pz, bx, by, bz);
+    if (ay < aNear && by < aNear)
+        return false;
+    if (ay < aNear)
+    {
+        const float t = (aNear - ay) / (by - ay);
+        ax += (bx - ax) * t;
+        az += (bz - az) * t;
+        ay = aNear;
+    }
+    else if (by < aNear)
+    {
+        const float t = (aNear - by) / (ay - by);
+        bx += (ax - bx) * t;
+        bz += (az - bz) * t;
+        by = aNear;
+    }
+    const float aspect = c.aspect > 0.1f ? c.aspect : 16.0f / 9.0f;
+    const float half = c.fovDeg * 0.5f * 3.14159265f / 180.0f;
+    float tanV = std::tan(half);
+    if (aMode == FovMode::Horizontal)
+        tanV /= aspect;
+    const float tanH = tanV * aspect;
+    auto held = [](float v) { return std::clamp(v, -1e5f, 1e5f); };
+    x0 = held(((ax / ay) / tanH * 0.5f + 0.5f) * aW);
+    y0 = held((0.5f - (az / ay) / tanV * 0.5f) * aH);
+    x1 = held(((bx / by) / tanH * 0.5f + 0.5f) * aW);
+    y1 = held((0.5f - (bz / by) / tanV * 0.5f) * aH);
+    return true;
+}
+
 // ---- Drop where I click: the line from the camera through a point on the screen ----
 
 // A direction in the camera's own axes turned into the world's: v rotated by the quaternion.

@@ -1381,6 +1381,15 @@ void RenderFrame(IDXGISwapChain* aSwapChain)
             c.kind = 0;
             for (const auto& d : g_pinDraws)
             {
+                // World lines: four corners of their own, a screen-space quad (w 1 at each corner).
+                c.quad = d.quad ? 1.0f : 0.0f;
+                if (d.quad)
+                    for (int n = 0; n < 4; ++n)
+                    {
+                        c.qx[n] = d.qx[n] * scale / g.width * 2 - 1;
+                        c.qy[n] = 1 - d.qy[n] * scale / g.height * 2;
+                        c.qw[n] = 1;
+                    }
                 ToNdc(d.x, d.y, d.w, d.h, scale, c.rect);
                 c.part[0] = d.u0 / tw;
                 c.part[1] = d.v0 / th;
@@ -1393,6 +1402,7 @@ void RenderFrame(IDXGISwapChain* aSwapChain)
             c.part[0] = c.part[1] = 0;
             c.part[2] = c.part[3] = 1;
             c.alpha = 1;
+            c.quad = 0;
         }
     }
 

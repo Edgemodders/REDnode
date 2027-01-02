@@ -607,6 +607,8 @@ const entities = new Map();
 const pins = new Map();
 let nextPin = 1;
 const pinFiles = new Map(); // WP3: world.pinSet's files, by name
+const lineSets = new Map(); // world.drawLines, kept and not drawn
+let lineSeq = 0;
 const PIN_STYLE = Object.freeze({ color: '#19f3ff', font: null, titleSize: 18, textSize: 14, pinHeight: 3, scale: 'fit', minScreenSize: 0.45 });
 function worldEvent(name, e) {
   for (const fn of worldListeners.get(name) ?? []) fn({ name, ...e });
@@ -800,6 +802,28 @@ export const world = {
     const n = pins.size;
     pins.clear();
     return n;
+  },
+  // World lines: kept, not drawn (the preview has no 3D view).
+  async drawLines(segments, options = {}) {
+    if (!Array.isArray(segments) || !segments.length) throw new Error('world.drawLines needs at least one segment: { from, to }');
+    const id = ++lineSeq;
+    lineSets.set(id, { segments, color: options.color ?? PIN_STYLE.color, width: options.width ?? 2 });
+    return id;
+  },
+  async drawBox(min, max, options = {}) {
+    const c = (x, y, z) => ({ x: x ? max.x : min.x, y: y ? max.y : min.y, z: z ? max.z : min.z });
+    const edges = [];
+    for (const [a, b] of [[0, 1], [0, 2], [1, 3], [2, 3]]) for (const z of [0, 1]) edges.push({ from: c(a & 1, a >> 1, z), to: c(b & 1, b >> 1, z) });
+    for (const k of [0, 1, 2, 3]) edges.push({ from: c(k & 1, k >> 1, 0), to: c(k & 1, k >> 1, 1) });
+    return world.drawLines(edges, options);
+  },
+  async clearLines(id) {
+    if (id === undefined) {
+      const n = lineSets.size;
+      lineSets.clear();
+      return n;
+    }
+    return lineSets.delete(Number(id)) ? 1 : 0;
   },
   async entity(id) {
     const hash = typeof id === 'string' ? id : id?.hash;

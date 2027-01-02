@@ -3454,6 +3454,9 @@ async function packageCallNow(id, method, params) {
   if (method === 'pins.list') return pinsHost.list(params?.all ? null : id ?? null);
   if (method === 'pins.clear') return pinsHost.clear(id ?? null, params?.set ? String(params.set) : undefined);
   if (method === 'pins.style') return pinsHost.restyle(id ?? null, params?.id, params?.style);
+  // World lines (world.drawLines, world.drawBox): segments drawn with the pins, a package's own.
+  if (method === 'pins.lines') return pinsHost.drawLines(id ?? null, params);
+  if (method === 'pins.clearLines') return pinsHost.clearLines(id ?? null, params?.id);
   // WP3: V to a pin, and a package's own sets of pins in .pins.json files.
   if (method === 'pins.goTo') return goToPin(params?.id);
   if (method === 'pins.saveSet') return savePinSet(id, params);
@@ -5403,6 +5406,7 @@ const pinsHost = createPins({
 function checkPins() {
   // The player's sets ("set:<file>") belong to no package.
   const owners = new Set(pinsHost.list(null).map((p) => p.owner).filter((o) => o && !o.startsWith('set:') && !o.startsWith('place:')));
+  for (const o of pinsHost.lineOwners()) owners.add(o);
   for (const id of owners) if (!packageRunning(id)) pinsHost.gone(id, 'the package stopped');
 }
 

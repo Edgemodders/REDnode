@@ -20,6 +20,7 @@
 const crypto = require('node:crypto');
 
 const MAX_PINS = 200;
+const MAX_SEGMENTS = 4096; // world lines, over every package (the plugin's MaxLineSegments)
 const COLOR = /^#[0-9a-fA-F]{3,8}$/;
 const FONT = /^[\w\s,'"-]{1,80}$/;
 const SCALES = ['fit', 'world', 'screen'];
@@ -103,11 +104,20 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
   let hideAll = false;
   let clicks = false;
   let soloOnly = null; // the package in solo mode (#75): only its pins show while it lasts
+  // World lines (world.drawLines): segments a package draws, in a colour, drawn by the plugin
+  // with the pins (a solid swatch per colour in the atlas). Not hidden by Hide all: they are a
+  // package's own drawing, gone when it clears them or stops.
+  const lines = new Map(); // id -> { id, owner, seg: [ax, ay, az, bx, by, bz, ...], color, width }
+  let nextLineId = 1;
 
   // The pin Drop where I click moves with the cursor shows under Hide all too, but not in
   // another package's solo mode.
   const visible = () =>
     [...pins.values()].filter((p) => (soloOnly === null || p.owner === soloOnly) && (p.place || (!hideAll && !p.hidden)));
+  const visibleLines = () => [...lines.values()].filter((l) => soloOnly === null || l.owner === soloOnly);
+  const lineColors = () => [...new Set(visibleLines().map((l) => l.color))];
+  const anyShown = () => visible().length + visibleLines().length;
+  const segmentCount = () => [...lines.values()].reduce((n, l) => n + l.seg.length / 6, 0);
 
   const styleFor = (p) => ({ ...BASE, ...(defaults.get(p.owner) ?? {}), ...p.style });
   const distanceOf = (p) => {
@@ -127,7 +137,7 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
   // The page draws the labels; once it has measured them, toPlugin sends the rectangles. Until
   // then the plugin keeps the last list, so a label never shows another pin's place.
   function refresh() {
-    if (!visible().length) {
+    if (!anyShown()) {
       shown = '';
       layout = null;
       sendJson({ cmd: 'pins.set', pins: [] });
@@ -136,19 +146,20 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
     }
     openAtlas();
     const list = labels();
-    const json = JSON.stringify(list);
+    const colors = lineColors();
+    const json = JSON.stringify([list, colors]);
     if (json === shown) {
-      toPlugin(); // a change the labels do not show (a place, a scale): the plugin only
+      toPlugin(); // a change the labels do not show (a place, a scale, a line): the plugin only
       return;
     }
     shown = json;
     const w = atlasWindow();
-    if (w) toPage(w, { event: 'pins', pins: list });
+    if (w) toPage(w, { event: 'pins', pins: list, colors });
   }
 
   function toPlugin() {
     const w = atlasWindow();
-    if (!w || !layout || !visible().length) return;
+    if (!w || !layout || !anyShown()) return;
     const colors = Object.keys(layout.styles);
     const styles = colors.map((c) => layout.styles[c]);
     const out = [];
@@ -169,7 +180,17 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
         min: s.minScreenSize,
       });
     }
-    sendJson({ cmd: 'pins.set', window: w.id, fov: 'vertical', margin: 28, postMin: 36, postMax: 420, clicks, styles, pins: out });
+    // Lines whose colour the page has laid out (a new colour waits for the next layout).
+    const lineOut = [];
+    let room = MAX_SEGMENTS;
+    for (const l of visibleLines()) {
+      const index = colors.indexOf(l.color);
+      if (index < 0 || !layout.styles[l.color]?.swatch || room <= 0) continue;
+      const seg = l.seg.length / 6 > room ? l.seg.slice(0, room * 6) : l.seg;
+      room -= seg.length / 6;
+      lineOut.push({ style: index, width: l.width, seg });
+    }
+    sendJson({ cmd: 'pins.set', window: w.id, fov: 'vertical', margin: 28, postMin: 36, postMax: 420, clicks, styles, pins: out, lines: lineOut });
   }
 
   const entryOf = (p) => ({
@@ -191,8 +212,42 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
   });
 
   return {
-    /** How many pins are drawn now (the labels' page stays open while any are). */
-    count: () => visible().length,
+    /** How many pins and line sets are drawn now (the labels' page stays open while any are). */
+    count: () => anyShown(),
+
+    /**
+     * World lines: a package's segments, `seg` flat as [ax, ay, az, bx, by, bz, ...] in world metres,
+     * in a colour (#rrggbb, the pins' cyan by default) and a width in pixels (1 to 16, default 2).
+     * Answers the set's id, for clearLines.
+     */
+    drawLines(owner, options) {
+      const seg = Array.isArray(options?.seg) ? options.seg.map(Number) : [];
+      if (!seg.length || seg.length % 6 !== 0 || !seg.every(Number.isFinite)) throw new Error('world.drawLines needs segments: each a from and a to point with x, y and z');
+      if (segmentCount() + seg.length / 6 > MAX_SEGMENTS) throw new Error(`world.drawLines: at most ${MAX_SEGMENTS} segments at once, over every package`);
+      const color = options?.color === undefined ? BASE.color : String(options.color);
+      if (!COLOR.test(color)) throw new Error(`world.drawLines: color is #rrggbb, not ${color}`);
+      const width = options?.width === undefined ? 2 : clampNum(Number(options.width) || 2, 1, 16);
+      const l = { id: nextLineId++, owner, seg, color, width };
+      lines.set(l.id, l);
+      refresh();
+      return l.id;
+    },
+
+    /** Removes one of an owner's line sets (id), or all of them (no id). Answers how many went. */
+    clearLines(owner, id) {
+      let n = 0;
+      for (const l of [...lines.values()]) {
+        if (owner && l.owner !== owner) continue;
+        if (id !== undefined && id !== null && l.id !== Number(id)) continue;
+        lines.delete(l.id);
+        n++;
+      }
+      if (n) refresh();
+      return n;
+    },
+
+    /** The owners with lines now, for the clean-up when a package stops. */
+    lineOwners: () => [...new Set([...lines.values()].map((l) => l.owner).filter(Boolean))],
 
     /** A package's new pin, in the named set if one is given. Answers its id. */
     add(owner, options, set = null) {
@@ -272,13 +327,19 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
      */
     gone(owner, why) {
       let n = 0;
-      if (owner) n = this.clear(owner);
-      else {
+      let l = 0;
+      if (owner) {
+        n = this.clear(owner);
+        l = this.clearLines(owner);
+      } else {
         for (const p of [...pins.values()]) if (!String(p.owner ?? '').startsWith('set:')) pins.delete(p.id), n++;
-        if (n) refresh();
+        l = lines.size;
+        lines.clear();
+        if (n || l) refresh();
       }
       if (owner) defaults.delete(owner);
       if (n) log(`Pins: removed ${n} pin(s) of ${owner ?? 'every package'} (${why})`);
+      if (l) log(`Pins: removed ${l} line set(s) of ${owner ?? 'every package'} (${why})`);
     },
 
     /** Shows or hides one of an owner's sets (world.pinSet.show). Answers how many pins it has. */
@@ -370,13 +431,13 @@ function createPins({ sendJson, log, openAtlas, closeAtlas, atlasWindow, toPage 
       toPlugin();
     },
 
-    /** For the page when it loads. */
-    current: () => labels(),
+    /** For the page when it loads: the labels, and the line colours it draws a swatch for. */
+    current: () => ({ pins: labels(), colors: lineColors() }),
 
     /** The game connected again: the plugin has forgotten the pins. */
     resend() {
       shown = '';
-      if (visible().length) refresh();
+      if (anyShown()) refresh();
     },
   };
 }

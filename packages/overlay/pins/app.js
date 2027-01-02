@@ -10,6 +10,7 @@ const GAP = 8;
 const POST_W = 10;
 const POST_H = 128; // stretched to each pin's height; 15 colours fit down the page
 const ARROW = 28;
+const SWATCH = 16; // world lines' solid square, after the arrows
 const ARROW_SVG = {
   left: 'M16 3 6 12l10 9z',
   right: 'm8 3 10 9-10 9z',
@@ -56,14 +57,21 @@ function drawStyles(colors) {
       arrows[side] = a;
       x += ARROW + GAP;
     }
-    out[color] = { post, arrows };
+    // World lines (world.drawLines): a solid square of the colour, which the plugin stretches into lines.
+    const swatch = document.createElement('div');
+    swatch.className = 'piece swatch';
+    swatch.style.setProperty('--c', color);
+    place(swatch, x, y);
+    pieces.append(swatch);
+    out[color] = { post, arrows, swatch };
     y += POST_H + GAP;
   }
   return out;
 }
 
-function render(list) {
-  const colors = [...new Set(list.map((p) => p.color))];
+// lineColors: the colours of the world lines shown, which need a swatch even with no pin in them.
+function render(list, lineColors = []) {
+  const colors = [...new Set([...list.map((p) => p.color), ...lineColors])];
   // The posts take a column on the left; the labels the rest of the page.
   const styles = drawStyles(colors);
   labels.replaceChildren();
@@ -95,7 +103,7 @@ function render(list) {
     els.push([p.id, el]);
   }
   // Shelf packing to the right of the posts, left to right, then the next row, at whole pixels.
-  const startX = 4 + POST_W + GAP + 4 * (ARROW + GAP);
+  const startX = 4 + POST_W + GAP + 4 * (ARROW + GAP) + SWATCH + GAP;
   let x = startX, y = 4, rowH = 0;
   const measured = {};
   const full = [];
@@ -122,12 +130,14 @@ function render(list) {
     out[color] = {
       post: rectOf(s.post),
       arrows: Object.fromEntries(Object.entries(s.arrows).map(([side, a]) => [side, rectOf(a)])),
+      swatch: rectOf(s.swatch),
     };
   }
   window.rednode.pins.layout({ styles: out, labels: measured, full });
 }
 
 window.rednode.on((m) => {
-  if (m.event === 'pins') render(m.pins);
+  if (m.event === 'pins') render(m.pins, m.colors ?? []);
 });
-window.rednode.pins.current().then(render);
+// A host before world lines answered the labels alone.
+window.rednode.pins.current().then((r) => (Array.isArray(r) ? render(r) : render(r.pins, r.colors ?? [])));

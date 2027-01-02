@@ -13,6 +13,9 @@
 // arrows (one set per colour); "scale" is fit, world or screen (pins.hpp's SizeFor); "entity" makes
 // the pin follow that entity, with "at" its first place if known (no "at": not drawn until found).
 // An empty "pins" clears them. WP1's form, with "post" and "arrows" at the top, is still read.
+// World lines (world.drawLines): "lines":[{"style":0,"width":2,"seg":[ax,ay,az,bx,by,bz,...]}, ...],
+// each segment drawn as a thin quad of its style's "swatch" (a solid square in the atlas), clipped
+// where it passes behind the camera; at most MaxLineSegments a frame. Lines come with or without pins.
 // WP3: "clicks":true makes the pins clickable in the overlay's interactive mode: a left press on a
 // label or post that no window covers sends the host {"event":"pin-click","pin":N} (never "id": the host reads that as an answer).
 //
@@ -55,7 +58,17 @@ struct Rect
 struct Style
 {
     Rect post, left, right, up, down;
+    Rect swatch; // world lines: a solid square of the colour
 };
+
+// World lines (world.drawLines): segments drawn as thin quads in a style's colour, under the labels.
+struct LineSet
+{
+    uint32_t style = 0;
+    float width = 2;          // reference pixels
+    std::vector<float> seg;   // ax, ay, az, bx, by, bz for each segment
+};
+constexpr size_t MaxLineSegments = 4096; // drawn a frame, over every set
 
 struct Pin
 {
@@ -78,6 +91,7 @@ struct Pin
 
 std::mutex g_pinsMutex;
 std::vector<Pin> g_pins;
+std::vector<LineSet> g_lines;
 std::vector<Style> g_styles;
 uint32_t g_atlas = 0;
 pins::FovMode g_fovMode = pins::FovMode::Vertical;
@@ -123,10 +137,11 @@ Rect RectOf(const json::Value* aValue)
     return r;
 }
 
-Style StyleOf(const json::Value* aPost, const json::Value* aArrows)
+Style StyleOf(const json::Value* aPost, const json::Value* aArrows, const json::Value* aSwatch = nullptr)
 {
     Style s;
     s.post = RectOf(aPost);
+    s.swatch = RectOf(aSwatch);
     if (aArrows)
     {
         s.left = RectOf(aArrows->Get("left"));
@@ -195,7 +210,7 @@ bool HandlePinsCommand(const std::string& aJson)
     std::vector<Style> styles;
     if (const json::Value* s = v.Get("styles"); s && s->kind == json::Value::Kind::Array)
         for (const auto& item : s->items)
-            styles.push_back(StyleOf(item.Get("post"), item.Get("arrows")));
+            styles.push_back(StyleOf(item.Get("post"), item.Get("arrows"), item.Get("swatch")));
     if (styles.empty())
         styles.push_back(StyleOf(v.Get("post"), v.Get("arrows"))); // WP1's form
 
@@ -234,6 +249,34 @@ bool HandlePinsCommand(const std::string& aJson)
             list.push_back(p);
         }
     }
+    // World lines: {"style":n,"width":px,"seg":[ax,ay,az,bx,by,bz,...]} each.
+    std::vector<LineSet> lines;
+    size_t segments = 0;
+    if (const json::Value* items = v.Get("lines"); items && items->kind == json::Value::Kind::Array)
+    {
+        for (const auto& item : items->items)
+        {
+            const json::Value* seg = item.Get("seg");
+            if (!seg || seg->kind != json::Value::Kind::Array || seg->items.size() < 6)
+                continue;
+            LineSet l;
+            if (const json::Value* s = item.Get("style"); s && s->kind == json::Value::Kind::Number)
+                l.style = uint32_t(s->number);
+            if (l.style >= styles.size())
+                l.style = 0;
+            if (const json::Value* w = item.Get("width"); w && w->kind == json::Value::Kind::Number)
+                l.width = std::clamp(float(w->number), 1.0f, 16.0f);
+            const size_t n = std::min(seg->items.size() / 6, MaxLineSegments - segments);
+            l.seg.reserve(n * 6);
+            for (size_t k = 0; k < n * 6; ++k)
+                l.seg.push_back(float(seg->items[k].number));
+            segments += n;
+            if (!l.seg.empty())
+                lines.push_back(std::move(l));
+            if (segments >= MaxLineSegments)
+                break;
+        }
+    }
     std::scoped_lock lock(g_pinsMutex);
     // What the plugin learned about a pin outlives a new layout: where its entity is, and the wall.
     for (auto& p : list)
@@ -265,7 +308,9 @@ bool HandlePinsCommand(const std::string& aJson)
         p.castFrame = old->castFrame;
     }
     const bool had = !g_pins.empty();
+    const bool hadLines = !g_lines.empty();
     g_pins = std::move(list);
+    g_lines = std::move(lines);
     g_styles = std::move(styles);
     if (const json::Value* w = v.Get("window"))
         g_atlas = uint32_t(w->number);
@@ -278,10 +323,12 @@ bool HandlePinsCommand(const std::string& aJson)
     if (const json::Value* m = v.Get("postMax"); m && m->kind == json::Value::Kind::Number)
         g_postMax = float(m->number);
     g_clicks = json::Bool(aJson, "clicks", false);
-    if (g_pins.empty())
+    if (g_pins.empty() && g_lines.empty())
         g_cam.valid = false;
     if (had != !g_pins.empty())
         Log("Pins: %zu pin(s) in %zu style(s)", g_pins.size(), g_styles.size());
+    if (hadLines != !g_lines.empty())
+        Log("Pins: %zu line set(s), %zu segment(s)", g_lines.size(), segments);
     return true;
 }
 
@@ -534,7 +581,7 @@ void UpdatePins(uint64_t aFrame)
 {
     {
         std::scoped_lock lock(g_pinsMutex);
-        if (g_pins.empty())
+        if (g_pins.empty() && g_lines.empty())
             return;
     }
     const auto start = std::chrono::steady_clock::now();
@@ -640,8 +687,42 @@ uint32_t CollectPinDraws(float aWidth, float aHeight, std::vector<PinDraw>& aOut
     g_hits.clear();
     g_viewW = aWidth;
     g_viewH = aHeight;
-    if (g_pins.empty() || !g_cam.valid || !g_atlas || g_styles.empty())
+    if ((g_pins.empty() && g_lines.empty()) || !g_cam.valid || !g_atlas || g_styles.empty())
         return 0;
+
+    // World lines first, under every label: each segment a thin quad of its style's solid swatch.
+    for (const auto& set : g_lines)
+    {
+        const Rect& sw = g_styles[std::min<size_t>(set.style, g_styles.size() - 1)].swatch;
+        if (!sw.set)
+            continue;
+        // The swatch's middle, away from its edges, so no neighbour's pixels bleed in.
+        const float u0 = sw.x + sw.w * 0.3f, u1 = sw.x + sw.w * 0.7f;
+        const float v0 = sw.y + sw.h * 0.3f, v1 = sw.y + sw.h * 0.7f;
+        const float half = set.width * 0.5f;
+        for (size_t k = 0; k + 5 < set.seg.size(); k += 6)
+        {
+            float x0, y0, x1, y1;
+            if (!pins::SegmentOnScreen(g_cam, &set.seg[k], &set.seg[k + 3], g_fovMode, aWidth, aHeight, x0, y0, x1, y1))
+                continue;
+            const float dx = x1 - x0, dy = y1 - y0;
+            const float len = std::sqrt(dx * dx + dy * dy);
+            if (len < 0.5f)
+                continue;
+            const float nx = -dy / len * half, ny = dx / len * half;
+            PinDraw d{x0, y0, 0, 0, u0, v0, u1, v1, 1};
+            d.quad = true;
+            d.qx[0] = x0 + nx;
+            d.qy[0] = y0 + ny;
+            d.qx[1] = x1 + nx;
+            d.qy[1] = y1 + ny;
+            d.qx[2] = x0 - nx;
+            d.qy[2] = y0 - ny;
+            d.qx[3] = x1 - nx;
+            d.qy[3] = y1 - ny;
+            aOut.push_back(d);
+        }
+    }
 
     struct Placed
     {
@@ -747,6 +828,7 @@ void ClearPins()
     g_hits.clear();
     g_clicks = false;
     g_pins.clear();
+    g_lines.clear();
     g_styles.clear();
     g_atlas = 0;
     g_cam.valid = false;

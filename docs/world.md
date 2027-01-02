@@ -4219,3 +4219,54 @@ REDnode 0.88.0 or later, Drone navigation spike 0.1.0, game 2.51. Before: in the
 | 6 | With one of the ways that moved it, draw a weapon and shoot the drone | The log shows "drone hit", then **evade** below 35 %: it climbs away out of sight, then comes back. **Look:** does it fire at V in combat? |
 | 7 | Press **Stop**, set **Pilot: The game's own AI**, **Start**, then let it fight | Nothing is moved; the log says what the drone does on its own (height, combat state): the comparison |
 | 8 | Press **Remove the drone**, then switch the app off | The drone and the pins are gone |
+
+### Drone navigation spike: first run (2027-01-02, dev PC, REDnode 0.107.7, spike 0.1.0)
+
+**Partly run, to step 3, with the owner's notes.** Read from `rednode-mods.log`:
+
+| Question | Answer |
+|---|---|
+| The grid | 25 x 25 x 11 cells of 2 m (6,875): 37,423 rays in 9.9 s (about 3,800 a second, with about 50 other mods running), 1,477 edges blocked, 4,783 cells reachable from above V |
+| Transform holds? | **No.** With the hold command sent, the drone sat 0.4 to 2.1 m on average (up to 3.1 m) from where each move sent it: the game puts it back, as with people |
+| Moves a second | 2 to 3.5, not 10: each tick made its calls one after another, and the decisions ran inside the tick |
+| Health | Not read (`?`): the stat calls take a StatsObjectID (`Cast;EntityID;StatsObjectID`), not an entity id |
+| The fight | The drone saw V at 9 m and went into combat; V killed it 11 s after the start. The second drone's script was never started, so the hovering the owner saw then was the game's own AI |
+| Pins | None seen: the owner's Pins window likely had **Hide all** on |
+
+The owner's notes: the drone dies too quickly; it mostly hovered and bobbed a little; the script should fly it close to the ground in front of V and shoot, escape up and away along a path that looks natural (not a straight line back and forth) when hit, and fly round by itself, high and low, out of combat; draw the grid's box in bright green lines with a switch.
+
+### Drone navigation spike 0.2.0 and world lines (REDnode 0.108.0, built 2027-01-02)
+
+**World lines**, a new call for the owner's green box (and any modder's debug drawing): `world.drawLines(segments, { color, width })`, `world.drawBox(min, max, options)` and `world.clearLines(id?)` in the package, the host's `pins.lines` and `pins.clearLines` (pins.js keeps line sets per package, gone when it stops, with the pins' solo rule and not under Hide all), the atlas page draws a solid 16 px swatch per line colour, and the plugin draws each segment as a thin screen-space quad sampling that swatch (pins.cpp, the compositor's pin loop with `quad`), clipped where it passes behind the camera (`pins::SegmentOnScreen`, four new checks in `REDnode_pins_tests`). At most 4096 segments at once. No shader change: the quad draw already took a texture region.
+
+**Spike 0.2.0:**
+
+| Part | Change |
+|---|---|
+| Speed | A mover at 20 a second (its read and its move sent together) and the brain apart, four times a second, with the player's and the drone's references kept between calls |
+| Toughness | Health x1, x5 (default) or x20: `RPGManager.CreateStatModifier('Health', 'Multiplier', n)` added through the stats system, then the pool filled |
+| Health | Read through the StatsObjectID; a drop of more than 1 % is a hit |
+| Roam | Out of combat, it flies by itself to high cells (the top third of the reachable heights) and low cells (reachable, with the cell below not) in turn, lingers 1.5 to 3.5 s and looks round |
+| Attack | Low (the low cells, at most 4 m above V's feet), in front of V (50 degrees each side of V's facing, 5 to 9 m out), strafing to the other side every 2 to 3 s (a side a wall fills gives way to the other, then a cone of 90 degrees), facing V, a shot order every 2 s while it sees V |
+| Escape | On a hit (at most every 5 s): to a high cell 12 to 20 m from V, swerving 35 to 75 degrees to one side, out of V's sight if one is, at 1.4 times the fighting speed with a quick start; then hovers facing V 2 to 4 s (7 s below 35 % health) and attacks from another side |
+| Flight | The path's corners made a centripetal Catmull-Rom curve sampled every 0.5 m (a stretch that leaves the reachable cells stays straight), speed that builds and eases and slows for bends, a turn rate of 150 degrees a second, banking into turns and pitching with speed (the orientation given to `world.move` as a quaternion), a 12 cm hover bob |
+| Ways to move | Also **Transform, its own AI off** (`AIHumanComponent.Toggle(false)`, back on at Stop; it cannot shoot then). The hold command is now off by default |
+| Drawing | The grid's box in green (`#39ff14`, 3 px) and the path as a cyan line, with REDnode 0.108.0; on an older REDnode the path shows as pins and the box not at all |
+
+Stand-in check: scratchpad `drone/check2.mjs` (15: the green box, toughness, about 16 moves a second, roaming over 8 m of height, unit quaternions with banking, attacks in front of V and low, shots, escape up and away, never within 0.5 m of the building, the AI off and on, steering); the host's lines `drone/lines-host.cjs` (10).
+
+### Drone navigation spike 0.2.0: test
+
+REDnode 0.108.0, Drone navigation spike 0.2.0, game 2.51. Before: switch on **Drone navigation spike (3D voxels)** in the launcher; in the Pins window, **Hide all** off; load a save; stand V in an open street with buildings round and room above.
+
+| Step | Do | Should see |
+|---|---|---|
+| 1 | Press **Build the grid here** | **Look:** is the grid's box drawn in bright green lines round V, staying put as you turn the camera? |
+| 2 | Switch **Show the grid's box in green lines** off, then on | The box goes, then comes back |
+| 3 | **Make it hostile to V** off; **Spawn the drone**; **Start** (Move by: Transform) | It roams by itself, high then low, with a cyan line ahead of it. **Look:** does it fly smoothly round the grid, banking into turns, rather than jumping back? Note the log's moves a second and off by |
+| 4 | **Stop**, **Move by: Transform, its own AI off**, **Start** | **Look:** does it now fly the path with no pull back (off by near 0)? |
+| 5 | **Stop**, **Move by: The AI's teleport**, **Start**; then the same with **The AI's move command along the path** | Note off by, and whether it moves |
+| 6 | With the way that flew best: **Remove the drone**, **Make it hostile to V** on, **Spawn the drone** (Health x5), **Start** | It attacks low in front of V, strafing side to side. **Look:** does it fire at V? |
+| 7 | Shoot it | "drone hit" in the log, then **escape**: **Look:** does it swerve up and away along a curve, hover watching V, then come back from another side? |
+| 8 | **Pilot: The game's own AI**, **Start**, and let it fight | Nothing moved by the script: the comparison |
+| 9 | Load a save, then switch the app off | The drone, the line and the box are gone |

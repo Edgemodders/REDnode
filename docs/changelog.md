@@ -23,6 +23,7 @@ How to keep it:
 - Ink markup's `hAlign` and `vAlign`: a node's own alignment on both axes, where a flex or a panel places it; a `column`'s children now start at its top and a `row`'s at its left unless told otherwise (the game's default, fill, gave every child the panel's whole length, so compound children did not stack).
 - `ink.read` with props reports `childOrder`.
 - `world.surface` takes `lead` (experimental): moves the face along the entity's last movement by that many frames, for a page that trails a moving phone. A press on a face is logged with its place on the face and the page point it reaches.
+- `world.drawLines(segments, { color, width })` and `world.drawBox(min, max, options)`: lines in the world drawn over the game by the plugin every frame, so they never lag the camera, for bounds, paths and other debug drawing; `world.clearLines(id?)` takes them away, and they go when the package stops. Seen through walls, hidden with the pins in menus and photo mode. At most 4096 segments at once.
 - Ink markup's `fit` attribute: a node sized by what it holds (an image by its texture part, a `<widget>` such as an inkFlex by its children), as the game's widgets with fitToContent; UI Workbench's To source writes it.
 
 ### Changed

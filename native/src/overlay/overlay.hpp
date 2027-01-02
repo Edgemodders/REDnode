@@ -382,6 +382,10 @@ struct PinDraw
     float x, y, w, h;     // on the screen, reference pixels
     float u0, v0, u1, v1; // in the atlas window, page pixels
     float alpha = 1;      // WP2: dimmed behind a wall
+    // World lines: drawn on these four corners (reference pixels; top left, top right, bottom left,
+    // bottom right of the part) in place of the rectangle x, y, w, h.
+    bool quad = false;
+    float qx[4]{}, qy[4]{};
 };
 bool HandlePinsCommand(const std::string& aJson);
 void UpdatePins(uint64_t aFrame);
