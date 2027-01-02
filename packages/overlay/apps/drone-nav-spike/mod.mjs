@@ -37,7 +37,7 @@
 
 import { api, game, ui, world } from 'rednode';
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const DRONES = [
   ['Character.arasaka_drone_wyvern_easy', 'Arasaka Wyvern (small attack drone)'],
   ['Character.hil_militech_drone_griffin_easy', 'Militech Griffin'],
@@ -567,8 +567,10 @@ async function toughen(e) {
   return `health x${toughness} (${added ? 'added' : 'refused'}; most ${typeof max === 'number' ? max.toFixed(0) : '?'} points)`;
 }
 
+let restartAfterSpawn = false;
 const spawnDrone = () =>
   step('Spawn the drone', async () => {
+    restartAfterSpawn = !!brain && pilot === 'brain';
     await stopBrain(true);
     if (drone) await world.remove(drone.id).catch(() => false);
     drone = null;
@@ -588,7 +590,8 @@ const spawnDrone = () =>
     const tough = e ? await toughen(e).catch((err) => `toughness failed: ${err.message}`) : '';
     if (dronePin !== null) await world.unpin(dronePin).catch(() => false);
     dronePin = await world.pin({ at: id, title: 'Drone', style: { color: '#ff4fd8' } }).catch(() => null);
-    return `${record} (${id.hash}) at ${fmt(position ?? at)}, in the world after ${(performance.now() - t0).toFixed(0)} ms, ${attitude}, ${tough}${grid ? '' : ' (no grid yet: build one before the brain)'}`;
+    if (restartAfterSpawn && grid) setTimeout(() => startBrain(), 500); // the script flew the last one: it flies this one too
+    return `${record} (${id.hash}) at ${fmt(position ?? at)}, in the world after ${(performance.now() - t0).toFixed(0)} ms, ${attitude}, ${tough}${grid ? '' : ' (no grid yet: build one before the brain)'}${restartAfterSpawn && grid ? '; the script starts again' : ''}`;
   });
 
 const removeDrone = () =>
@@ -668,6 +671,7 @@ function setState(b, state, why) {
   say(`  brain: ${b.state} -> ${state} (${why})`);
   b.state = state;
   b.path = null;
+  b.next = null;
   b.holdUntil = 0;
   if (dronePin !== null && drone) {
     world.unpin(dronePin).catch(() => false);
@@ -751,22 +755,40 @@ async function pickGoal(b, d, v) {
   return any[0] ?? null;
 }
 
-async function replan(b, d, v, why) {
-  const goal = await pickGoal(b, d, v);
+// The path the drone follows now, from its start.
+function setPath(b, path) {
+  b.path = path;
+  b.at = 0;
+  b.steerTo = -1;
+  b.lastStateText = '';
+  b.nextDecided = false;
+}
+
+// A new path from where the drone is now (the owner, 2027-01-02: a maneuver, a repositioning or an
+// escape starts from its current position), or with `queue` one connected to the end of the path it
+// follows, taken when it gets there.
+async function replan(b, d, v, why, { queue = false } = {}) {
+  const goal = await pickGoal(b, queue ? b.path[b.path.length - 1] : d, v);
   b.lastReplan = performance.now();
   if (!goal) {
     say(`  brain (${b.state}): no goal found`);
     return;
   }
-  const r = await planPath(b.intended ?? d, goal);
+  // From the drone's own place: on the move-command route the script never moves it itself, so what
+  // it last sent (intended) is old (0.4.0 planned every path from where it stood at Start).
+  const from = queue ? b.path[b.path.length - 1] : route === 'steer' ? d : (b.intended ?? d);
+  const r = await planPath(from, goal);
   if (!r.path) {
     say(`  brain (${b.state}): ${r.note}`);
     return;
   }
-  b.path = r.path;
-  b.at = 0;
-  b.steerTo = -1;
   say(`  brain (${b.state}${b.state === 'attack' && b.move ? `, ${b.move}` : ''}): ${why}, to ${fmt(goal)}: ${r.note}`);
+  if (queue) {
+    b.next = r.path;
+    return;
+  }
+  b.next = null;
+  setPath(b, r.path);
   drawPath(r.path).catch(() => {});
 }
 
@@ -827,19 +849,29 @@ async function decide() {
     } else if (b.state === 'hover' && now > b.holdUntil) {
       setState(b, 'attack', 'coming back from another side');
     }
-    // A new path: none (and not lingering), the end reached, or a new strafe spot.
+    // At a path's end it never stops (the owner, 2027-01-02): onto the path connected to that end
+    // if there is one, else straight back along the same path. A fight starts a new path from where
+    // the drone is for each maneuver; a patrol connects a new path to the end half the time.
     const ended = b.path && b.at >= pathLength(b.path) - 0.3;
     if (b.state === 'hover') {
-      // no path: it stays where it is
-    } else if (b.state === 'roam' && ended && !b.holdUntil) {
-      b.holdUntil = now + rand(1500, 3500); // linger and look round
-    } else if (b.state === 'roam' && b.holdUntil && now > b.holdUntil) {
-      b.holdUntil = 0;
-      await replan(b, d, v, 'on to the next place');
-    } else if (!b.path && !b.holdUntil) {
+      // no path: it stays where it is, watching V
+    } else if (!b.path) {
       await replan(b, d, v, 'a new goal');
     } else if (b.state === 'attack' && (ended || now - b.lastReplan > rand(1200, 2000))) {
+      // in a fight the next maneuver is the path after this one, from where the drone is
       await replan(b, d, v, 'maneuver');
+    } else if (ended && b.next) {
+      setPath(b, b.next);
+      b.next = null;
+      say(`  brain (${b.state}): onto the connected path`);
+      drawPath(b.path).catch(() => {});
+    } else if (ended) {
+      setPath(b, b.path.slice().reverse());
+      say(`  brain (${b.state}): no path after this one: back along it`);
+    }
+    if (b.state === 'roam' && b.path && !b.next && !b.nextDecided && b.at > pathLength(b.path) * 0.5) {
+      b.nextDecided = true;
+      if (Math.random() < 0.5) await replan(b, d, v, 'a path connected to the end', { queue: true });
     }
     // Shots while it sees V.
     if (brainShots && route !== 'transform-noai' && (b.state === 'attack' || b.state === 'hover') && b.los && now - b.lastShot > 2000) {
@@ -988,6 +1020,18 @@ async function setPace(b, ai, speed) {
   say(`  pace: ${speed} m/s asked; the drone's Sprint now reads ${back && typeof back.maxSpeed === 'number' ? `${back.maxSpeed.toFixed(1)} m/s` : 'nothing'}`);
 }
 
+// In a fight the game's behaviour tree ignores move commands (IgnoreMoveCommandInCombatCondition in
+// aiMoveToCommandHandler.swift) unless the AI's action blackboard has ignoreInCombatMoveCommand set:
+// 0.3.0's commands sat "Enqueued" for a minute in combat. Set it at Start and again in a fight.
+async function letCommandsInCombat(ai) {
+  const defs = await api.$call('GetAllBlackboardDefs');
+  const action = await defs.$get('AIAction');
+  const id = await action.$get('ignoreInCombatMoveCommand');
+  const bb = await ai.GetActionBlackboard();
+  await bb.SetBool(id, true);
+  return bb.GetBool(id);
+}
+
 // The steer route: the AI's move command to a point about 10 m ahead on the path, moved on once
 // the drone is within 5 m of it, so it never brakes for a waypoint on the way.
 async function steer(b, e, now) {
@@ -997,9 +1041,20 @@ async function steer(b, e, now) {
   const ahead = 20; // the curve has a point every 0.5 m
   let target = b.steerTo < 1 ? Math.min(last, ahead) : b.steerTo;
   while (target < last && dist(d, b.path[target]) < 5) target = Math.min(last, target + ahead / 2);
-  b.at = target === last && dist(d, b.path[last]) < 2 ? pathLength(b.path) : pathLength(b.path.slice(0, target + 1)) - 0.5;
+  // At the end: within 3.5 m, or the last command reported Success (it stops short: 2.4 m in 0.4.0's run).
+  const arrived = target === last && (dist(d, b.path[last]) < 3.5 || (b.steerTo === last && b.lastStateText === 'Success'));
+  b.at = arrived ? pathLength(b.path) : pathLength(b.path.slice(0, target + 1)) - 0.5;
   const ai = droneRef.ai;
   if (!ai) return void (b.failed += 1);
+  if (arrived) return;
+  if (b.inCombat && now - (b.flagAt ?? 0) > 2000) {
+    b.flagAt = now;
+    const on = await quiet(letCommandsInCombat(ai));
+    if (on !== true && !b.flagNote) {
+      b.flagNote = true;
+      say(`  the combat flag for move commands reads ${on}`);
+    }
+  }
   await setPace(b, ai, b.state === 'roam' ? roamSpeed : b.state === 'escape' ? Math.round(combatSpeed * 1.2) : Math.round(combatSpeed));
   // In a fight the game's own combat AI interrupts the command (0.2.0's run): read its state twice a
   // second and send it again at once when it was interrupted or ended, not only every 3 s.
@@ -1008,6 +1063,7 @@ async function steer(b, e, now) {
   if (b.steerCmd && now - (b.lastState ?? 0) > 500) {
     b.lastState = now;
     const s = String(await quiet(ai.GetCommandState(b.steerCmd)));
+    b.lastStateText = s;
     ended = /Interrupted|Failure|Cancelled|Success/.test(s);
     if (/Interrupted/.test(s)) b.interrupts = (b.interrupts ?? 0) + 1;
   }
@@ -1022,6 +1078,8 @@ async function steer(b, e, now) {
     api.$new('AIMoveToCommand', {
       movementTarget: { worldPosition: { x: fx(wp.x), y: fx(wp.y), z: fx(wp.z) } },
       movementType: 'Sprint', // its pace set by setPace
+      ignoreInCombat: true,
+      removeAfterCombat: false,
       ignoreNavigation: true,
       useStart: false,
       useStop: false,
@@ -1080,6 +1138,7 @@ const startBrain = () =>
         await quiet(ai.CancelOrInterruptCommand('AIHoldPositionCommand', true, true));
         notes.push('no hold');
       }
+      if (route === 'steer') notes.push(`move commands in a fight: ${(await quiet(letCommandsInCombat(ai))) === true ? 'allowed' : 'flag not set'}`);
     }
     brain = newBrain();
     brain.pos = vec(await e.GetWorldPosition());
